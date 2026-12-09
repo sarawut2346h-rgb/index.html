@@ -1,1 +1,13 @@
-
+{
+  "background_color": "#2c00c4",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Studio Pro EQ",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Studio Pro EQ",
+  "start_url": "/",
+  "theme_color": "#0060f0",
+  "id": "Studio Pro EQ",
+  "description": "Real-time 15-Band Audio Equalizer with Web Audio API"
+}
