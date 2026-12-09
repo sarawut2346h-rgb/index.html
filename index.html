@@ -1,41 +1,46 @@
 <!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Studio Pro 15-Band EQ</title><style>
-body{margin:0;font-family:sans-serif;background:#090d16;color:#f8fafc;padding:16px}
-.box{max-width:980px;margin:auto;background:#111827;border:1px solid #1f2937;border-radius:16px;padding:18px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
-button,label.btn{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px;padding:8px 13px;cursor:pointer;font-size:13px}
-button.on{background:#f97316;border-color:#f97316;color:#090d16;font-weight:700}
-button.bass-on{background:#ef4444;border-color:#ef4444;color:#fff;font-weight:700}
-.meter{background:#090d16;border:1px solid #1f2937;border-radius:12px;padding:10px 14px;margin-bottom:14px}
-.bar-bg{height:12px;background:#1e293b;border-radius:6px;overflow:hidden;margin-top:6px}
-.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width .05s}
-.tone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
-.eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
-@media(max-width:680px){.tone-grid{grid-template-columns:repeat(2,1fr)}.eq-grid{grid-template-columns:repeat(3,1fr)}}
-.card{background:#090d16;border:1px solid #1e293b;border-radius:10px;padding:9px;text-align:center}
-input[type=range]{width:100%;accent-color:#f97316;cursor:pointer}
-.val{font-size:11px;color:#fb923c;margin-top:3px}.freq{font-size:11px;color:#94a3b8;margin-bottom:4px}
-</style></head><body><div class="box"><div class="row"><div><h2 style="margin:0;font-size:20px">Studio Pro 15-Band Real-Time EQ</h2>
-<small id="status" style="color:#94a3b8">กด "เริ่มเสียงทดสอบ" หรือเลือกไฟล์เพลงจากเครื่อง</small></div>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,#131c31,#05070c 70%);color:#e2e8f0;padding:18px;min-height:100vh}
+.box{max-width:1040px;margin:auto;background:rgba(13,19,33,.92);border:1px solid rgba(56,189,248,.25);box-shadow:0 20px 50px rgba(0,0,0,.75);border-radius:22px;padding:22px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid rgba(148,163,184,.15);margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:10px}.badge{background:linear-gradient(135deg,#38bdf8,#818cf8);color:#04070d;font-weight:800;font-size:11px;padding:4px 9px;border-radius:99px}
+button,label.btn{background:#162036;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:9px 14px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+button:hover,label.btn:hover{border-color:#38bdf8;transform:translateY(-1px)}
+button.on{background:linear-gradient(135deg,#06b6d4,#3b82f6);border-color:transparent;color:#fff;box-shadow:0 0 18px rgba(6,182,212,.45)}
+button.bass-on{background:linear-gradient(135deg,#f59e0b,#ef4444);border-color:transparent;color:#fff;box-shadow:0 0 18px rgba(245,158,11,.45)}
+.meter{background:#060a12;border:1px solid rgba(56,189,248,.2);border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.led-wrap{height:14px;background:#0f172a;border-radius:8px;overflow:hidden;margin-top:8px;padding:2px;border:1px solid #1e293b}
+.bar-fill{height:100%;width:0%;border-radius:6px;background:repeating-linear-gradient(90deg,#10b981 0 10px,transparent 10px 12px),linear-gradient(90deg,#10b981,#facc15,#ef4444);transition:width .05s}
+.tone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 18px}
+@media(max-width:700px){.tone-grid{grid-template-columns:repeat(2,1fr)}.eq-grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:linear-gradient(180deg,#0f172a,#090e1a);border:1px solid rgba(148,163,184,.16);border-radius:14px;padding:11px;text-align:center}
+.card.tone{border-color:rgba(250,204,21,.28)}
+input[type=range]{width:100%;accent-color:#38bdf8;cursor:pointer}.card.tone input[type=range]{accent-color:#facc15}
+.val{font-size:12px;font-weight:700;color:#38bdf8;margin-top:4px}.card.tone .val{color:#facc15}
+.freq{font-size:11px;letter-spacing:.5px;color:#94a3b8;margin-bottom:6px;font-weight:600}
+</style></head><body><div class="box"><div class="head"><div class="brand"><span class="badge">PRO DSP</span>
+<div><h2 style="margin:0;font-size:21px;background:linear-gradient(90deg,#fff,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Studio Pro 15-Band EQ</h2>
+<small id="status" style="color:#94a3b8">กด "เริ่มเสียงทดสอบ" หรือเลือกไฟล์เพลงจากเครื่อง</small></div></div>
 <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="playBtn" class="on" onclick="toggleTest()">เริ่มเสียงทดสอบ</button>
 <label class="btn">เลือกไฟล์เพลง<input type="file" accept="audio/*" hidden onchange="loadFile(this)"></label>
 <button id="bassBtn" onclick="toggleBass()">Bass Boost: ปิด</button>
 <button onclick="resetAll()">รีเซ็ตทั้งหมด</button></div></div>
-<audio id="player" controls style="width:100%;height:34px;margin-bottom:12px;display:none"></audio>
-<div class="meter"><div style="display:flex;justify-content:space-between;font-size:13px">
-<span>ระดับสัญญาณขาออก (Signal & Clipping)</span>
-<b id="clipTxt" style="color:#22c55e">0% (ปกติ)</b></div>
-<div class="bar-bg"><div id="clipBar" class="bar-fill"></div></div></div>
+<audio id="player" controls style="width:100%;height:36px;margin-bottom:14px;display:none;border-radius:10px"></audio>
+<div class="meter"><div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+<span style="color:#cbd5e1;font-weight:600">OUTPUT SIGNAL & CLIPPING METER</span>
+<b id="clipTxt" style="color:#10b981;font-size:14px">0% (ปกติ)</b></div>
+<div class="led-wrap"><div id="clipBar" class="bar-fill"></div></div></div>
 <div class="tone-grid">
-<div class="card"><div class="freq">ต่ำ (Low 120Hz)</div><input id="tLow" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vLow" class="val">0.0 dB</div></div>
-<div class="card"><div class="freq">กลาง (Mid 1kHz)</div><input id="tMid" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vMid" class="val">0.0 dB</div></div>
-<div class="card"><div class="freq">แหลม (High 8kHz)</div><input id="tHigh" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vHigh" class="val">0.0 dB</div></div>
-<div class="card"><div class="freq">Master Gain</div><input id="tMaster" type="range" min="0" max="200" step="1" value="100" oninput="setTone()"><div id="vMaster" class="val">100%</div></div>
-</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+<div class="card tone"><div class="freq">ต่ำ (LOW 120Hz)</div><input id="tLow" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vLow" class="val">0.0 dB</div></div>
+<div class="card tone"><div class="freq">กลาง (MID 1kHz)</div><input id="tMid" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vMid" class="val">0.0 dB</div></div>
+<div class="card tone"><div class="freq">แหลม (HIGH 8kHz)</div><input id="tHigh" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vHigh" class="val">0.0 dB</div></div>
+<div class="card tone"><div class="freq">MASTER GAIN</div><input id="tMaster" type="range" min="0" max="200" step="1" value="100" oninput="setTone()"><div id="vMaster" class="val">100%</div></div>
+</div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="font-size:12px;color:#64748b">PRESETS:</span>
 <button onclick="setPreset('flat')">Flat</button><button onclick="setPreset('bass')">Bass Heavy</button>
 <button onclick="setPreset('vocal')">Vocal</button><button onclick="setPreset('rock')">Rock</button>
 <button onclick="setPreset('edm')">EDM</button></div><div id="eqGrid" class="eq-grid"></div>
-<div class="row" style="border-top:1px solid #1f2937;padding-top:12px;margin-bottom:0">
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid rgba(148,163,184,.15);padding-top:14px">
 <span style="color:#94a3b8;font-size:12px">ลิงก์ดาวน์โหลดแอป: <b id="dlText" style="color:#38bdf8">ยังไม่ได้ตั้งค่า</b></span>
 <button onclick="setLink()">ตั้งค่าลิงก์ดาวน์โหลด</button></div></div><script>
 const FREQS=[25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000];
@@ -83,9 +88,9 @@ status.textContent='กำลังเล่นไฟล์: '+f.name;}
 function watchClip(){const data=new Float32Array(analyser.fftSize);
 function loop(){analyser.getFloatTimeDomainData(data);let peak=0;for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);if(a>peak)peak=a;}
 const pct=Math.min(150,Math.round(peak*100));clipBar.style.width=Math.min(100,pct)+'%';
-if(pct>=100){clipTxt.textContent=pct+'% ⚠️ CLIPPING! (เสียงแตก ลด Master/Gain ลง)';clipTxt.style.color='#ef4444';}
-else if(pct>=80){clipTxt.textContent=pct+'% (ใกล้จุดพีค)';clipTxt.style.color='#eab308';}
-else{clipTxt.textContent=pct+'% (ปกติ)';clipTxt.style.color='#22c55e';}
+if(pct>=100){clipTxt.textContent=pct+'% ⚠️ CLIPPING! (สัญญาณเกิน ลด Gain ลง)';clipTxt.style.color='#ef4444';}
+else if(pct>=80){clipTxt.textContent=pct+'% (ใกล้จุดพีค)';clipTxt.style.color='#facc15';}
+else{clipTxt.textContent=pct+'% (ปกติ)';clipTxt.style.color='#10b981';}
 requestAnimationFrame(loop);}loop();}
 const saved=localStorage.getItem('eq_dl_url');if(saved)dlText.innerHTML=`<a href="${saved}" target="_blank" style="color:#38bdf8">${saved}</a>`;
 function setLink(){const u=prompt('ใส่ลิงก์ดาวน์โหลดแอป (https://...):',localStorage.getItem('eq_dl_url')||'');
