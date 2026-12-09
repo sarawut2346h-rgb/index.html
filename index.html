@@ -1,53 +1,93 @@
 <!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Studio Pro EQ</title><style>
-body{margin:0;font-family:sans-serif;background:#0b0f17;color:#f8fafc;padding:20px}
-.box{max-width:760px;margin:auto;background:#131a26;border:1px solid #263248;border-radius:16px;padding:20px}
-.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
-button{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px;padding:8px 14px;cursor:pointer}
+<title>Studio Pro 15-Band EQ</title><style>
+body{margin:0;font-family:sans-serif;background:#090d16;color:#f8fafc;padding:16px}
+.box{max-width:980px;margin:auto;background:#111827;border:1px solid #1f2937;border-radius:16px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+button,label.btn{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px;padding:8px 13px;cursor:pointer;font-size:13px}
 button.on{background:#f97316;border-color:#f97316;color:#090d16;font-weight:700}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0}
-@media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}}
-.band{background:#0b0f17;border:1px solid #1e293b;border-radius:12px;padding:10px;text-align:center}
+button.bass-on{background:#ef4444;border-color:#ef4444;color:#fff;font-weight:700}
+.meter{background:#090d16;border:1px solid #1f2937;border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.bar-bg{height:12px;background:#1e293b;border-radius:6px;overflow:hidden;margin-top:6px}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width .05s}
+.tone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+@media(max-width:680px){.tone-grid{grid-template-columns:repeat(2,1fr)}.eq-grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:#090d16;border:1px solid #1e293b;border-radius:10px;padding:9px;text-align:center}
 input[type=range]{width:100%;accent-color:#f97316;cursor:pointer}
-.val{font-size:12px;color:#fb923c;margin-top:4px}.freq{font-size:12px;color:#94a3b8;margin-bottom:6px}
-</style></head><body><div class="box"><div class="top"><div><h2 style="margin:0">Studio Pro Real-Time EQ</h2>
-<small id="status" style="color:#94a3b8">กด "เริ่มเสียงทดสอบ" เพื่อฟังและปรับ EQ สด</small></div>
-<div><button id="playBtn" class="on" onclick="toggleAudio()">เริ่มเสียงทดสอบ</button>
-<button onclick="resetEQ()">รีเซ็ต 0dB</button></div></div>
-<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-<button onclick="setPreset('flat')">Flat</button><button onclick="setPreset('bass')">Bass Boost</button>
+.val{font-size:11px;color:#fb923c;margin-top:3px}.freq{font-size:11px;color:#94a3b8;margin-bottom:4px}
+</style></head><body><div class="box"><div class="row"><div><h2 style="margin:0;font-size:20px">Studio Pro 15-Band Real-Time EQ</h2>
+<small id="status" style="color:#94a3b8">กด "เริ่มเสียงทดสอบ" หรือเลือกไฟล์เพลงจากเครื่อง</small></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button id="playBtn" class="on" onclick="toggleTest()">เริ่มเสียงทดสอบ</button>
+<label class="btn">เลือกไฟล์เพลง<input type="file" accept="audio/*" hidden onchange="loadFile(this)"></label>
+<button id="bassBtn" onclick="toggleBass()">Bass Boost: ปิด</button>
+<button onclick="resetAll()">รีเซ็ตทั้งหมด</button></div></div>
+<audio id="player" controls style="width:100%;height:34px;margin-bottom:12px;display:none"></audio>
+<div class="meter"><div style="display:flex;justify-content:space-between;font-size:13px">
+<span>ระดับสัญญาณขาออก (Signal & Clipping)</span>
+<b id="clipTxt" style="color:#22c55e">0% (ปกติ)</b></div>
+<div class="bar-bg"><div id="clipBar" class="bar-fill"></div></div></div>
+<div class="tone-grid">
+<div class="card"><div class="freq">ต่ำ (Low 120Hz)</div><input id="tLow" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vLow" class="val">0.0 dB</div></div>
+<div class="card"><div class="freq">กลาง (Mid 1kHz)</div><input id="tMid" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vMid" class="val">0.0 dB</div></div>
+<div class="card"><div class="freq">แหลม (High 8kHz)</div><input id="tHigh" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vHigh" class="val">0.0 dB</div></div>
+<div class="card"><div class="freq">Master Gain</div><input id="tMaster" type="range" min="0" max="200" step="1" value="100" oninput="setTone()"><div id="vMaster" class="val">100%</div></div>
+</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+<button onclick="setPreset('flat')">Flat</button><button onclick="setPreset('bass')">Bass Heavy</button>
 <button onclick="setPreset('vocal')">Vocal</button><button onclick="setPreset('rock')">Rock</button>
-<button onclick="setPreset('edm')">EDM</button></div><div id="eqGrid" class="grid"></div>
-<div style="border-top:1px solid #263248;padding-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
-<span style="color:#94a3b8;font-size:13px">ลิงก์ดาวน์โหลดแอป: <b id="dlText" style="color:#38bdf8">ยังไม่ได้ตั้งค่า</b></span>
+<button onclick="setPreset('edm')">EDM</button></div><div id="eqGrid" class="eq-grid"></div>
+<div class="row" style="border-top:1px solid #1f2937;padding-top:12px;margin-bottom:0">
+<span style="color:#94a3b8;font-size:12px">ลิงก์ดาวน์โหลดแอป: <b id="dlText" style="color:#38bdf8">ยังไม่ได้ตั้งค่า</b></span>
 <button onclick="setLink()">ตั้งค่าลิงก์ดาวน์โหลด</button></div></div><script>
-const FREQS=[32,64,125,250,500,1000,2000,4000,8000,16000];
-const PRESETS={flat:[0,0,0,0,0,0,0,0,0,0],bass:[8,7,5,2,0,-1,0,1,2,2],
-vocal:[-2,-1,0,2,5,5,4,2,1,0],rock:[5,4,2,0,-1,1,3,4,5,4],edm:[7,6,3,0,-2,1,2,4,6,5]};
-let ctx,filters=[],timer,playing=false;const grid=document.getElementById('eqGrid');
-FREQS.forEach((f,i)=>{const d=document.createElement('div');d.className='band';
+const FREQS=[25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000];
+const PRESETS={flat:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],bass:[9,8,7,5,3,1,0,-1,0,1,2,2,3,2,2],
+vocal:[-3,-2,-1,0,1,2,4,5,5,4,3,2,1,0,-1],rock:[6,5,4,2,1,-1,-1,0,1,2,3,4,5,5,4],edm:[8,7,6,4,2,0,-2,-1,1,2,3,4,6,6,5]};
+let ctx,filters=[],bassFlt,lowFlt,midFlt,highFlt,masterGain,analyser,srcNode,timer,playing=false,bassOn=false;
+const grid=document.getElementById('eqGrid');
+FREQS.forEach((f,i)=>{const d=document.createElement('div');d.className='card';
 d.innerHTML=`<div class="freq">${f>=1000?(f/1000)+'k':f}Hz</div><input id="s${i}" type="range" min="-12" max="12" step="0.5" value="0" oninput="setBand(${i},this.value)"><div id="v${i}" class="val">0.0 dB</div>`;
 grid.appendChild(d);});
 function initAudio(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();
-filters=FREQS.map((f,i)=>{const flt=ctx.createBiquadFilter();
-flt.type=i===0?'lowshelf':i===FREQS.length-1?'highshelf':'peaking';
-flt.frequency.value=f;flt.Q.value=1.4;flt.gain.value=parseFloat(document.getElementById('s'+i).value);return flt;});
-filters.reduce((a,b)=>(a.connect(b),b));filters[filters.length-1].connect(ctx.destination);}
+filters=FREQS.map((f,i)=>{const flt=ctx.createBiquadFilter();flt.type=i===0?'lowshelf':i===14?'highshelf':'peaking';
+flt.frequency.value=f;flt.Q.value=1.8;flt.gain.value=parseFloat(document.getElementById('s'+i).value);return flt;});
+filters.reduce((a,b)=>(a.connect(b),b));
+bassFlt=ctx.createBiquadFilter();bassFlt.type='lowshelf';bassFlt.frequency.value=60;bassFlt.gain.value=bassOn?10:0;
+lowFlt=ctx.createBiquadFilter();lowFlt.type='lowshelf';lowFlt.frequency.value=120;
+midFlt=ctx.createBiquadFilter();midFlt.type='peaking';midFlt.frequency.value=1000;midFlt.Q.value=1;
+highFlt=ctx.createBiquadFilter();highFlt.type='highshelf';highFlt.frequency.value=8000;
+masterGain=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=1024;
+filters[14].connect(bassFlt);bassFlt.connect(lowFlt);lowFlt.connect(midFlt);midFlt.connect(highFlt);
+highFlt.connect(masterGain);masterGain.connect(analyser);analyser.connect(ctx.destination);
+setTone();const plr=document.getElementById('player');
+srcNode=ctx.createMediaElementSource(plr);srcNode.connect(filters[0]);watchClip();}
 function setBand(i,val){const v=parseFloat(val);document.getElementById('v'+i).textContent=(v>0?'+':'')+v.toFixed(1)+' dB';
 if(filters[i]&&ctx)filters[i].gain.setTargetAtTime(v,ctx.currentTime,0.015);}
-function setPreset(name){const arr=PRESETS[name]||PRESETS.flat;
-arr.forEach((v,i)=>{document.getElementById('s'+i).value=v;setBand(i,v);});}
-function resetEQ(){setPreset('flat');}
+function setTone(){const l=+tLow.value,m=+tMid.value,h=+tHigh.value,g=+tMaster.value;
+vLow.textContent=(l>0?'+':'')+l.toFixed(1)+' dB';vMid.textContent=(m>0?'+':'')+m.toFixed(1)+' dB';
+vHigh.textContent=(h>0?'+':'')+h.toFixed(1)+' dB';vMaster.textContent=g+'%';
+if(!ctx)return;lowFlt.gain.setTargetAtTime(l,ctx.currentTime,0.015);midFlt.gain.setTargetAtTime(m,ctx.currentTime,0.015);
+highFlt.gain.setTargetAtTime(h,ctx.currentTime,0.015);masterGain.gain.setTargetAtTime(g/100,ctx.currentTime,0.015);}
+function toggleBass(){bassOn=!bassOn;const b=document.getElementById('bassBtn');b.textContent='Bass Boost: '+(bassOn?'เปิด (+10dB)':'ปิด');
+b.classList.toggle('bass-on',bassOn);if(bassFlt&&ctx)bassFlt.gain.setTargetAtTime(bassOn?10:0,ctx.currentTime,0.02);}
+function setPreset(n){(PRESETS[n]||PRESETS.flat).forEach((v,i)=>{document.getElementById('s'+i).value=v;setBand(i,v);});}
+function resetAll(){setPreset('flat');tLow.value=0;tMid.value=0;tHigh.value=0;tMaster.value=100;setTone();if(bassOn)toggleBass();}
 function playBeat(){if(!ctx||!playing)return;const now=ctx.currentTime,osc=ctx.createOscillator(),g=ctx.createGain();
-osc.type='sawtooth';osc.frequency.setValueAtTime(110,now);osc.frequency.exponentialRampToValueAtTime(55,now+0.18);
-g.gain.setValueAtTime(0.18,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.22);
-osc.connect(g);g.connect(filters[0]);osc.start(now);osc.stop(now+0.23);}
-function toggleAudio(){initAudio();if(ctx.state==='suspended')ctx.resume();playing=!playing;
-const btn=document.getElementById('playBtn'),st=document.getElementById('status');
-if(playing){btn.textContent='หยุดเสียง';st.textContent='กำลังเล่นเสียงแบบเรียลไทม์ — ลากแถบความถี่เพื่อฟังผลทันที';
-playBeat();timer=setInterval(playBeat,420);}else{btn.textContent='เริ่มเสียงทดสอบ';
-st.textContent='หยุดเสียงชั่วคราว';clearInterval(timer);}}
-const saved=localStorage.getItem('eq_dl_url');if(saved)document.getElementById('dlText').innerHTML=`<a href="${saved}" target="_blank" style="color:#38bdf8">${saved}</a>`;
+osc.type='sawtooth';osc.frequency.setValueAtTime(110,now);osc.frequency.exponentialRampToValueAtTime(48,now+0.2);
+g.gain.setValueAtTime(0.32,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.24);
+osc.connect(g);g.connect(filters[0]);osc.start(now);osc.stop(now+0.25);}
+function toggleTest(){initAudio();if(ctx.state==='suspended')ctx.resume();playing=!playing;
+if(playing){playBtn.textContent='หยุดเสียงทดสอบ';status.textContent='กำลังเล่นเสียงทดสอบ — ลากแถบปรับเสียงสดได้เลย';playBeat();timer=setInterval(playBeat,420);}
+else{playBtn.textContent='เริ่มเสียงทดสอบ';status.textContent='หยุดเสียงทดสอบชั่วคราว';clearInterval(timer);}}
+function loadFile(inp){const f=inp.files[0];if(!f)return;initAudio();if(ctx.state==='suspended')ctx.resume();
+if(playing)toggleTest();const plr=document.getElementById('player');plr.src=URL.createObjectURL(f);plr.style.display='block';plr.play();
+status.textContent='กำลังเล่นไฟล์: '+f.name;}
+function watchClip(){const data=new Float32Array(analyser.fftSize);
+function loop(){analyser.getFloatTimeDomainData(data);let peak=0;for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);if(a>peak)peak=a;}
+const pct=Math.min(150,Math.round(peak*100));clipBar.style.width=Math.min(100,pct)+'%';
+if(pct>=100){clipTxt.textContent=pct+'% ⚠️ CLIPPING! (เสียงแตก ลด Master/Gain ลง)';clipTxt.style.color='#ef4444';}
+else if(pct>=80){clipTxt.textContent=pct+'% (ใกล้จุดพีค)';clipTxt.style.color='#eab308';}
+else{clipTxt.textContent=pct+'% (ปกติ)';clipTxt.style.color='#22c55e';}
+requestAnimationFrame(loop);}loop();}
+const saved=localStorage.getItem('eq_dl_url');if(saved)dlText.innerHTML=`<a href="${saved}" target="_blank" style="color:#38bdf8">${saved}</a>`;
 function setLink(){const u=prompt('ใส่ลิงก์ดาวน์โหลดแอป (https://...):',localStorage.getItem('eq_dl_url')||'');
-if(u){localStorage.setItem('eq_dl_url',u);document.getElementById('dlText').innerHTML=`<a href="${u}" target="_blank" style="color:#38bdf8">${u}</a>`;}}
+if(u){localStorage.setItem('eq_dl_url',u);dlText.innerHTML=`<a href="${u}" target="_blank" style="color:#38bdf8">${u}</a>`;}}
 </script></body></html>
