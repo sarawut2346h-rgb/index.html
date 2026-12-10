@@ -36,14 +36,13 @@ jobs:
             exit 1
           fi
 
-      - name: Initialize Capacitor Android project if missing
+      - name: Initialize Capacitor Android project
         run: |
           if [ ! -f "package.json" ]; then
             npm init -y
           fi
           npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          if [ ! -f "capacitor.config.json" ]; then
-            cat << 'EOF' > capacitor.config.json
+          cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.no12.equalizer",
             "appName": "No12 Equalizer",
@@ -51,31 +50,342 @@ jobs:
             "bundledWebRuntime": false
           }
           EOF
-          fi
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
 
-      - name: Ensure audio permissions in AndroidManifest.xml
+      - name: Write Native Android Audio Classes and Manifest
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            python3 -c '
+          SRC_DIR="android/app/src/main/java/com/no12/equalizer"
+          mkdir -p "$SRC_DIR"
+
+          cat << 'EOF' > "$SRC_DIR/No12EqService.java"
+          package com.no12.equalizer;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.media.audiofx.BassBoost;
+          import android.media.audiofx.Equalizer;
+          import android.media.audiofx.LoudnessEnhancer;
+          import android.os.Build;
+          import android.os.IBinder;
+
+          public class No12EqService extends Service {
+              public static final String CHANNEL_ID = "no12_eq_channel";
+              private static Equalizer globalEq;
+              private static BassBoost globalBass;
+              private static LoudnessEnhancer globalLoudness;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannel();
+                  initEffects(0);
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  Notification notif = buildNotification();
+                  startForeground(1201, notif);
+                  if (intent != null) {
+                      boolean enabled = intent.getBooleanExtra("enabled", true);
+                      int sessionId = intent.getIntExtra("sessionId", 0);
+                      int bassStrength = intent.getIntExtra("bassStrength", 0);
+                      int boostGainMb = intent.getIntExtra("boostGainMb", 0);
+                      double[] bandGains = intent.getDoubleArrayExtra("bandGains");
+                      applyToSession(sessionId, enabled, bandGains, bassStrength, boostGainMb);
+                  }
+                  return START_STICKY;
+              }
+
+              private void initEffects(int sessionId) {
+                  releaseEffects();
+                  try {
+                      globalEq = new Equalizer(100, sessionId);
+                      globalEq.setEnabled(true);
+                  } catch (Exception ignored) {}
+                  try {
+                      globalBass = new BassBoost(100, sessionId);
+                      globalBass.setEnabled(true);
+                  } catch (Exception ignored) {}
+                  try {
+                      globalLoudness = new LoudnessEnhancer(sessionId);
+                      globalLoudness.setEnabled(true);
+                  } catch (Exception ignored) {}
+              }
+
+              public static void applyToSession(int sessionId, boolean enabled, double[] bandGains, int bassStrength, int boostGainMb) {
+                  try {
+                      if (globalEq == null) {
+                          globalEq = new Equalizer(100, sessionId);
+                      }
+                      globalEq.setEnabled(enabled);
+                      if (enabled && bandGains != null && bandGains.length > 0) {
+                          short numBands = globalEq.getNumberOfBands();
+                          short[] range = globalEq.getBandLevelRange();
+                          for (short i = 0; i < numBands; i++) {
+                              int mappedIdx = Math.min(bandGains.length - 1, (int) ((double) i / Math.max(1, numBands - 1) * (bandGains.length - 1)));
+                              short levelMb = (short) Math.max(range[0], Math.min(range[1], (int) Math.round(bandGains[mappedIdx] * 100.0)));
+                              globalEq.setBandLevel(i, levelMb);
+                          }
+                      }
+                  } catch (Exception ignored) {}
+
+                  try {
+                      if (globalBass == null) {
+                          globalBass = new BassBoost(100, sessionId);
+                      }
+                      globalBass.setEnabled(enabled && bassStrength > 0);
+                      if (globalBass.getStrengthSupported()) {
+                          globalBass.setStrength((short) Math.max(0, Math.min(1000, bassStrength)));
+                      }
+                  } catch (Exception ignored) {}
+
+                  try {
+                      if (globalLoudness == null) {
+                          globalLoudness = new LoudnessEnhancer(sessionId);
+                      }
+                      globalLoudness.setEnabled(enabled && boostGainMb > 0);
+                      globalLoudness.setTargetGain(Math.max(0, boostGainMb));
+                  } catch (Exception ignored) {}
+              }
+
+              private void releaseEffects() {
+                  try { if (globalEq != null) { globalEq.release(); globalEq = null; } } catch (Exception ignored) {}
+                  try { if (globalBass != null) { globalBass.release(); globalBass = null; } } catch (Exception ignored) {}
+                  try { if (globalLoudness != null) { globalLoudness.release(); globalLoudness = null; } } catch (Exception ignored) {}
+              }
+
+              private void createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "No12 Equalizer Engine", NotificationManager.IMPORTANCE_LOW);
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+              }
+
+              private Notification buildNotification() {
+                  Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                      ? new Notification.Builder(this, CHANNEL_ID)
+                      : new Notification.Builder(this);
+                  return builder
+                      .setContentTitle("No12 Equalizer")
+                      .setContentText("กำลังประมวลผลเสียงระบบแบบเรียลไทม์")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setOngoing(true)
+                      .build();
+              }
+
+              @Override
+              public void onDestroy() {
+                  releaseEffects();
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$SRC_DIR/No12SessionReceiver.java"
+          package com.no12.equalizer;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.media.audiofx.AudioEffect;
+
+          public class No12SessionReceiver extends BroadcastReceiver {
+              public static volatile int lastSessionId = 0;
+              public static volatile String lastPackageName = "System Mix";
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (intent == null) return;
+                  String action = intent.getAction();
+                  if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(action)
+                      || AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(action)) {
+                      int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
+                      String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
+                      if (sid > 0) {
+                          lastSessionId = sid;
+                      }
+                      if (pkg != null && !pkg.isEmpty()) {
+                          lastPackageName = pkg;
+                      }
+                      Intent svc = new Intent(context, No12EqService.class);
+                      svc.putExtra("sessionId", lastSessionId);
+                      svc.putExtra("enabled", true);
+                      try {
+                          if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                              context.startForegroundService(svc);
+                          } else {
+                              context.startService(svc);
+                          }
+                      } catch (Exception ignored) {}
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$SRC_DIR/No12AudioPlugin.java"
+          package com.no12.equalizer;
+
+          import android.content.Context;
+          import android.content.Intent;
+          import android.media.AudioManager;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import org.json.JSONArray;
+
+          @CapacitorPlugin(name = "No12Audio")
+          public class No12AudioPlugin extends Plugin {
+
+              @PluginMethod
+              public void syncGlobalDsp(PluginCall call) {
+                  boolean enabled = call.getBoolean("enabled", true);
+                  double preamp = call.getDouble("preamp", 0.0);
+                  double masterGain = call.getDouble("masterGain", 0.0);
+                  double masterBoost = call.getDouble("masterBoost", 0.0);
+                  double bass = call.getDouble("bass", 0.0);
+                  double subGain = call.getDouble("subGain", 0.0);
+                  boolean subEnabled = call.getBoolean("subEnabled", false);
+
+                  double[] gainsArr = new double[0];
+                  JSArray jArr = call.getArray("gains");
+                  if (jArr != null) {
+                      JSONArray raw = jArr.toJSONArray();
+                      gainsArr = new double[raw.length()];
+                      for (int i = 0; i < raw.length(); i++) {
+                          double g = raw.optDouble(i, 0.0) + preamp + masterGain;
+                          gainsArr[i] = g;
+                      }
+                  }
+
+                  int totalBass = (int) Math.round(Math.max(0.0, bass + (subEnabled ? subGain : 0.0)) * 80.0);
+                  int boostMb = (int) Math.round(Math.max(0.0, masterBoost + Math.max(0.0, masterGain)) * 100.0);
+
+                  Context ctx = getContext();
+                  if (ctx != null) {
+                      No12EqService.applyToSession(No12SessionReceiver.lastSessionId, enabled, gainsArr, totalBass, boostMb);
+                      Intent intent = new Intent(ctx, No12EqService.class);
+                      intent.putExtra("enabled", enabled);
+                      intent.putExtra("sessionId", No12SessionReceiver.lastSessionId);
+                      intent.putExtra("bandGains", gainsArr);
+                      intent.putExtra("bassStrength", totalBass);
+                      intent.putExtra("boostGainMb", boostMb);
+                      try {
+                          if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                              ctx.startForegroundService(intent);
+                          } else {
+                              ctx.startService(intent);
+                          }
+                      } catch (Exception ignored) {}
+                  }
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void getSessionInfo(PluginCall call) {
+                  JSObject ret = new JSObject();
+                  ret.put("sessionId", No12SessionReceiver.lastSessionId);
+                  ret.put("packageName", No12SessionReceiver.lastPackageName);
+                  call.resolve(ret);
+              }
+
+              @PluginMethod
+              public void getDeviceVolume(PluginCall call) {
+                  Context ctx = getContext();
+                  int pct = 70;
+                  if (ctx != null) {
+                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am != null) {
+                          int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                          int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                          pct = Math.round((cur * 100.0f) / max);
+                      }
+                  }
+                  JSObject ret = new JSObject();
+                  ret.put("percent", pct);
+                  call.resolve(ret);
+              }
+
+              @PluginMethod
+              public void setDeviceVolume(PluginCall call) {
+                  int pct = call.getInt("percent", 70);
+                  Context ctx = getContext();
+                  if (ctx != null) {
+                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am != null) {
+                          int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                          int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
+                          am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                      }
+                  }
+                  call.resolve();
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$SRC_DIR/MainActivity.java"
+          package com.no12.equalizer;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(No12AudioPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
+          python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p, encoding="utf-8").read()
           perms = [
               "android.permission.MODIFY_AUDIO_SETTINGS",
               "android.permission.FOREGROUND_SERVICE",
-              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.POST_NOTIFICATIONS"
           ]
           for perm in perms:
               tag = f"<uses-permission android:name=\"{perm}\" />"
               if perm not in s:
                   s = s.replace("<application", tag + "\n    <application", 1)
+
+          service_block = """        <service
+            android:name="com.no12.equalizer.No12EqService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver
+            android:name="com.no12.equalizer.No12SessionReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+                <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
+            </intent-filter>
+        </receiver>"""
+
+          if "com.no12.equalizer.No12EqService" not in s:
+              s = s.replace("</application>", service_block + "\n    </application>", 1)
+
           open(p, "w", encoding="utf-8").write(s)
           '
-          fi
 
       - name: Build Debug APK
         run: |
