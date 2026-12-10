@@ -44,7 +44,7 @@ jobs:
               return cap && cap.Plugins && cap.Plugins.No12Audio ? cap.Plugins.No12Audio : null;
             }
 
-            const state = {
+            const targetState = {
               enabled: true,
               preamp: 0,
               masterGain: 0,
@@ -59,8 +59,20 @@ jobs:
               gains: []
             };
 
-            let timer = null;
-            let lastSig = "";
+            const smoothState = {
+              preamp: 0,
+              masterGain: 0,
+              balance: 0,
+              masterBoost: 0,
+              bass: 0,
+              mid: 0,
+              treble: 0,
+              crossover: 0.5,
+              gains: []
+            };
+
+            let syncTimer = null;
+            let rampTimer = null;
             let lastVolSent = null;
             let audioCtx = null;
             let pannerNode = null;
@@ -74,6 +86,12 @@ jobs:
               return Math.max(lo, Math.min(hi, n));
             }
 
+            function stepToward(cur, tgt, maxStep){
+              const diff = tgt - cur;
+              if (Math.abs(diff) <= maxStep) return tgt;
+              return cur + Math.sign(diff) * maxStep;
+            }
+
             function ensureWebAudio(){
               try {
                 if (audioCtx) return true;
@@ -84,17 +102,15 @@ jobs:
                 masterGainNode = audioCtx.createGain();
                 limiterNode = audioCtx.createDynamicsCompressor();
                 limiterNode.threshold.value = -6;
-                limiterNode.knee.value = 12;
+                limiterNode.knee.value = 18;
                 limiterNode.ratio.value = 12;
-                limiterNode.attack.value = 0.003;
-                limiterNode.release.value = 0.15;
+                limiterNode.attack.value = 0.01;
+                limiterNode.release.value = 0.2;
 
                 if (pannerNode) {
                   pannerNode.connect(masterGainNode);
-                } else {
                   masterGainNode.connect(limiterNode);
-                }
-                if (pannerNode) {
+                } else {
                   masterGainNode.connect(limiterNode);
                 }
                 limiterNode.connect(audioCtx.destination);
@@ -125,30 +141,33 @@ jobs:
                 if (audioCtx.state === "suspended") {
                   audioCtx.resume().catch(function(){});
                 }
-                if (pannerNode) {
-                  pannerNode.pan.value = clamp(state.balance, -1, 1);
+                const now = audioCtx.currentTime;
+                if (pannerNode && pannerNode.pan) {
+                  pannerNode.pan.setTargetAtTime(clamp(smoothState.balance, -1, 1), now, 0.03);
                 }
-                const totalDb = clamp(state.preamp, -18, 18) + clamp(state.masterGain, -18, 18) + (state.enabled ? clamp(state.masterBoost, 0, 15) * 0.6 : 0);
-                const linearGain = state.enabled ? Math.pow(10, clamp(totalDb, -24, 18) / 20) : 1.0;
-                if (masterGainNode) {
-                  masterGainNode.gain.value = linearGain;
+                const totalDb = clamp(smoothState.preamp, -18, 18)
+                  + clamp(smoothState.masterGain, -18, 18)
+                  + (targetState.enabled ? clamp(smoothState.masterBoost, 0, 15) * 0.55 : 0);
+                const linearGain = targetState.enabled ? Math.pow(10, clamp(totalDb, -24, 18) / 20) : 1.0;
+                if (masterGainNode && masterGainNode.gain) {
+                  masterGainNode.gain.setTargetAtTime(linearGain, now, 0.03);
                 }
                 if (limiterNode) {
-                  limiterNode.ratio.value = state.limiter ? 14 : 1;
-                  limiterNode.threshold.value = state.limiter ? -4 : 0;
+                  limiterNode.ratio.setTargetAtTime(targetState.limiter ? 14 : 1, now, 0.03);
+                  limiterNode.threshold.setTargetAtTime(targetState.limiter ? -5 : 0, now, 0.03);
                 }
               } catch (e) {}
             }
 
             function buildFinalGains(){
-              const count = Math.max(10, state.gains.length || 10);
+              const count = Math.max(10, Math.max(targetState.gains.length || 0, smoothState.gains.length || 0));
               const out = [];
-              const bassDb = clamp(state.bass, -15, 18);
-              const midDb = clamp(state.mid, -15, 18);
-              const trebleDb = clamp(state.treble, -15, 18);
-              const preDb = clamp(state.preamp, -15, 15);
-              const masterDb = clamp(state.masterGain, -15, 15);
-              const xover = clamp(state.crossover, 0, 1);
+              const bassDb = clamp(smoothState.bass, -15, 18);
+              const midDb = clamp(smoothState.mid, -15, 18);
+              const trebleDb = clamp(smoothState.treble, -15, 18);
+              const preDb = clamp(smoothState.preamp, -15, 15);
+              const masterDb = clamp(smoothState.masterGain, -15, 15);
+              const xover = clamp(smoothState.crossover, 0, 1);
 
               const lowCenter = 0.08 + xover * 0.25;
               const highCenter = 0.72 + (1 - xover) * 0.20;
@@ -156,8 +175,8 @@ jobs:
 
               for (let i = 0; i < count; i++) {
                 const pos = count === 1 ? 0.5 : i / (count - 1);
-                const rawBand = Array.isArray(state.gains) && state.gains[i] !== undefined
-                  ? clamp(state.gains[i], -15, 15) * 1.35
+                const rawBand = Array.isArray(smoothState.gains) && smoothState.gains[i] !== undefined
+                  ? clamp(smoothState.gains[i], -15, 15) * 1.35
                   : 0;
 
                 const lowW = Math.exp(-Math.pow((pos - lowCenter) / 0.16, 2));
@@ -169,7 +188,7 @@ jobs:
                   + (midDb * 1.45 * midW)
                   + (trebleDb * 1.45 * highW);
 
-                if (state.limiter) {
+                if (targetState.limiter) {
                   const capDb = 12.5;
                   if (g > capDb) g = capDb + Math.tanh((g - capDb) / 4.5) * 2.5;
                   if (g < -16.0) g = -16.0 + Math.tanh((g + 16.0) / 4.5) * 2.5;
@@ -181,52 +200,95 @@ jobs:
               return out;
             }
 
-            async function syncNow(force){
+            async function pushSmoothPacket(){
               hookMediaElements();
               applyWebAudioNodes();
               try {
                 const plugin = getPlugin();
                 if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
                 const finalGains = buildFinalGains();
-                const effBoost = state.limiter
-                  ? clamp(state.masterBoost, 0, 11)
-                  : clamp(state.masterBoost, 0, 15);
+                const effBoost = targetState.limiter
+                  ? clamp(smoothState.masterBoost, 0, 11)
+                  : clamp(smoothState.masterBoost, 0, 15);
 
-                const payload = {
-                  enabled: Boolean(state.enabled),
+                await plugin.syncGlobalDsp({
+                  enabled: Boolean(targetState.enabled),
                   gains: finalGains,
-                  preamp: clamp(state.preamp, -15, 15),
-                  masterGain: clamp(state.masterGain, -15, 15),
-                  balance: clamp(state.balance, -1, 1),
+                  preamp: clamp(smoothState.preamp, -15, 15),
+                  masterGain: clamp(smoothState.masterGain, -15, 15),
+                  balance: clamp(smoothState.balance, -1, 1),
                   masterBoost: effBoost,
-                  bass: clamp(state.bass, 0, 18),
-                  mid: clamp(state.mid, -15, 18),
-                  treble: clamp(state.treble, -15, 18),
-                  crossover: clamp(state.crossover, 0, 1),
-                  limiter: Boolean(state.limiter),
-                  bandMode: String(state.bandMode || "custom"),
-                  subGain: clamp(state.bass, 0, 18),
-                  subEnabled: clamp(state.bass, 0, 18) > 0.05
-                };
-
-                const sig = JSON.stringify(payload);
-                if (!force && sig === lastSig) return;
-                lastSig = sig;
-
-                await plugin.syncGlobalDsp(payload);
+                  bass: clamp(smoothState.bass, 0, 18),
+                  mid: clamp(smoothState.mid, -15, 18),
+                  treble: clamp(smoothState.treble, -15, 18),
+                  crossover: clamp(smoothState.crossover, 0, 1),
+                  limiter: Boolean(targetState.limiter),
+                  bandMode: String(targetState.bandMode || "custom"),
+                  subGain: clamp(smoothState.bass, 0, 18),
+                  subEnabled: clamp(smoothState.bass, 0, 18) > 0.05
+                });
               } catch (e) {}
             }
 
-            function scheduleSync(force){
-              clearTimeout(timer);
-              timer = setTimeout(function(){ syncNow(Boolean(force)); }, 15);
+            function hasSettled(){
+              if (Math.abs(smoothState.preamp - targetState.preamp) > 0.05) return false;
+              if (Math.abs(smoothState.masterGain - targetState.masterGain) > 0.05) return false;
+              if (Math.abs(smoothState.balance - targetState.balance) > 0.02) return false;
+              if (Math.abs(smoothState.masterBoost - targetState.masterBoost) > 0.05) return false;
+              if (Math.abs(smoothState.bass - targetState.bass) > 0.05) return false;
+              if (Math.abs(smoothState.mid - targetState.mid) > 0.05) return false;
+              if (Math.abs(smoothState.treble - targetState.treble) > 0.05) return false;
+              if (Math.abs(smoothState.crossover - targetState.crossover) > 0.02) return false;
+              const len = Math.max(targetState.gains.length, smoothState.gains.length);
+              for (let i = 0; i < len; i++) {
+                const a = smoothState.gains[i] || 0;
+                const b = targetState.gains[i] || 0;
+                if (Math.abs(a - b) > 0.05) return false;
+              }
+              return true;
+            }
+
+            function runRampTick(){
+              smoothState.preamp = stepToward(smoothState.preamp, targetState.preamp, 2.5);
+              smoothState.masterGain = stepToward(smoothState.masterGain, targetState.masterGain, 2.5);
+              smoothState.balance = stepToward(smoothState.balance, targetState.balance, 0.25);
+              smoothState.masterBoost = stepToward(smoothState.masterBoost, targetState.masterBoost, 2.0);
+              smoothState.bass = stepToward(smoothState.bass, targetState.bass, 2.5);
+              smoothState.mid = stepToward(smoothState.mid, targetState.mid, 2.5);
+              smoothState.treble = stepToward(smoothState.treble, targetState.treble, 2.5);
+              smoothState.crossover = stepToward(smoothState.crossover, targetState.crossover, 0.2);
+
+              const len = Math.max(targetState.gains.length, smoothState.gains.length);
+              const nextG = [];
+              for (let i = 0; i < len; i++) {
+                const cur = smoothState.gains[i] || 0;
+                const tgt = targetState.gains[i] || 0;
+                nextG.push(stepToward(cur, tgt, 2.5));
+              }
+              smoothState.gains = nextG;
+
+              pushSmoothPacket();
+
+              if (hasSettled()) {
+                clearInterval(rampTimer);
+                rampTimer = null;
+              }
+            }
+
+            function startRamp(){
+              clearTimeout(syncTimer);
+              syncTimer = setTimeout(function(){
+                if (!rampTimer) {
+                  rampTimer = setInterval(runRampTick, 35);
+                }
+              }, 30);
             }
 
             window.no12SetFullDsp = function(patch){
               if (patch && typeof patch === "object") {
-                Object.assign(state, patch);
+                Object.assign(targetState, patch);
               }
-              scheduleSync(true);
+              startRamp();
             };
             window.no12UpdateDsp = window.no12SetFullDsp;
             window.no12SetState = window.no12SetFullDsp;
@@ -289,44 +351,44 @@ jobs:
                 const m = meta(r);
                 if (m.includes("vol") || m.includes("volume") || m.includes("ระดับเสียง")) continue;
                 if (m.includes("balance") || m.includes("สมดุล") || m.includes("r/l") || m.includes("l/r")) {
-                  state.balance = normRange(r, -1, 1);
+                  targetState.balance = normRange(r, -1, 1);
                   continue;
                 }
                 if (m.includes("preamp") || m.includes("พรีแอมป์")) {
-                  state.preamp = normRange(r, -15, 15);
+                  targetState.preamp = normRange(r, -15, 15);
                   continue;
                 }
                 if ((m.includes("master") && m.includes("boost")) || m.includes("เพิ่มเสียงหลัก") || m.includes("บูสต์หลัก") || m.includes("limiter")) {
-                  state.masterBoost = normRange(r, 0, 15);
+                  targetState.masterBoost = normRange(r, 0, 15);
                   continue;
                 }
                 if (m.includes("master") || m.includes("เกนหลัก") || m.includes("gain")) {
-                  state.masterGain = normRange(r, -15, 15);
+                  targetState.masterGain = normRange(r, -15, 15);
                   continue;
                 }
                 if (m.includes("crossover") || m.includes("ครอสโอเวอร์") || m.includes("xover") || m.includes("lpf") || m.includes("hpf")) {
                   const raw = parseFloat(r.value);
                   const lo = Number.isFinite(parseFloat(r.min)) ? parseFloat(r.min) : 0;
                   const hi = Number.isFinite(parseFloat(r.max)) && parseFloat(r.max) > lo ? parseFloat(r.max) : 100;
-                  state.crossover = clamp((raw - lo) / (hi - lo), 0, 1);
+                  targetState.crossover = clamp((raw - lo) / (hi - lo), 0, 1);
                   continue;
                 }
                 if (m.includes("bass") || m.includes("เบส")) {
-                  state.bass = normRange(r, -12, 18);
+                  targetState.bass = normRange(r, -12, 18);
                   continue;
                 }
                 if (m.includes("mid") || m.includes("กลาง")) {
-                  state.mid = normRange(r, -15, 18);
+                  targetState.mid = normRange(r, -15, 18);
                   continue;
                 }
                 if (m.includes("treble") || m.includes("แหลม")) {
-                  state.treble = normRange(r, -15, 18);
+                  targetState.treble = normRange(r, -15, 18);
                   continue;
                 }
                 eqList.push(normRange(r, -15, 15));
               }
               if (eqList.length > 0) {
-                state.gains = eqList;
+                targetState.gains = eqList;
               }
             }
 
@@ -344,64 +406,57 @@ jobs:
 
               if (ctrl.type === "checkbox") {
                 if (txt.includes("limiter") || txt.includes("ลิมิต")) {
-                  state.limiter = Boolean(ctrl.checked);
+                  targetState.limiter = Boolean(ctrl.checked);
                 } else if (txt.includes("bass") || txt.includes("เบส")) {
-                  state.bass = ctrl.checked ? Math.max(10, state.bass) : 0;
+                  targetState.bass = ctrl.checked ? Math.max(10, targetState.bass) : 0;
                 } else if (txt.includes("mid") || txt.includes("กลาง")) {
-                  state.mid = ctrl.checked ? Math.max(10, state.mid) : 0;
+                  targetState.mid = ctrl.checked ? Math.max(10, targetState.mid) : 0;
                 } else if (txt.includes("treble") || txt.includes("แหลม")) {
-                  state.treble = ctrl.checked ? Math.max(10, state.treble) : 0;
+                  targetState.treble = ctrl.checked ? Math.max(10, targetState.treble) : 0;
                 } else if (txt.includes("master") && txt.includes("boost")) {
-                  state.masterBoost = ctrl.checked ? Math.max(8, state.masterBoost) : 0;
+                  targetState.masterBoost = ctrl.checked ? Math.max(8, targetState.masterBoost) : 0;
                 } else if (!txt.includes("vol")) {
-                  state.enabled = Boolean(ctrl.checked);
+                  targetState.enabled = Boolean(ctrl.checked);
                 }
               } else if (ctrl.tagName === "SELECT") {
-                state.bandMode = ctrl.value || state.bandMode;
+                targetState.bandMode = ctrl.value || targetState.bandMode;
               } else if (ctrl.tagName === "BUTTON" || ctrl.closest("button")) {
                 const btn = ctrl.tagName === "BUTTON" ? ctrl : ctrl.closest("button");
                 const btxt = meta(btn);
                 if (btxt.includes("reset") || btxt.includes("รีเซ็ต") || btxt.includes("flat")) {
-                  state.preamp = 0;
-                  state.masterGain = 0;
-                  state.balance = 0;
-                  state.masterBoost = 0;
-                  state.bass = 0;
-                  state.mid = 0;
-                  state.treble = 0;
-                  state.crossover = 0.5;
-                  state.gains = [];
-                  state.enabled = true;
-                  scheduleSync(true);
+                  targetState.preamp = 0;
+                  targetState.masterGain = 0;
+                  targetState.balance = 0;
+                  targetState.masterBoost = 0;
+                  targetState.bass = 0;
+                  targetState.mid = 0;
+                  targetState.treble = 0;
+                  targetState.crossover = 0.5;
+                  targetState.gains = [];
+                  targetState.enabled = true;
+                  startRamp();
                   return;
                 }
                 if (btxt.includes("limiter") || btxt.includes("ลิมิต")) {
-                  state.limiter = !state.limiter;
+                  targetState.limiter = !targetState.limiter;
                 }
                 if (btxt.includes("band") || btxt.includes("แบนด์") || btxt.includes("eq") || btxt.includes("โหมด") || btxt.includes("hz")) {
-                  state.bandMode = btn.getAttribute("data-mode") || btn.value || btxt.trim();
+                  targetState.bandMode = btn.getAttribute("data-mode") || btn.value || btxt.trim();
                 }
               }
 
               scanAllRanges();
-              scheduleSync(false);
+              startRamp();
             }
 
             document.addEventListener("input", handleDom, true);
             document.addEventListener("change", handleDom, true);
             document.addEventListener("click", handleDom, true);
-            document.addEventListener("pointerup", handleDom, true);
-            document.addEventListener("touchend", handleDom, true);
-
-            setInterval(function(){
-              scanAllRanges();
-              syncNow(false);
-            }, 300);
 
             window.addEventListener("DOMContentLoaded", function(){
               hookMediaElements();
               scanAllRanges();
-              setTimeout(function(){ syncNow(true); }, 250);
+              startRamp();
             });
           })();
           </script>
@@ -506,17 +561,20 @@ jobs:
 
                   try {
                       if (eq == null) eq = new Equalizer(1000, targetSession);
-                      eq.setEnabled(enabled);
+                      if (eq.getEnabled() != enabled) eq.setEnabled(enabled);
                       short nBands = eq.getNumberOfBands();
                       short[] range = eq.getBandLevelRange();
                       for (short i = 0; i < nBands; i++) {
-                          short lvl = 0;
+                          short targetLvl = 0;
                           if (enabled && gains != null && gains.length > 0) {
                               int idx = Math.min(gains.length - 1, (int) ((double) i / Math.max(1, nBands - 1) * (gains.length - 1)));
                               int rawMb = (int) Math.round(gains[idx] * 100.0);
-                              lvl = (short) Math.max(range[0], Math.min(range[1], rawMb));
+                              targetLvl = (short) Math.max(range[0], Math.min(range[1], rawMb));
                           }
-                          eq.setBandLevel(i, lvl);
+                          short curLvl = eq.getBandLevel(i);
+                          int diff = targetLvl - curLvl;
+                          int step = Math.max(-180, Math.min(180, diff));
+                          eq.setBandLevel(i, (short) (curLvl + step));
                       }
                   } catch (Exception ignored) {
                       try { if (eq != null) eq.release(); } catch (Exception ignored2) {}
@@ -525,14 +583,18 @@ jobs:
 
                   try {
                       if (bass == null) bass = new BassBoost(1000, targetSession);
-                      int clampedBass = Math.max(0, Math.min(1000, bassStr));
+                      int clampedBass = Math.max(0, Math.min(900, bassStr));
                       if (!enabled || clampedBass <= 0) {
-                          bass.setEnabled(false);
+                          if (bass.getStrengthSupported()) bass.setStrength((short) 0);
+                          if (bass.getEnabled()) bass.setEnabled(false);
                       } else {
+                          if (!bass.getEnabled()) bass.setEnabled(true);
                           if (bass.getStrengthSupported()) {
-                              bass.setStrength((short) clampedBass);
+                              int curStr = bass.getRoundedStrength();
+                              int diff = clampedBass - curStr;
+                              int step = Math.max(-120, Math.min(120, diff));
+                              bass.setStrength((short) Math.max(0, Math.min(1000, curStr + step)));
                           }
-                          bass.setEnabled(true);
                       }
                   } catch (Exception ignored) {
                       try { if (bass != null) bass.release(); } catch (Exception ignored2) {}
@@ -541,12 +603,16 @@ jobs:
 
                   try {
                       if (boost == null) boost = new LoudnessEnhancer(targetSession);
-                      int clampedBoost = Math.max(0, Math.min(1500, boostMb));
+                      int clampedBoost = Math.max(0, Math.min(1400, boostMb));
                       if (!enabled || clampedBoost <= 0) {
-                          boost.setEnabled(false);
+                          boost.setTargetGain(0);
+                          if (boost.getEnabled()) boost.setEnabled(false);
                       } else {
-                          boost.setTargetGain(clampedBoost);
-                          boost.setEnabled(true);
+                          if (!boost.getEnabled()) boost.setEnabled(true);
+                          float curGain = boost.getTargetGain();
+                          float diff = clampedBoost - curGain;
+                          float step = Math.max(-180.0f, Math.min(180.0f, diff));
+                          boost.setTargetGain(Math.round(curGain + step));
                       }
                   } catch (Exception ignored) {
                       try { if (boost != null) boost.release(); } catch (Exception ignored2) {}
