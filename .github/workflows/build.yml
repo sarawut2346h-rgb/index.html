@@ -5,9 +5,17 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -20,12 +28,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Prepare web assets and auto-inject Native bridge
+      - name: Prepare web assets and inject native bridge
         run: |
           set -e
           mkdir -p www
           if [ -f "www/index.html" ]; then
-            cp www/index.html www/index.html.bak
+            cp www/index.html /tmp/index.html.bak
           elif [ -f "index.html" ]; then
             cp index.html www/index.html
           else
@@ -63,7 +71,7 @@ jobs:
               height: 5px;
               border-radius: 3px;
               background: #38bdf8;
-              transition: height 55ms linear, background-color 80ms linear;
+              transition: height 55ms linear;
             }
             #no12-beat-pulse .no12-bar:nth-child(1),
             #no12-beat-pulse .no12-bar:nth-child(2) {
@@ -71,428 +79,266 @@ jobs:
             }
           </style>
           <div id="no12-beat-pulse" aria-hidden="true">
-            <span class="no12-bar"></span>
-            <span class="no12-bar"></span>
-            <span class="no12-bar"></span>
-            <span class="no12-bar"></span>
-            <span class="no12-bar"></span>
-            <span class="no12-bar"></span>
+            <span class="no12-bar"></span><span class="no12-bar"></span><span class="no12-bar"></span>
+            <span class="no12-bar"></span><span class="no12-bar"></span><span class="no12-bar"></span>
             <span class="no12-bar"></span>
           </div>
           <script>
           (function(){
             "use strict";
 
+            /*
+              Recommended: tag your controls explicitly so nothing is guessed from text.
+              data-no12 = power | limiter | reset | volume | balance | preamp | gain | boost
+                        | crossover | bass | mid | treble | band
+              Untagged controls fall back to matching their own id/name/class/aria-label/label.
+            */
+
             function getPlugin(){
               try {
-                const cap = window.Capacitor;
-                if (!cap || typeof cap !== "object") return null;
-                if (!cap.Plugins || typeof cap.Plugins !== "object") return null;
-                return cap.Plugins.No12Audio || null;
-              } catch (e) {
-                return null;
-              }
+                var c = window.Capacitor;
+                return (c && c.Plugins && c.Plugins.No12Audio) || null;
+              } catch (e) { return null; }
             }
 
-            const targetState = {
-              enabled: true,
-              preamp: 0,
-              masterGain: 0,
-              balance: 0,
-              masterBoost: 0,
-              limiter: true,
-              bass: 0,
-              mid: 0,
-              treble: 0,
-              crossover: 0.5,
-              bandMode: "custom",
-              gains: []
-            };
+            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover"];
+            var STEP = {preamp:1.5, masterGain:1.5, balance:0.1, masterBoost:1, bass:1.5, mid:1.5, treble:1.5, crossover:0.1};
 
-            const smoothState = {
-              preamp: 0,
-              masterGain: 0,
-              balance: 0,
-              masterBoost: 0,
-              bass: 0,
-              mid: 0,
-              treble: 0,
-              crossover: 0.5,
-              gains: []
-            };
+            var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
+                      bass:0, mid:0, treble:0, crossover:0.5, bandMode:"custom", gains:[] };
+            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5, gains:[] };
 
-            let syncTimer = null;
-            let rampTimer = null;
-            let beatTimer = null;
-            let lastVolSent = null;
-            let lastNativeSig = "";
-            let isSyncing = false;
-            let audioCtx = null;
-            let pannerNode = null;
-            let masterGainNode = null;
-            let limiterNode = null;
-            let analyserNode = null;
-            let freqData = null;
-            const hookedMedia = new WeakSet();
+            var rampTimer = null, beatTimer = null;
+            var sending = false, pending = false, lastSig = "", lastVol = null;
+            var audioCtx = null, panner = null, analyser = null, freqData = null;
+            var hooked = new WeakSet();
 
             function clamp(v, lo, hi){
-              try {
-                const n = Number(v);
-                if (!Number.isFinite(n)) return lo;
-                if (n < lo) return lo;
-                if (n > hi) return hi;
-                return n;
-              } catch (e) {
-                return lo;
-              }
+              var n = Number(v);
+              if (!Number.isFinite(n)) return lo;
+              return n < lo ? lo : (n > hi ? hi : n);
             }
 
-            function stepToward(cur, tgt, maxStep, snapEps){
-              try {
-                const c = Number.isFinite(Number(cur)) ? Number(cur) : 0;
-                const t = Number.isFinite(Number(tgt)) ? Number(tgt) : 0;
-                const stepCap = Math.max(0.001, Number.isFinite(Number(maxStep)) ? Number(maxStep) : 1);
-                const eps = (typeof snapEps === "number" && Number.isFinite(snapEps)) ? snapEps : 0.005;
-                const diff = t - c;
-                if (Math.abs(diff) <= eps || Math.abs(diff) <= stepCap) return t;
-                return c + Math.sign(diff) * stepCap;
-              } catch (e) {
-                return 0;
-              }
+            function stepToward(cur, tgt, cap){
+              var c = Number.isFinite(Number(cur)) ? Number(cur) : 0;
+              var t = Number.isFinite(Number(tgt)) ? Number(tgt) : 0;
+              var d = t - c;
+              if (Math.abs(d) <= cap) return t;
+              return c + Math.sign(d) * cap;
             }
 
+            function softCap(g, hi, lo, knee){
+              if (g > hi) return hi + knee * Math.tanh((g - hi) / knee);
+              if (g < lo) return lo - knee * Math.tanh((lo - g) / knee);
+              return g;
+            }
+
+            /* ---------- Web Audio: used only for balance + visualizer (no gain stage, avoids double gain) ---------- */
             function ensureWebAudio(){
               try {
                 if (audioCtx && audioCtx.state !== "closed") return true;
-                const Ctx = window.AudioContext || window.webkitAudioContext;
+                var Ctx = window.AudioContext || window.webkitAudioContext;
                 if (typeof Ctx !== "function") return false;
                 audioCtx = new Ctx();
-                pannerNode = (typeof audioCtx.createStereoPanner === "function") ? audioCtx.createStereoPanner() : null;
-                masterGainNode = (typeof audioCtx.createGain === "function") ? audioCtx.createGain() : null;
-                limiterNode = (typeof audioCtx.createDynamicsCompressor === "function") ? audioCtx.createDynamicsCompressor() : null;
-                analyserNode = (typeof audioCtx.createAnalyser === "function") ? audioCtx.createAnalyser() : null;
-
-                if (!masterGainNode || !limiterNode) {
-                  audioCtx = null;
-                  pannerNode = null;
-                  masterGainNode = null;
-                  limiterNode = null;
-                  analyserNode = null;
-                  return false;
-                }
-
-                if (analyserNode) {
-                  analyserNode.fftSize = 128;
-                  analyserNode.smoothingTimeConstant = 0.72;
-                  freqData = new Uint8Array(analyserNode.frequencyBinCount);
-                }
-
-                if (limiterNode.threshold) limiterNode.threshold.value = -3;
-                if (limiterNode.knee) limiterNode.knee.value = 10;
-                if (limiterNode.ratio) limiterNode.ratio.value = 10;
-                if (limiterNode.attack) limiterNode.attack.value = 0.004;
-                if (limiterNode.release) limiterNode.release.value = 0.14;
-
-                if (pannerNode) {
-                  pannerNode.connect(masterGainNode);
-                }
-                masterGainNode.connect(limiterNode);
-                if (analyserNode) {
-                  limiterNode.connect(analyserNode);
-                  analyserNode.connect(audioCtx.destination);
-                } else {
-                  limiterNode.connect(audioCtx.destination);
-                }
+                panner = (typeof audioCtx.createStereoPanner === "function") ? audioCtx.createStereoPanner() : null;
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 128;
+                analyser.smoothingTimeConstant = 0.72;
+                freqData = new Uint8Array(analyser.frequencyBinCount);
+                if (panner) { panner.connect(analyser); }
+                analyser.connect(audioCtx.destination);
                 return true;
               } catch (e) {
-                audioCtx = null;
-                pannerNode = null;
-                masterGainNode = null;
-                limiterNode = null;
-                analyserNode = null;
-                freqData = null;
+                console.warn("[No12] WebAudio init failed", e);
+                audioCtx = null; panner = null; analyser = null; freqData = null;
                 return false;
               }
             }
 
-            function hookMediaElements(){
+            function canHook(el){
               try {
-                if (!ensureWebAudio() || !masterGainNode || !audioCtx) return;
-                if (typeof audioCtx.createMediaElementSource !== "function") return;
-                const els = document.querySelectorAll("audio, video");
-                for (let i = 0; i < els.length; i++) {
-                  const el = els[i];
-                  if (!el || typeof el !== "object") continue;
+                var src = el.currentSrc || el.src;
+                if (!src) return true;
+                var u = new URL(src, location.href);
+                if (u.protocol === "blob:" || u.protocol === "data:") return true;
+                if (u.origin === location.origin) return true;
+                // Cross-origin media without CORS would become silent when routed through Web Audio.
+                return !!el.crossOrigin;
+              } catch (e) { return false; }
+            }
+
+            function hookMedia(){
+              try {
+                if (!ensureWebAudio()) return;
+                var els = document.querySelectorAll("audio, video");
+                for (var i = 0; i < els.length; i++) {
+                  var el = els[i];
+                  if (hooked.has(el) || !canHook(el)) continue;
                   try {
-                    if (hookedMedia.has(el)) continue;
-                    const src = audioCtx.createMediaElementSource(el);
-                    src.connect(pannerNode ? pannerNode : masterGainNode);
-                    hookedMedia.add(el);
-                  } catch (e) {}
+                    var node = audioCtx.createMediaElementSource(el);
+                    node.connect(panner || analyser);
+                    hooked.add(el);
+                  } catch (e) { hooked.add(el); }
                 }
-              } catch (e) {}
+              } catch (e) { console.warn("[No12] hookMedia failed", e); }
             }
 
-            function applyWebAudioNodes(){
+            function applyWebAudio(){
               try {
-                if (!ensureWebAudio() || !audioCtx) return;
-                if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
-                  audioCtx.resume().catch(function(){});
+                if (!audioCtx) return;
+                if (audioCtx.state === "suspended") audioCtx.resume().catch(function(){});
+                if (panner && panner.pan) {
+                  var bal = T.enabled ? clamp(S.balance, -1, 1) : 0;
+                  panner.pan.setTargetAtTime(bal, audioCtx.currentTime, 0.015);
                 }
-                const now = Number.isFinite(Number(audioCtx.currentTime)) ? Number(audioCtx.currentTime) : 0;
-                if (pannerNode && pannerNode.pan && typeof pannerNode.pan.setTargetAtTime === "function") {
-                  pannerNode.pan.setTargetAtTime(clamp(smoothState.balance, -1, 1), now, 0.015);
-                }
-                // Stronger, distinct trim/gain response
-                const trimDb = clamp(smoothState.masterGain, -15, 15) * 0.75 + clamp(smoothState.preamp, -15, 15) * 0.25;
-                const linearGain = targetState.enabled ? Math.pow(10, clamp(trimDb, -18, 14) / 20) : 1.0;
-                if (masterGainNode && masterGainNode.gain && typeof masterGainNode.gain.setTargetAtTime === "function") {
-                  masterGainNode.gain.setTargetAtTime(clamp(linearGain, 0.05, 5.0), now, 0.015);
-                }
-                if (limiterNode) {
-                  if (limiterNode.ratio && typeof limiterNode.ratio.setTargetAtTime === "function") {
-                    limiterNode.ratio.setTargetAtTime(targetState.limiter ? 10 : 1, now, 0.015);
-                  }
-                  if (limiterNode.threshold && typeof limiterNode.threshold.setTargetAtTime === "function") {
-                    limiterNode.threshold.setTargetAtTime(targetState.limiter ? -3 : 0, now, 0.015);
-                  }
-                }
-              } catch (e) {}
+              } catch (e) { console.warn("[No12] applyWebAudio failed", e); }
             }
 
-            function buildFinalGains(){
-              try {
-                const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
-                const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
-                const count = Math.max(10, Math.min(32, Math.max(tArr.length, sArr.length)));
-                const out = [];
+            /* ---------- Native payload ---------- */
+            function buildGains(){
+              var count = Math.max(10, Math.min(32, Math.max(T.gains.length, S.gains.length)));
+              var out = [];
+              if (!T.enabled) { for (var z = 0; z < count; z++) out.push(0); return out; }
 
-                // Bass boost strictly isolated to low band (approx. 30Hz-60Hz region)
-                const bassDb = clamp(smoothState.bass, 0, 15);
-                const midDb = clamp(smoothState.mid, -15, 15);
-                const trebleDb = clamp(smoothState.treble, -15, 15);
-                const preDb = clamp(smoothState.preamp, -15, 15) * 0.85;
-                const masterDb = clamp(smoothState.masterGain, -15, 15) * 0.85;
-                const xover = clamp(smoothState.crossover, 0, 1);
+              var bassDb = clamp(S.bass, 0, 15);
+              var midDb = clamp(S.mid, -15, 15);
+              var trebleDb = clamp(S.treble, -15, 15);
+              var preDb = clamp(S.preamp, -15, 15) * 0.85;
+              var masterDb = clamp(S.masterGain, -15, 15) * 0.85;
+              var xover = clamp(S.crossover, 0, 1);
+              var lowCenter = 0.03 + xover * 0.06;
 
-                // Low sub-bass window strictly near 30Hz-60Hz (pos ~ 0.02 to 0.14, shifting slightly with crossover)
-                const sub30to60Center = 0.03 + xover * 0.06;
-                const midCenter = 0.45;
-                const highCenter = 0.82;
+              for (var i = 0; i < count; i++) {
+                var pos = count === 1 ? 0.5 : i / (count - 1);
+                var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
+                var lowW = (pos <= 0.22) ? Math.exp(-Math.pow((pos - lowCenter) / 0.065, 2)) : 0;
+                var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
+                var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
 
-                for (let i = 0; i < count; i++) {
-                  const pos = count === 1 ? 0.5 : i / (count - 1);
-                  const rawBand = (sArr[i] !== undefined) ? clamp(sArr[i], -15, 15) * 1.25 : 0;
+                var g = raw + preDb + masterDb
+                      + bassDb * lowW + midDb * midW + trebleDb * highW;
 
-                  // Tight Gaussian focused strictly on 30Hz-60Hz low end; drops rapidly above ~60Hz
-                  const subLowW = (pos <= 0.22)
-                    ? Math.exp(-Math.pow((pos - sub30to60Center) / 0.065, 2))
-                    : 0;
-                  const midW = Math.exp(-Math.pow((pos - midCenter) / 0.16, 2));
-                  const highW = Math.exp(-Math.pow((pos - highCenter) / 0.15, 2));
-
-                  let g = rawBand + preDb + masterDb
-                    + (bassDb * 1.25 * subLowW)
-                    + (midDb * 1.15 * midW)
-                    + (trebleDb * 1.15 * highW);
-
-                  if (targetState.limiter) {
-                    const capDb = 12.0;
-                    if (g > capDb) g = capDb + Math.tanh((g - capDb) / 4.0) * 2.5;
-                    if (g < -15.0) g = -15.0 + Math.tanh((g + 15.0) / 4.0) * 2.5;
-                  } else {
-                    g = clamp(g, -18.0, 18.0);
-                  }
-                  const safeVal = Number.isFinite(g) ? Number(g.toFixed(2)) : 0;
-                  out.push(safeVal);
-                }
-                return out;
-              } catch (e) {
-                return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                g = T.limiter ? softCap(g, 9, -12, 3) : clamp(g, -15, 15);
+                out.push(Number.isFinite(g) ? Number(g.toFixed(2)) : 0);
               }
+              return out;
             }
 
-            async function pushSmoothPacket(force){
-              if (isSyncing) return;
-              isSyncing = true;
+            function buildPayload(){
+              var on = !!T.enabled;
+              var boostRaw = on ? clamp(S.masterBoost, 0, 10) : 0;
+              return {
+                enabled: on,
+                gains: buildGains(),
+                bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
+                masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
+                crossover: Number(clamp(S.crossover, 0, 1).toFixed(3)),
+                limiter: !!T.limiter,
+                bandMode: String(T.bandMode || "custom").slice(0, 40)
+              };
+            }
+
+            // Never drops the latest state: if a call is in flight, remember and resend afterwards.
+            async function push(force){
+              if (sending) { pending = true; return; }
+              sending = true;
               try {
-                hookMediaElements();
-                applyWebAudioNodes();
-                const plugin = getPlugin();
+                hookMedia();
+                applyWebAudio();
+                var plugin = getPlugin();
                 if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
-
-                const finalGains = buildFinalGains();
-                const cleanBass = clamp(smoothState.bass, 0, 15);
-                const cleanMid = clamp(smoothState.mid, -15, 15);
-                const cleanTreble = clamp(smoothState.treble, -15, 15);
-                const cleanPreamp = clamp(smoothState.preamp, -15, 15);
-                const cleanMasterGain = clamp(smoothState.masterGain, -15, 15);
-                const cleanBalance = clamp(smoothState.balance, -1, 1);
-                const cleanCrossover = clamp(smoothState.crossover, 0, 1);
-                const effBoost = targetState.limiter
-                  ? clamp(smoothState.masterBoost, 0, 10)
-                  : clamp(smoothState.masterBoost, 0, 14);
-
-                const payload = {
-                  enabled: Boolean(targetState.enabled),
-                  gains: finalGains,
-                  preamp: Number(cleanPreamp.toFixed(2)),
-                  masterGain: Number(cleanMasterGain.toFixed(2)),
-                  balance: Number(cleanBalance.toFixed(3)),
-                  masterBoost: Number(effBoost.toFixed(2)),
-                  bass: Number(cleanBass.toFixed(2)),
-                  mid: Number(cleanMid.toFixed(2)),
-                  treble: Number(cleanTreble.toFixed(2)),
-                  crossover: Number(cleanCrossover.toFixed(3)),
-                  limiter: Boolean(targetState.limiter),
-                  bandMode: String(targetState.bandMode || "custom").slice(0, 40),
-                  subGain: Number(cleanBass.toFixed(2)),
-                  subEnabled: cleanBass > 0.05
-                };
-
-                const sig = JSON.stringify(payload);
-                if (!force && sig === lastNativeSig) return;
-                lastNativeSig = sig;
-
+                var payload = buildPayload();
+                var sig = JSON.stringify(payload);
+                if (!force && sig === lastSig) return;
                 await plugin.syncGlobalDsp(payload);
+                lastSig = sig;
               } catch (e) {
+                console.warn("[No12] syncGlobalDsp failed", e);
               } finally {
-                isSyncing = false;
+                sending = false;
+                if (pending) { pending = false; push(false); }
               }
             }
 
-            function hasSettled(){
+            function settled(){
+              for (var i = 0; i < KEYS.length; i++) {
+                if (Math.abs((S[KEYS[i]] || 0) - (T[KEYS[i]] || 0)) > 0.005) return false;
+              }
+              var len = Math.max(T.gains.length, S.gains.length);
+              for (var j = 0; j < len; j++) {
+                if (Math.abs((S.gains[j] || 0) - (T.gains[j] || 0)) > 0.005) return false;
+              }
+              return true;
+            }
+
+            function rampTick(){
               try {
-                if (Math.abs((smoothState.preamp || 0) - (targetState.preamp || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.masterGain || 0) - (targetState.masterGain || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.balance || 0) - (targetState.balance || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.masterBoost || 0) - (targetState.masterBoost || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.bass || 0) - (targetState.bass || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.mid || 0) - (targetState.mid || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.treble || 0) - (targetState.treble || 0)) > 0.005) return false;
-                if (Math.abs((smoothState.crossover || 0.5) - (targetState.crossover || 0.5)) > 0.005) return false;
-                const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
-                const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
-                const len = Math.max(tArr.length, sArr.length);
-                for (let i = 0; i < len; i++) {
-                  if (Math.abs((sArr[i] || 0) - (tArr[i] || 0)) > 0.005) return false;
-                }
-                return true;
+                KEYS.forEach(function(k){ S[k] = stepToward(S[k], T[k], STEP[k]); });
+                var len = Math.max(T.gains.length, S.gains.length), next = [];
+                for (var i = 0; i < len; i++) next.push(stepToward(S.gains[i] || 0, T.gains[i] || 0, 1.5));
+                S.gains = next;
+                var done = settled();
+                push(done);
+                if (done && rampTimer) { clearInterval(rampTimer); rampTimer = null; }
               } catch (e) {
-                return true;
+                console.warn("[No12] rampTick failed", e);
+                if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
               }
             }
 
-            function runRampTick(){
-              try {
-                smoothState.preamp = stepToward(smoothState.preamp, targetState.preamp, 4.0, 0.005);
-                smoothState.masterGain = stepToward(smoothState.masterGain, targetState.masterGain, 4.0, 0.005);
-                smoothState.balance = stepToward(smoothState.balance, targetState.balance, 0.35, 0.005);
-                smoothState.masterBoost = stepToward(smoothState.masterBoost, targetState.masterBoost, 3.0, 0.005);
-                smoothState.bass = stepToward(smoothState.bass, targetState.bass, 4.0, 0.005);
-                smoothState.mid = stepToward(smoothState.mid, targetState.mid, 4.0, 0.005);
-                smoothState.treble = stepToward(smoothState.treble, targetState.treble, 4.0, 0.005);
-                smoothState.crossover = stepToward(smoothState.crossover, targetState.crossover, 0.3, 0.005);
-
-                const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
-                const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
-                const len = Math.max(tArr.length, sArr.length);
-                const nextG = [];
-                for (let i = 0; i < len; i++) {
-                  nextG.push(stepToward(sArr[i] || 0, tArr[i] || 0, 4.0, 0.005));
-                }
-                smoothState.gains = nextG;
-
-                const settled = hasSettled();
-                pushSmoothPacket(settled);
-
-                if (settled && rampTimer) {
-                  clearInterval(rampTimer);
-                  rampTimer = null;
-                }
-              } catch (e) {
-                if (rampTimer) {
-                  try { clearInterval(rampTimer); } catch (e2) {}
-                  rampTimer = null;
-                }
+            function startRamp(immediate){
+              if (immediate) {
+                KEYS.forEach(function(k){ S[k] = T[k]; });
+                S.gains = T.gains.slice(0, 32);
+                if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
+                push(true);
+                return;
               }
+              if (!rampTimer) rampTimer = setInterval(rampTick, 40);
             }
 
-            function startRamp(){
+            /* ---------- Visualizer ---------- */
+            function updateBeat(){
               try {
-                if (syncTimer) {
-                  clearTimeout(syncTimer);
-                  syncTimer = null;
-                }
-                syncTimer = setTimeout(function(){
-                  syncTimer = null;
-                  try {
-                    if (!rampTimer) {
-                      rampTimer = setInterval(runRampTick, 25);
-                    }
-                  } catch (e) {}
-                }, 15);
-              } catch (e) {}
-            }
-
-            function updateBeatSymbol(){
-              try {
-                const box = document.getElementById("no12-beat-pulse");
+                var box = document.getElementById("no12-beat-pulse");
                 if (!box) return;
-                const bars = box.querySelectorAll(".no12-bar");
-                if (!bars || bars.length === 0) return;
-
-                let hasRealAudio = false;
-                const bins = [];
-                if (analyserNode && freqData && audioCtx && audioCtx.state === "running") {
-                  try {
-                    analyserNode.getByteFrequencyData(freqData);
-                    let sum = 0;
-                    for (let i = 0; i < freqData.length; i++) sum += freqData[i];
-                    if (sum > 24) {
-                      hasRealAudio = true;
-                      const step = Math.max(1, Math.floor(freqData.length / bars.length));
-                      for (let b = 0; b < bars.length; b++) {
-                        const v = freqData[Math.min(freqData.length - 1, b * step)] / 255;
-                        bins.push(v);
-                      }
-                    }
-                  } catch (e) {}
-                }
-
-                const tSec = Date.now() * 0.0075;
-                const bassDrive = clamp(smoothState.bass, 0, 15) / 15;
-                const boostDrive = clamp(smoothState.masterBoost, 0, 12) / 12;
-                const activeEnergy = targetState.enabled ? (0.18 + bassDrive * 0.55 + boostDrive * 0.27) : 0.05;
-
-                for (let i = 0; i < bars.length; i++) {
-                  let norm = 0.15;
-                  if (hasRealAudio && bins[i] !== undefined) {
-                    norm = clamp(bins[i] * (i < 2 ? (1 + bassDrive * 0.7) : 1.0), 0.15, 1.0);
-                  } else if (targetState.enabled) {
-                    const wave = 0.5 + 0.5 * Math.sin(tSec * (1.2 + i * 0.22) + i * 0.85);
-                    norm = clamp(activeEnergy * (0.45 + 0.55 * wave), 0.15, 1.0);
+                var bars = box.querySelectorAll(".no12-bar");
+                if (!bars.length) return;
+                var real = false, bins = [];
+                if (analyser && freqData && audioCtx && audioCtx.state === "running") {
+                  analyser.getByteFrequencyData(freqData);
+                  var sum = 0;
+                  for (var i = 0; i < freqData.length; i++) sum += freqData[i];
+                  if (sum > 24) {
+                    real = true;
+                    var step = Math.max(1, Math.floor(freqData.length / bars.length));
+                    for (var b = 0; b < bars.length; b++) bins.push(freqData[Math.min(freqData.length - 1, b * step)] / 255);
                   }
-                  const px = Math.round(5 + norm * 17);
-                  bars[i].style.height = px + "px";
+                }
+                var t = Date.now() * 0.0075;
+                var energy = T.enabled ? (0.18 + clamp(S.bass, 0, 15) / 15 * 0.55 + clamp(S.masterBoost, 0, 12) / 12 * 0.27) : 0.04;
+                for (var k = 0; k < bars.length; k++) {
+                  var n = 0.12;
+                  if (real && bins[k] !== undefined) n = clamp(bins[k], 0.12, 1);
+                  else if (T.enabled) n = clamp(energy * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * (1.2 + k * 0.22) + k * 0.85))), 0.12, 1);
+                  bars[k].style.height = Math.round(5 + n * 17) + "px";
                 }
               } catch (e) {}
             }
 
+            /* ---------- Public API ---------- */
             window.no12SetFullDsp = function(patch){
               try {
+                var prev = !!T.enabled;
                 if (patch && typeof patch === "object") {
-                  const cleanPatch = Object.assign({}, patch);
-                  if (Array.isArray(cleanPatch.gains)) {
-                    cleanPatch.gains = cleanPatch.gains.slice(0, 32).map(function(x){
-                      const n = Number(x);
-                      return Number.isFinite(n) ? clamp(n, -18, 18) : 0;
-                    });
+                  var p = Object.assign({}, patch);
+                  if (Array.isArray(p.gains)) {
+                    p.gains = p.gains.slice(0, 32).map(function(x){ return clamp(x, -18, 18); });
                   }
-                  Object.assign(targetState, cleanPatch);
+                  Object.assign(T, p);
                 }
-                startRamp();
-              } catch (e) {}
+                startRamp((!!T.enabled) !== prev || !T.enabled);
+              } catch (e) { console.warn("[No12] no12SetFullDsp failed", e); }
             };
             window.no12UpdateDsp = window.no12SetFullDsp;
             window.no12SetState = window.no12SetFullDsp;
@@ -500,213 +346,191 @@ jobs:
 
             window.setNo12VolumePercent = async function(pct){
               try {
-                const plugin = getPlugin();
+                var plugin = getPlugin();
                 if (!plugin || typeof plugin.setDeviceVolume !== "function") return;
-                const num = Number(pct);
-                if (!Number.isFinite(num)) return;
-                const clamped = Math.max(0, Math.min(100, Math.round(num)));
-                if (lastVolSent === clamped) return;
-                lastVolSent = clamped;
-                await plugin.setDeviceVolume({ percent: clamped });
-              } catch (e) {}
+                var n = Number(pct);
+                if (!Number.isFinite(n)) return;
+                var c = Math.max(0, Math.min(100, Math.round(n)));
+                if (lastVol === c) return;
+                lastVol = c;
+                await plugin.setDeviceVolume({ percent: c });
+              } catch (e) { console.warn("[No12] setDeviceVolume failed", e); }
             };
 
             window.getNo12VolumePercent = async function(){
               try {
-                const plugin = getPlugin();
+                var plugin = getPlugin();
                 if (!plugin || typeof plugin.getDeviceVolume !== "function") return null;
-                const res = await plugin.getDeviceVolume();
-                return res && typeof res.percent === "number" && Number.isFinite(res.percent) ? res.percent : null;
-              } catch (e) {
-                return null;
-              }
+                var r = await plugin.getDeviceVolume();
+                return (r && Number.isFinite(r.percent)) ? r.percent : null;
+              } catch (e) { return null; }
             };
 
-            function meta(el){
+            /* ---------- DOM control detection ---------- */
+            function attr(el, k){
+              try { return (el.getAttribute && el.getAttribute(k)) || ""; } catch (e) { return ""; }
+            }
+
+            function labelText(el){
               try {
-                if (!el || typeof el !== "object") return "";
-                const wrap = (typeof el.closest === "function")
-                  ? (el.closest("label, .control, .slider-box, .band, .card, .item, .row, li, div") || el.parentElement)
-                  : el.parentElement;
-                const wrapTxt = wrap && typeof wrap.textContent === "string" ? wrap.textContent.slice(0, 90) : "";
-                const getAttrSafe = function(k){
-                  try {
-                    return (typeof el.getAttribute === "function" && el.getAttribute(k)) ? String(el.getAttribute(k)) : "";
-                  } catch (e) { return ""; }
-                };
-                return [
-                  el.id || "",
-                  el.name || "",
-                  typeof el.className === "string" ? el.className : "",
-                  getAttrSafe("aria-label"),
-                  getAttrSafe("data-role"),
-                  getAttrSafe("data-type"),
-                  getAttrSafe("data-band"),
-                  getAttrSafe("data-mode"),
-                  getAttrSafe("data-param"),
-                  typeof el.textContent === "string" ? el.textContent.slice(0, 80) : "",
-                  wrapTxt
-                ].join(" ").toLowerCase();
-              } catch (e) {
-                return "";
+                var txt = "";
+                if (el.id) {
+                  var l = document.querySelector('label[for="' + String(el.id).replace(/"/g, "") + '"]');
+                  if (l) txt += " " + l.textContent;
+                }
+                var wrap = el.closest && el.closest("label");
+                if (wrap) txt += " " + wrap.textContent;
+                return txt.slice(0, 80);
+              } catch (e) { return ""; }
+            }
+
+            function ownText(el){
+              return [
+                el.id || "", el.name || "",
+                typeof el.className === "string" ? el.className : "",
+                attr(el, "aria-label"), attr(el, "title"),
+                attr(el, "data-role"), attr(el, "data-type"), attr(el, "data-band"), attr(el, "data-param"),
+                (el.tagName === "BUTTON" && el.textContent) ? el.textContent.slice(0, 40) : "",
+                labelText(el)
+              ].join(" ").toLowerCase();
+            }
+
+            var RX = [
+              ["volume",    /\bvol|ระดับเสียง/],
+              ["balance",   /balance|สมดุล|\b[lr]\s*\/\s*[lr]\b/],
+              ["preamp",    /preamp|พรีแอมป์/],
+              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf/],
+              ["bass",      /\bbass|เบส/],
+              ["mid",       /\bmid|กลาง/],
+              ["treble",    /treble|แหลม/],
+              ["limiter",   /limiter|ลิมิต/],
+              ["reset",     /reset|รีเซ็ต|\bflat/],
+              ["boost",     /master.?boost|\bboost|เพิ่มเสียงหลัก|บูสต์หลัก/],
+              ["gain",      /master|เกนหลัก|\bgain/],
+              ["power",     /\b(power|bypass|equalizer)\b|\beq[-_ ]?(on|off|toggle|switch|enable|power)\b|เปิด|ปิด|ใช้งาน/]
+            ];
+
+            function classify(el){
+              if (!el) return "";
+              var tag = attr(el, "data-no12");
+              if (!tag && el.closest) {
+                var host = el.closest("[data-no12]");
+                if (host) tag = attr(host, "data-no12");
               }
+              if (tag) return tag.toLowerCase();
+              var s = ownText(el);
+              for (var i = 0; i < RX.length; i++) if (RX[i][1].test(s)) return RX[i][0];
+              return "";
+            }
+
+            function readActive(el, current){
+              try {
+                if (typeof el.checked === "boolean") return el.checked;
+                var ac = attr(el, "aria-checked"); if (ac === "true") return true; if (ac === "false") return false;
+                var ap = attr(el, "aria-pressed"); if (ap === "true") return true; if (ap === "false") return false;
+                var cls = (typeof el.className === "string" ? el.className : "").toLowerCase();
+                var offC = /\b(off|disabled|inactive)\b/.test(cls), onC = /\b(active|enabled|on)\b/.test(cls);
+                if (offC && !onC) return false;
+                if (onC && !offC) return true;
+                return !current;
+              } catch (e) { return !current; }
             }
 
             function normRange(el, outMin, outMax){
-              try {
-                const raw = parseFloat(el.value);
-                const loRaw = parseFloat(el.min);
-                const hiRaw = parseFloat(el.max);
-                const lo = Number.isFinite(loRaw) ? loRaw : 0;
-                const hi = (Number.isFinite(hiRaw) && hiRaw > lo) ? hiRaw : 100;
-                const v = Number.isFinite(raw) ? raw : lo;
-                const ratio = clamp((v - lo) / (hi - lo), 0, 1);
-                return outMin + ratio * (outMax - outMin);
-              } catch (e) {
-                return outMin;
-              }
+              var raw = parseFloat(el.value);
+              var lo = parseFloat(el.min); if (!Number.isFinite(lo)) lo = 0;
+              var hi = parseFloat(el.max); if (!Number.isFinite(hi) || hi <= lo) hi = 100;
+              var v = Number.isFinite(raw) ? raw : lo;
+              return outMin + clamp((v - lo) / (hi - lo), 0, 1) * (outMax - outMin);
             }
 
-            function scanAllRanges(){
+            function scanRanges(){
               try {
-                if (!document || typeof document.querySelectorAll !== "function") return;
-                const all = Array.from(document.querySelectorAll("input[type=range]"));
-                const eqList = [];
-                for (let i = 0; i < all.length; i++) {
-                  const r = all[i];
-                  if (!r) continue;
-                  const m = meta(r);
-                  if (m.includes("vol") || m.includes("volume") || m.includes("ระดับเสียง")) continue;
-                  if (m.includes("balance") || m.includes("สมดุล") || m.includes("r/l") || m.includes("l/r")) {
-                    targetState.balance = normRange(r, -1, 1);
-                    continue;
-                  }
-                  if (m.includes("preamp") || m.includes("พรีแอมป์")) {
-                    targetState.preamp = normRange(r, -15, 15);
-                    continue;
-                  }
-                  if ((m.includes("master") && m.includes("boost")) || m.includes("เพิ่มเสียงหลัก") || m.includes("บูสต์หลัก") || m.includes("limiter")) {
-                    targetState.masterBoost = normRange(r, 0, 14);
-                    continue;
-                  }
-                  if (m.includes("master") || m.includes("เกนหลัก") || m.includes("gain")) {
-                    targetState.masterGain = normRange(r, -15, 15);
-                    continue;
-                  }
-                  if (m.includes("crossover") || m.includes("ครอสโอเวอร์") || m.includes("xover") || m.includes("lpf") || m.includes("hpf")) {
-                    const raw = parseFloat(r.value);
-                    const loRaw = parseFloat(r.min);
-                    const hiRaw = parseFloat(r.max);
-                    const lo = Number.isFinite(loRaw) ? loRaw : 0;
-                    const hi = (Number.isFinite(hiRaw) && hiRaw > lo) ? hiRaw : 100;
-                    targetState.crossover = clamp((raw - lo) / (hi - lo), 0, 1);
-                    continue;
-                  }
-                  if (m.includes("bass") || m.includes("เบส")) {
-                    targetState.bass = normRange(r, 0, 15);
-                    continue;
-                  }
-                  if (m.includes("mid") || m.includes("กลาง")) {
-                    targetState.mid = normRange(r, -15, 15);
-                    continue;
-                  }
-                  if (m.includes("treble") || m.includes("แหลม")) {
-                    targetState.treble = normRange(r, -15, 15);
-                    continue;
-                  }
-                  eqList.push(normRange(r, -15, 15));
+                var all = document.querySelectorAll("input[type=range]");
+                var bands = [];
+                for (var i = 0; i < all.length; i++) {
+                  var r = all[i], k = classify(r);
+                  if (k === "volume") continue;
+                  else if (k === "balance") T.balance = normRange(r, -1, 1);
+                  else if (k === "preamp") T.preamp = normRange(r, -15, 15);
+                  else if (k === "boost") T.masterBoost = normRange(r, 0, 10);
+                  else if (k === "gain") T.masterGain = normRange(r, -15, 15);
+                  else if (k === "crossover") T.crossover = normRange(r, 0, 1);
+                  else if (k === "bass") T.bass = normRange(r, 0, 15);
+                  else if (k === "mid") T.mid = normRange(r, -15, 15);
+                  else if (k === "treble") T.treble = normRange(r, -15, 15);
+                  else bands.push(normRange(r, -15, 15));
                 }
-                if (eqList.length > 0) {
-                  targetState.gains = eqList.slice(0, 32);
-                }
-              } catch (e) {}
+                if (bands.length > 0) T.gains = bands.slice(0, 32);
+              } catch (e) { console.warn("[No12] scanRanges failed", e); }
             }
 
-            function handleDom(ev){
+            function process(t){
               try {
-                const t = ev && ev.target;
-                if (!t) return;
-                const ctrl = (typeof t.closest === "function") ? (t.closest("input, button, select, [role=slider], [role=switch]") || t) : t;
-                const txt = meta(ctrl);
+                if (!t || !t.closest) return;
+                var ctrl = t.closest("input, button, select, [role=slider], [role=switch], [aria-checked], [aria-pressed], [data-no12]") || t;
+                var k = classify(ctrl);
 
-                if (ctrl.type === "range" && (txt.includes("vol") || txt.includes("volume") || txt.includes("ระดับเสียง"))) {
-                  lastVolSent = null;
+                if (ctrl.type === "range" && k === "volume") {
+                  lastVol = null;
                   window.setNo12VolumePercent(normRange(ctrl, 0, 100));
                   return;
                 }
 
                 if (ctrl.type === "checkbox") {
-                  if (txt.includes("limiter") || txt.includes("ลิมิต")) {
-                    targetState.limiter = Boolean(ctrl.checked);
-                  } else if (txt.includes("bass") || txt.includes("เบส")) {
-                    targetState.bass = ctrl.checked ? Math.max(8, targetState.bass || 0) : 0;
-                  } else if (txt.includes("mid") || txt.includes("กลาง")) {
-                    targetState.mid = ctrl.checked ? Math.max(8, targetState.mid || 0) : 0;
-                  } else if (txt.includes("treble") || txt.includes("แหลม")) {
-                    targetState.treble = ctrl.checked ? Math.max(8, targetState.treble || 0) : 0;
-                  } else if (txt.includes("master") && txt.includes("boost")) {
-                    targetState.masterBoost = ctrl.checked ? Math.max(7, targetState.masterBoost || 0) : 0;
-                  } else if (!txt.includes("vol")) {
-                    targetState.enabled = Boolean(ctrl.checked);
-                  }
+                  if (k === "limiter") T.limiter = !!ctrl.checked;
+                  else if (k === "bass") T.bass = ctrl.checked ? Math.max(8, T.bass || 0) : 0;
+                  else if (k === "mid") T.mid = ctrl.checked ? Math.max(8, T.mid || 0) : 0;
+                  else if (k === "treble") T.treble = ctrl.checked ? Math.max(8, T.treble || 0) : 0;
+                  else if (k === "boost") T.masterBoost = ctrl.checked ? Math.max(5, T.masterBoost || 0) : 0;
+                  else if (k === "power") { T.enabled = !!ctrl.checked; scanRanges(); startRamp(true); return; }
                 } else if (ctrl.tagName === "SELECT") {
-                  targetState.bandMode = ctrl.value || targetState.bandMode;
-                } else if (ctrl.tagName === "BUTTON" || (typeof ctrl.closest === "function" && ctrl.closest("button"))) {
-                  const btn = ctrl.tagName === "BUTTON" ? ctrl : ctrl.closest("button");
-                  const btxt = meta(btn);
-                  if (btxt.includes("reset") || btxt.includes("รีเซ็ต") || btxt.includes("flat")) {
-                    targetState.preamp = 0;
-                    targetState.masterGain = 0;
-                    targetState.balance = 0;
-                    targetState.masterBoost = 0;
-                    targetState.bass = 0;
-                    targetState.mid = 0;
-                    targetState.treble = 0;
-                    targetState.crossover = 0.5;
-                    targetState.gains = [];
-                    targetState.enabled = true;
-                    startRamp();
+                  T.bandMode = ctrl.value || T.bandMode;
+                } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
+                  if (k === "reset") {
+                    ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
+                    T.crossover = 0.5; T.gains = []; T.enabled = true;
+                    startRamp(true);
                     return;
                   }
-                  if (btxt.includes("limiter") || btxt.includes("ลิมิต")) {
-                    targetState.limiter = !targetState.limiter;
-                  }
-                  if (btxt.includes("band") || btxt.includes("แบนด์") || btxt.includes("eq") || btxt.includes("โหมด") || btxt.includes("hz")) {
-                    targetState.bandMode = (btn.getAttribute && (btn.getAttribute("data-mode") || btn.value)) || btxt.trim();
-                  }
+                  if (k === "power") { T.enabled = !!readActive(ctrl, T.enabled); scanRanges(); startRamp(true); return; }
+                  if (k === "limiter") T.limiter = !!readActive(ctrl, T.limiter);
+                  else if (k === "band") T.bandMode = attr(ctrl, "data-mode") || ctrl.value || (ctrl.textContent || "").trim().slice(0, 40);
                 }
 
-                scanAllRanges();
-                startRamp();
-              } catch (e) {}
+                scanRanges();
+                startRamp(false);
+              } catch (e) { console.warn("[No12] process failed", e); }
             }
 
-            window.addEventListener("error", function(){}, true);
-            window.addEventListener("unhandledrejection", function(ev){
-              try { if (ev && typeof ev.preventDefault === "function") ev.preventDefault(); } catch (e) {}
-            }, true);
+            // Deferred so the page's own handlers (class/aria changes) run first and we read the NEW state.
+            function onEvent(ev){
+              var t = ev && ev.target;
+              setTimeout(function(){ process(t); }, 0);
+            }
 
-            document.addEventListener("input", handleDom, true);
-            document.addEventListener("change", handleDom, true);
-            document.addEventListener("click", handleDom, true);
+            document.addEventListener("input", onEvent, true);
+            document.addEventListener("change", onEvent, true);
+            document.addEventListener("click", onEvent, true);
 
-            window.addEventListener("DOMContentLoaded", function(){
+            function init(){
               try {
-                hookMediaElements();
-                scanAllRanges();
-                startRamp();
-                if (!beatTimer) {
-                  beatTimer = setInterval(updateBeatSymbol, 65);
-                }
-              } catch (e) {}
-            });
+                hookMedia();
+                scanRanges();
+                startRamp(true);
+                if (!beatTimer) beatTimer = setInterval(updateBeat, 65);
+              } catch (e) { console.warn("[No12] init failed", e); }
+            }
+            if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", init);
+            else init();
           })();
           </script>
           """
 
           if "no12SetFullDsp" not in html:
-              if "</body>" in html:
-                  html = html.replace("</body>", bridge + "\n</body>", 1)
+              idx = html.lower().rfind("</body>")
+              if idx >= 0:
+                  html = html[:idx] + bridge + "\n" + html[idx:]
               else:
                   html = html + bridge
 
@@ -723,7 +547,7 @@ jobs:
           [ -d "android" ] || npx cap add android
           npx cap sync android
 
-      - name: Setup Native Audio Plugin
+      - name: Setup native audio plugin
         run: |
           set -e
           PKG="android/app/src/main/java/com/no12/equalizer"
@@ -737,184 +561,198 @@ jobs:
           import android.app.NotificationManager;
           import android.app.Service;
           import android.content.Intent;
+          import android.content.pm.ServiceInfo;
           import android.media.audiofx.BassBoost;
           import android.media.audiofx.Equalizer;
           import android.media.audiofx.LoudnessEnhancer;
           import android.os.Build;
           import android.os.IBinder;
+          import android.util.Log;
+
+          import java.util.HashMap;
+          import java.util.HashSet;
+          import java.util.Iterator;
+          import java.util.Map;
+          import java.util.Set;
 
           public class No12EqService extends Service {
+              private static final String TAG = "No12Eq";
               public static final String CHANNEL_ID = "no12_eq_channel";
-              public static volatile double lastBalance = 0.0;
               private static final Object FX_LOCK = new Object();
-              private static int activeSession = Integer.MIN_VALUE;
-              private static Equalizer eq;
-              private static BassBoost bass;
-              private static LoudnessEnhancer boost;
+              private static final int MAX_FAILS = 6;
+              private static final Map<Integer, Fx> FX = new HashMap<>();
+
+              private static class Fx {
+                  Equalizer eq;
+                  BassBoost bass;
+                  LoudnessEnhancer boost;
+                  final int[] fail = new int[3];
+
+                  void release() {
+                      try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
+                      try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
+                      try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
+                      eq = null; bass = null; boost = null;
+                  }
+              }
 
               @Override
               public void onCreate() {
                   super.onCreate();
                   try {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                          NotificationChannel ch = new NotificationChannel(
-                              CHANNEL_ID,
-                              "No12 Equalizer",
-                              NotificationManager.IMPORTANCE_LOW
-                          );
+                          NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "No12 Equalizer", NotificationManager.IMPORTANCE_LOW);
                           NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                           if (nm != null) nm.createNotificationChannel(ch);
                       }
-                  } catch (Throwable ignored) {}
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Notification channel failed", t);
+                  }
               }
 
               @Override
               public int onStartCommand(Intent intent, int flags, int startId) {
+                  boolean enabled = intent != null && intent.getBooleanExtra("enabled", false);
                   try {
                       Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                           ? new Notification.Builder(this, CHANNEL_ID)
                           : new Notification.Builder(this);
                       Notification n = b.setContentTitle("No12 Equalizer")
-                          .setContentText("Active (30Hz-60Hz Bass Lock)")
+                          .setContentText(enabled ? "Active" : "Bypassed")
                           .setSmallIcon(android.R.drawable.ic_media_play)
                           .setOngoing(true)
                           .build();
-                      startForeground(1201, n);
-                  } catch (Throwable ignored) {}
+                      if (Build.VERSION.SDK_INT >= 34) {
+                          startForeground(1201, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                      } else {
+                          startForeground(1201, n);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "startForeground failed", t);
+                  }
 
-                  if (intent != null) {
+                  // Effects are applied directly by the plugin. This service only keeps the process alive while EQ is on.
+                  if (!enabled) {
+                      try { stopForeground(true); } catch (Throwable ignored) {}
+                      stopSelf();
+                      return START_NOT_STICKY;
+                  }
+                  return START_NOT_STICKY;
+              }
+
+              private static short bandLevel(Equalizer eq, short band, double[] gains, short[] range) {
+                  if (gains == null || gains.length == 0) return 0;
+                  double hz = eq.getCenterFreq(band) / 1000.0;
+                  double pos = Math.log(Math.max(hz, 30.0) / 30.0) / Math.log(16000.0 / 30.0);
+                  pos = Math.max(0.0, Math.min(1.0, pos));
+                  int idx = (int) Math.round(pos * (gains.length - 1));
+                  double g = gains[Math.max(0, Math.min(gains.length - 1, idx))];
+                  if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
+                  int mb = (int) Math.round(g * 100.0);
+                  return (short) Math.max(range[0], Math.min(range[1], mb));
+              }
+
+              private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb) {
+                  Fx fx = FX.get(sid);
+                  if (fx == null) {
+                      if (!enabled) return;
+                      fx = new Fx();
+                      FX.put(sid, fx);
+                  }
+
+                  if (fx.fail[0] < MAX_FAILS) {
                       try {
-                          double bal = intent.getDoubleExtra("balance", lastBalance);
-                          if (!Double.isNaN(bal) && !Double.isInfinite(bal)) {
-                              lastBalance = Math.max(-1.0, Math.min(1.0, bal));
+                          if (fx.eq == null) fx.eq = new Equalizer(0, sid);
+                          short n = fx.eq.getNumberOfBands();
+                          short[] range = fx.eq.getBandLevelRange();
+                          if (!enabled) {
+                              for (short i = 0; i < n; i++) fx.eq.setBandLevel(i, (short) 0);
+                              fx.eq.setEnabled(false);
+                          } else {
+                              fx.eq.setEnabled(true);
+                              for (short i = 0; i < n; i++) fx.eq.setBandLevel(i, bandLevel(fx.eq, i, gains, range));
                           }
-                          double[] gainsExtra = null;
-                          try {
-                              gainsExtra = intent.getDoubleArrayExtra("bandGains");
-                          } catch (Throwable ignoredArr) {}
-                          apply(
-                              intent.getIntExtra("sessionId", 0),
-                              intent.getBooleanExtra("enabled", true),
-                              gainsExtra,
-                              intent.getIntExtra("bassStrength", 0),
-                              intent.getIntExtra("boostGainMb", 0)
-                          );
-                      } catch (Throwable ignored) {}
+                      } catch (Throwable t) {
+                          Log.w(TAG, "Equalizer failed on session " + sid, t);
+                          fx.fail[0]++;
+                          try { if (fx.eq != null) fx.eq.release(); } catch (Throwable ignored) {}
+                          fx.eq = null;
+                      }
                   }
-                  return START_STICKY;
-              }
 
-              private static void releaseAllLocked() {
-                  try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
-                  try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
-                  try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
-                  eq = null;
-                  bass = null;
-                  boost = null;
-              }
-
-              private static void rebuildIfNeededLocked(int targetSession) {
-                  if (activeSession == targetSession) return;
-                  activeSession = targetSession;
-                  releaseAllLocked();
-              }
-
-              private static void applyToSessionLocked(int targetSession, boolean enabled, double[] gains, int bassStr, int boostMb) {
-                  rebuildIfNeededLocked(targetSession);
-
-                  try {
-                      if (eq == null) eq = new Equalizer(1000, targetSession);
-                      if (eq != null) {
-                          if (eq.getEnabled() != enabled) eq.setEnabled(enabled);
-                          short nBands = eq.getNumberOfBands();
-                          short[] range = eq.getBandLevelRange();
-                          if (nBands > 0 && range != null && range.length >= 2) {
-                              for (short i = 0; i < nBands; i++) {
-                                  short targetLvl = 0;
-                                  if (enabled && gains != null && gains.length > 0) {
-                                      int idx = Math.min(
-                                          gains.length - 1,
-                                          Math.max(0, (int) ((double) i / Math.max(1, nBands - 1) * (gains.length - 1)))
-                                      );
-                                      double gVal = gains[idx];
-                                      if (Double.isNaN(gVal) || Double.isInfinite(gVal)) gVal = 0.0;
-                                      int rawMb = (int) Math.round(gVal * 100.0);
-                                      targetLvl = (short) Math.max(range[0], Math.min(range[1], rawMb));
-                                  }
-                                  short curLvl = eq.getBandLevel(i);
-                                  int diff = targetLvl - curLvl;
-                                  int step = Math.max(-350, Math.min(350, diff));
-                                  int nextLvl = Math.max(range[0], Math.min(range[1], curLvl + step));
-                                  eq.setBandLevel(i, (short) nextLvl);
+                  if (fx.fail[1] < MAX_FAILS) {
+                      try {
+                          if (fx.bass == null) fx.bass = new BassBoost(0, sid);
+                          if (!enabled || bassStr <= 0) {
+                              if (fx.bass.getStrengthSupported()) fx.bass.setStrength((short) 0);
+                              fx.bass.setEnabled(false);
+                          } else {
+                              fx.bass.setEnabled(true);
+                              if (fx.bass.getStrengthSupported()) {
+                                  fx.bass.setStrength((short) Math.max(0, Math.min(1000, bassStr)));
                               }
                           }
+                      } catch (Throwable t) {
+                          Log.w(TAG, "BassBoost failed on session " + sid, t);
+                          fx.fail[1]++;
+                          try { if (fx.bass != null) fx.bass.release(); } catch (Throwable ignored) {}
+                          fx.bass = null;
                       }
-                  } catch (Throwable ignored) {
-                      try { if (eq != null) eq.release(); } catch (Throwable ignored2) {}
-                      eq = null;
                   }
 
-                  // Low-band bass boost strictly scoped to ~30Hz-60Hz
-                  try {
-                      if (bass == null) bass = new BassBoost(1000, targetSession);
-                      if (bass != null) {
-                          int clampedBass = Math.max(0, Math.min(700, bassStr));
-                          if (!enabled || clampedBass <= 0) {
-                              try { if (bass.getStrengthSupported()) bass.setStrength((short) 0); } catch (Throwable ignored2) {}
-                              if (bass.getEnabled()) bass.setEnabled(false);
+                  if (fx.fail[2] < MAX_FAILS) {
+                      try {
+                          if (fx.boost == null) fx.boost = new LoudnessEnhancer(sid);
+                          if (!enabled || boostMb <= 0) {
+                              fx.boost.setTargetGain(0);
+                              fx.boost.setEnabled(false);
                           } else {
-                              if (!bass.getEnabled()) bass.setEnabled(true);
-                              if (bass.getStrengthSupported()) {
-                                  int curStr = bass.getRoundedStrength();
-                                  int diff = clampedBass - curStr;
-                                  int step = Math.max(-200, Math.min(200, diff));
-                                  bass.setStrength((short) Math.max(0, Math.min(700, curStr + step)));
-                              }
+                              fx.boost.setEnabled(true);
+                              fx.boost.setTargetGain(Math.max(0, Math.min(1100, boostMb)));
                           }
+                      } catch (Throwable t) {
+                          Log.w(TAG, "LoudnessEnhancer failed on session " + sid, t);
+                          fx.fail[2]++;
+                          try { if (fx.boost != null) fx.boost.release(); } catch (Throwable ignored) {}
+                          fx.boost = null;
                       }
-                  } catch (Throwable ignored) {
-                      try { if (bass != null) bass.release(); } catch (Throwable ignored2) {}
-                      bass = null;
-                  }
-
-                  try {
-                      if (boost == null) boost = new LoudnessEnhancer(targetSession);
-                      if (boost != null) {
-                          int clampedBoost = Math.max(0, Math.min(1100, boostMb));
-                          if (!enabled || clampedBoost <= 0) {
-                              boost.setTargetGain(0);
-                              if (boost.getEnabled()) boost.setEnabled(false);
-                          } else {
-                              if (!boost.getEnabled()) boost.setEnabled(true);
-                              float curGain = boost.getTargetGain();
-                              if (Float.isNaN(curGain) || Float.isInfinite(curGain)) curGain = 0f;
-                              float diff = clampedBoost - curGain;
-                              float step = Math.max(-250.0f, Math.min(250.0f, diff));
-                              boost.setTargetGain(Math.round(curGain + step));
-                          }
-                      }
-                  } catch (Throwable ignored) {
-                      try { if (boost != null) boost.release(); } catch (Throwable ignored2) {}
-                      boost = null;
                   }
               }
 
-              public static void apply(int sessionId, boolean enabled, double[] gains, int bassStr, int boostMb) {
+              /** Applies the settings to every known session plus the global mix (session 0, best-effort). */
+              public static void apply(int[] sessions, boolean enabled, double[] gains, int bassStr, int boostMb) {
                   synchronized (FX_LOCK) {
                       try {
-                          int primary = (sessionId > 0) ? sessionId : 0;
-                          applyToSessionLocked(primary, enabled, gains, bassStr, boostMb);
-                          if (primary != 0 && eq == null && bass == null && boost == null) {
-                              applyToSessionLocked(0, enabled, gains, bassStr, boostMb);
+                          Set<Integer> wanted = new HashSet<>();
+                          wanted.add(0);
+                          if (sessions != null) {
+                              for (int s : sessions) if (s > 0) wanted.add(s);
                           }
-                      } catch (Throwable ignored) {}
+
+                          Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
+                          while (it.hasNext()) {
+                              Map.Entry<Integer, Fx> e = it.next();
+                              if (!wanted.contains(e.getKey())) {
+                                  e.getValue().release();
+                                  it.remove();
+                              }
+                          }
+
+                          for (int sid : wanted) {
+                              try { applyOne(sid, enabled, gains, bassStr, boostMb); }
+                              catch (Throwable t) { Log.w(TAG, "apply failed on session " + sid, t); }
+                          }
+                      } catch (Throwable t) {
+                          Log.w(TAG, "apply failed", t);
+                      }
                   }
               }
 
               @Override
               public void onDestroy() {
                   synchronized (FX_LOCK) {
-                      releaseAllLocked();
+                      for (Fx fx : FX.values()) fx.release();
+                      FX.clear();
                   }
                   super.onDestroy();
               }
@@ -933,24 +771,53 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.media.audiofx.AudioEffect;
+          import android.util.Log;
+
+          import java.util.LinkedHashSet;
+          import java.util.Set;
 
           public class No12SessionReceiver extends BroadcastReceiver {
+              private static final String TAG = "No12Eq";
+              private static final int MAX_SESSIONS = 16;
+              private static final Set<Integer> SESSIONS = new LinkedHashSet<>();
               public static volatile int lastSessionId = 0;
               public static volatile String lastPackageName = "System Mix";
+
+              public static int[] snapshot() {
+                  synchronized (SESSIONS) {
+                      int[] out = new int[SESSIONS.size()];
+                      int i = 0;
+                      for (Integer s : SESSIONS) out[i++] = s;
+                      return out;
+                  }
+              }
 
               @Override
               public void onReceive(Context context, Intent intent) {
                   try {
                       if (intent == null) return;
                       String act = intent.getAction();
-                      if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
-                          || AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
-                          int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
+                      int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
+                      if (sid <= 0) return;
+
+                      if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
+                          synchronized (SESSIONS) {
+                              if (SESSIONS.size() >= MAX_SESSIONS) {
+                                  Integer first = SESSIONS.iterator().next();
+                                  SESSIONS.remove(first);
+                              }
+                              SESSIONS.add(sid);
+                          }
+                          lastSessionId = sid;
                           String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
-                          if (sid > 0) lastSessionId = sid;
                           if (pkg != null && !pkg.trim().isEmpty()) lastPackageName = pkg.trim();
+                      } else if (AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
+                          synchronized (SESSIONS) { SESSIONS.remove(sid); }
+                          if (lastSessionId == sid) lastSessionId = 0;
                       }
-                  } catch (Throwable ignored) {}
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Session receiver failed", t);
+                  }
               }
           }
           JAVA_EOF
@@ -961,6 +828,8 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.media.AudioManager;
+          import android.os.Build;
+          import android.util.Log;
           import com.getcapacitor.JSObject;
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
@@ -970,13 +839,15 @@ jobs:
 
           @CapacitorPlugin(name = "No12Audio")
           public class No12AudioPlugin extends Plugin {
+              private static final String TAG = "No12Eq";
+              private static Boolean lastEnabled = null;
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
                   try {
                       Double v = call.getDouble(key, defVal);
                       double d = (v == null || Double.isNaN(v) || Double.isInfinite(v)) ? defVal : v;
                       return Math.max(lo, Math.min(hi, d));
-                  } catch (Throwable ignored) {
+                  } catch (Throwable t) {
                       return defVal;
                   }
               }
@@ -984,57 +855,63 @@ jobs:
               @PluginMethod
               public void syncGlobalDsp(PluginCall call) {
                   try {
-                      boolean enabled = call.getBoolean("enabled", true);
-                      double balance = safeDouble(call, "balance", 0.0, -1.0, 1.0);
-                      double masterBoost = safeDouble(call, "masterBoost", 0.0, 0.0, 14.0);
-                      double bassVal = safeDouble(call, "bass", 0.0, 0.0, 15.0);
+                      boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+                      boolean limiter = Boolean.TRUE.equals(call.getBoolean("limiter", true));
+                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, 10.0) : 0.0;
+                      double bassVal = enabled ? safeDouble(call, "bass", 0.0, 0.0, 15.0) : 0.0;
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
-                      boolean limiter = call.getBoolean("limiter", true);
 
                       double[] gainsArr = new double[0];
-                      try {
-                          JSONArray raw = call.getData() != null ? call.getData().optJSONArray("gains") : null;
-                          if (raw != null && raw.length() > 0) {
-                              int n = Math.min(32, raw.length());
-                              gainsArr = new double[n];
-                              double lim = limiter ? 15.0 : 18.0;
-                              for (int i = 0; i < n; i++) {
-                                  double g = raw.optDouble(i, 0.0);
-                                  if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
-                                  gainsArr[i] = Math.max(-lim, Math.min(lim, g));
+                      if (enabled) {
+                          try {
+                              JSONArray raw = call.getData() != null ? call.getData().optJSONArray("gains") : null;
+                              if (raw != null && raw.length() > 0) {
+                                  int n = Math.min(32, raw.length());
+                                  gainsArr = new double[n];
+                                  double lim = limiter ? 15.0 : 18.0;
+                                  for (int i = 0; i < n; i++) {
+                                      double g = raw.optDouble(i, 0.0);
+                                      if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
+                                      gainsArr[i] = Math.max(-lim, Math.min(lim, g));
+                                  }
                               }
+                          } catch (Throwable t) {
+                              Log.w(TAG, "gains parse failed", t);
+                              gainsArr = new double[0];
                           }
-                      } catch (Throwable ignored) {
-                          gainsArr = new double[0];
                       }
 
-                      // 30Hz-60Hz focused low-bass boost only
-                      double lowBandWeight = 1.0 - Math.abs(crossover - 0.25);
-                      lowBandWeight = Math.max(0.45, Math.min(1.0, lowBandWeight));
-                      int totalBass = (int) Math.round(Math.min(limiter ? 620.0 : 700.0, Math.max(0.0, bassVal * lowBandWeight * 46.0)));
-                      int boostMb = (int) Math.round(Math.min(limiter ? 850.0 : 1100.0, Math.max(0.0, masterBoost * 85.0)));
+                      double lowBandWeight = Math.max(0.45, Math.min(1.0, 1.0 - Math.abs(crossover - 0.25)));
+                      int totalBass = enabled
+                          ? (int) Math.round(Math.min(limiter ? 620.0 : 700.0, bassVal * lowBandWeight * 46.0))
+                          : 0;
+                      int boostMb = enabled
+                          ? (int) Math.round(Math.min(limiter ? 600.0 : 900.0, masterBoost * 85.0))
+                          : 0;
 
-                      No12EqService.lastBalance = balance;
+                      // Apply directly: no native-side step limiting, JS already ramps smoothly.
+                      No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb);
 
+                      // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
-                      if (ctx != null) {
-                          No12EqService.apply(No12SessionReceiver.lastSessionId, enabled, gainsArr, totalBass, boostMb);
-                          Intent it = new Intent(ctx, No12EqService.class);
-                          it.putExtra("enabled", enabled);
-                          it.putExtra("sessionId", No12SessionReceiver.lastSessionId);
-                          it.putExtra("bandGains", gainsArr);
-                          it.putExtra("bassStrength", totalBass);
-                          it.putExtra("boostGainMb", boostMb);
-                          it.putExtra("balance", balance);
+                      boolean changed = (lastEnabled == null) || (lastEnabled != enabled);
+                      if (ctx != null && changed && (enabled || Boolean.TRUE.equals(lastEnabled))) {
                           try {
-                              if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                              Intent it = new Intent(ctx, No12EqService.class);
+                              it.putExtra("enabled", enabled);
+                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                                   ctx.startForegroundService(it);
                               } else {
                                   ctx.startService(it);
                               }
-                          } catch (Throwable ignored) {}
+                          } catch (Throwable t) {
+                              Log.w(TAG, "Could not start service", t);
+                          }
                       }
-                  } catch (Throwable ignored) {}
+                      lastEnabled = enabled;
+                  } catch (Throwable t) {
+                      Log.w(TAG, "syncGlobalDsp failed", t);
+                  }
                   call.resolve();
               }
 
@@ -1043,7 +920,7 @@ jobs:
                   JSObject ret = new JSObject();
                   ret.put("sessionId", No12SessionReceiver.lastSessionId);
                   ret.put("packageName", No12SessionReceiver.lastPackageName);
-                  ret.put("balance", No12EqService.lastBalance);
+                  ret.put("sessionCount", No12SessionReceiver.snapshot().length);
                   call.resolve(ret);
               }
 
@@ -1060,7 +937,9 @@ jobs:
                               pct = Math.max(0, Math.min(100, Math.round((cur * 100.0f) / max)));
                           }
                       }
-                  } catch (Throwable ignored) {}
+                  } catch (Throwable t) {
+                      Log.w(TAG, "getDeviceVolume failed", t);
+                  }
                   JSObject ret = new JSObject();
                   ret.put("percent", pct);
                   call.resolve(ret);
@@ -1079,7 +958,9 @@ jobs:
                               am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
                           }
                       }
-                  } catch (Throwable ignored) {}
+                  } catch (Throwable t) {
+                      Log.w(TAG, "setDeviceVolume failed", t);
+                  }
                   call.resolve();
               }
           }
@@ -1092,6 +973,7 @@ jobs:
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
+          import android.util.Log;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
@@ -1099,17 +981,16 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
-                  try {
-                      registerPlugin(No12AudioPlugin.class);
-                  } catch (Throwable ignored) {}
+                  registerPlugin(No12AudioPlugin.class);
                   super.onCreate(savedInstanceState);
                   try {
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                          if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                              ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
-                          }
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                          && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
                       }
-                  } catch (Throwable ignored) {}
+                  } catch (Throwable t) {
+                      Log.w("No12Eq", "Notification permission request failed", t);
+                  }
               }
           }
           JAVA_EOF
@@ -1122,7 +1003,7 @@ jobs:
           perms = [
               "android.permission.MODIFY_AUDIO_SETTINGS",
               "android.permission.FOREGROUND_SERVICE",
-              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS"
           ]
           for perm in perms:
@@ -1131,9 +1012,14 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
-              '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
+              '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
+              '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
+              '</service>'
               '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">'
-              '<intent-filter><action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" /><action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" /></intent-filter>'
+              '<intent-filter>'
+              '<action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />'
+              '<action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />'
+              '</intent-filter>'
               '</receiver>'
           )
           if "com.no12.equalizer.No12EqService" not in s and "</application>" in s:
@@ -1143,16 +1029,21 @@ jobs:
               f.write(s)
           PY_EOF
 
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+          build-root-directory: android
+
       - name: Build Debug APK
         run: |
           set -e
           cd android
           chmod +x gradlew
-          mkdir -p "$HOME/.gradle"
-          printf "org.gradle.daemon=false\norg.gradle.caching=true\norg.gradle.jvmargs=-Xmx2g\n" > "$HOME/.gradle/gradle.properties"
-          ./gradlew assembleDebug --no-daemon || (sleep 10 && ./gradlew assembleDebug --no-daemon)
+          ./gradlew assembleDebug --no-daemon --stacktrace || (sleep 10 && ./gradlew assembleDebug --no-daemon --stacktrace)
 
       - uses: actions/upload-artifact@v4
         with:
           name: No12-Equalizer-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
