@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>No12 Equalizer</title>
+<meta name="claude:search" content="อีควอไลเซอร์เสียงบนเว็บ No12 Equalizer เลือก 10, 15 หรือ 31 แบนด์ มีพรีเซ็ตหลายแนวเพลง ปรับเบส เสียงกลาง เสียงแหลม พรีแอมป์ เกนหลัก มาสเตอร์ บาลานซ์ซ้ายขวา ซับวูฟเฟอร์ครอสโอเวอร์ และมิเตอร์วัดระดับเสียงพร้อมเปอร์เซ็นต์คลิปปิง คล้ายแอป graphic equalizer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f2f3f7;--card:#fff;--tx:#14161c;--mut:#6b7280;--ac:#e8590c;--bd:#dfe2ea;--tr:#d5d9e2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1015;--card:#181b23;--tx:#eceef4;--mut:#8b93a5;--ac:#ff7a2f;--bd:#262a35;--tr:#2c3140;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1015;--card:#181b23;--tx:#eceef4;--mut:#8b93a5;--ac:#ff7a2f;--bd:#262a35;--tr:#2c3140;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Noto Sans Thai","Sarabun",sans-serif;font-size:14px}
+main{max-width:980px;margin:0 auto;padding:14px;display:grid;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{margin:0;font-size:22px;letter-spacing:.3px}h1 span{color:var(--ac)}
+h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.row{display:grid;grid-template-columns:78px 1fr 62px;align-items:center;gap:8px;margin:8px 0}
+.row label{color:var(--mut);font-size:13px}.row output{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+button,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:9px;padding:7px 11px;cursor:pointer}
+button.on,.seg button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.seg{display:flex;gap:4px}.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=range]{accent-color:var(--ac);width:100%}
+.sw{position:relative;width:38px;height:22px;flex:none}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;background:var(--tr);border-radius:11px;transition:.15s}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+i{background:var(--ac)}.sw input:checked+i:after{left:19px}
+.bands{display:flex;gap:2px;overflow-x:auto;padding:4px 0 6px;position:relative}
+.b{flex:1;min-width:30px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.b input{writing-mode:vertical-lr;direction:rtl;width:24px;height:170px;margin:0}
+.b small{font-size:10px;color:var(--mut)}.b em{font-style:normal;font-size:10px;font-variant-numeric:tabular-nums;height:12px}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:2px}
+.bar{position:relative;height:18px;background:var(--tr);border-radius:9px;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#2fb344;transition:background .1s}
+.fill.w{background:#f4b400}.fill.c{background:#e03131}
+.pk{position:absolute;top:0;bottom:0;width:2px;background:var(--tx);left:0}
+.zero{position:absolute;top:0;bottom:0;width:1px;background:var(--mut);left:90.9%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--bg);border-radius:10px;padding:8px 10px}.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.stat span{font-size:11px;color:var(--mut)}
+.stat.bad b{color:#e03131}
+canvas{width:100%;height:90px;display:block;margin-top:10px;border-radius:8px;background:var(--bg)}
+.hint{color:var(--mut);font-size:12px;margin:6px 0 0}
+audio{width:100%;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>No12 <span>Equalizer</span></h1><button id="theme">🌓</button></header>
+
+<section class="card">
+<h2>แหล่งเสียง</h2>
+<div class="tools"><input type="file" id="file" accept="audio/*"><button id="noise">เสียงทดสอบ (Pink Noise)</button></div>
+<audio id="aud" controls></audio>
+<p class="hint">เลือกไฟล์เพลงจากเครื่อง แล้วกดเล่น เสียงจะผ่าน EQ ทั้งหมดด้านล่าง</p>
+</section>
+
+<section class="card">
+<h2>ระดับเสียงเอาต์พุต / คลิปปิง</h2>
+<div class="bar"><div class="fill" id="fill"></div><div class="zero"></div><div class="pk" id="pk"></div></div>
+<div class="scale"><span>-60</span><span>-40</span><span>-20</span><span>0 dBFS</span><span>+6</span></div>
+<div class="stats">
+<div class="stat"><b id="sPk">-∞ dB</b><span>พีค (กดรีเซ็ต)</span></div>
+<div class="stat"><b id="sRms">-∞ dB</b><span>RMS</span></div>
+<div class="stat" id="sClBox"><b id="sCl">0.0%</b><span>คลิปปิง (% ของตัวอย่าง)</span></div>
+<div class="stat" id="sOvBox"><b id="sOv">0.0 dB</b><span>เกิน 0 dBFS</span></div>
+</div>
+<canvas id="spec" width="900" height="180"></canvas>
+<div class="tools" style="margin-top:8px"><button id="rst">รีเซ็ตพีค</button></div>
+<p class="hint">มิเตอร์วัดระดับสัญญาณที่ออกจากแอป (เบราว์เซอร์อ่านระดับวอลลุ่มของระบบเครื่องโดยตรงไม่ได้)</p>
+</section>
+
+<section class="card">
+<h2>กราฟิก EQ <label class="sw"><input type="checkbox" data-t="eqOn"><i></i></label></h2>
+<div class="tools">
+<div class="seg" id="modes"><button data-n="10">10 แบนด์</button><button data-n="15">15 แบนด์</button><button data-n="31">31 แบนด์</button></div>
+<select id="preset"></select>
+<button id="flat">รีเซ็ต EQ</button>
+</div>
+<div class="bands" id="bands"></div>
+<div class="scale"><span>+12 dB</span><span>0</span><span>-12 dB</span></div>
+<p class="hint">ดับเบิลคลิกที่แถบเพื่อรีเซ็ตเป็น 0 dB</p>
+</section>
+
+<div class="grid">
+<section class="card">
+<h2>โทนเสียง <label class="sw"><input type="checkbox" data-t="toneOn"><i></i></label></h2>
+<div class="row"><label>เพิ่มเบส</label><input type="range" data-k="bass" min="-12" max="12" step="0.5"><output data-o="bass" data-u="dB"></output></div>
+<div class="row"><label>เพิ่มเสียงกลาง</label><input type="range" data-k="mid" min="-12" max="12" step="0.5"><output data-o="mid" data-u="dB"></output></div>
+<div class="row"><label>เพิ่มเสียงแหลม</label><input type="range" data-k="treb" min="-12" max="12" step="0.5"><output data-o="treb" data-u="dB"></output></div>
+</section>
+
+<section class="card">
+<h2>เกนและมาสเตอร์</h2>
+<div class="row"><label>พรีแอมป์ <label class="sw" style="display:inline-block;vertical-align:middle"><input type="checkbox" data-t="preOn"><i></i></label></label><input type="range" data-k="pre" min="-24" max="12" step="0.5"><output data-o="pre" data-u="dB"></output></div>
+<div class="row"><label>เกนหลัก</label><input type="range" data-k="main" min="-24" max="24" step="0.5"><output data-o="main" data-u="dB"></output></div>
+<div class="row"><label>เสียง Master</label><input type="range" data-k="master" min="0" max="200" step="1"><output data-o="master" data-u="%"></output></div>
+<div class="row"><label>บาลานซ์ L/R</label><input type="range" data-k="bal" min="-100" max="100" step="1"><output data-o="bal" data-u="bal"></output></div>
+</section>
+
+<section class="card">
+<h2>ซับวูฟเฟอร์ครอสโอเวอร์ <label class="sw"><input type="checkbox" data-t="xOn"><i></i></label></h2>
+<div class="row"><label>ความถี่ตัด</label><input type="range" data-k="xf" min="40" max="200" step="1"><output data-o="xf" data-u="Hz"></output></div>
+<div class="row"><label>ระดับซับ</label><input type="range" data-k="xl" min="-12" max="12" step="0.5"><output data-o="xl" data-u="dB"></output></div>
+<p class="hint">แยกเสียงต่ำกว่าความถี่ตัดออกมาปรับระดับแยกต่างหาก</p>
+</section>
+</div>
+<div class="tools"><button id="all">รีเซ็ตทั้งหมด</button></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const F={10:[31,62,125,250,500,1000,2000,4000,8000,16000],
+15:[25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000],
+31:[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000]};
+const Q={10:1.4,15:2.1,31:4.3};
+const P={flat:[[20,0],[20000,0]],
+rock:[[31,5],[62,4],[125,3],[250,0],[500,-2],[1000,-1],[2000,2],[4000,4],[8000,5],[16000,5]],
+pop:[[31,-1],[62,1],[125,3],[250,3],[500,1],[1000,0],[2000,-1],[4000,2],[8000,3],[16000,3]],
+jazz:[[31,3],[62,3],[125,2],[250,1],[500,-1],[1000,-1],[2000,0],[4000,2],[8000,3],[16000,4]],
+classic:[[31,4],[125,3],[500,0],[2000,0],[4000,2],[8000,4],[16000,4]],
+hiphop:[[31,6],[62,6],[125,4],[250,2],[500,0],[1000,1],[2000,1],[4000,0],[8000,2],[16000,3]],
+game:[[31,3],[62,2],[125,0],[250,-2],[500,-1],[1000,1],[2000,3],[4000,5],[8000,3],[16000,1]],
+vocal:[[31,-4],[62,-3],[125,-1],[250,0],[500,2],[1000,3],[2000,4],[4000,3],[8000,1],[16000,0]],
+bright:[[31,-2],[125,-1],[500,0],[2000,2],[4000,4],[8000,6],[16000,6]],
+warm:[[31,3],[62,4],[125,4],[250,3],[500,1],[1000,0],[2000,-1],[4000,-2],[8000,-3],[16000,-4]],
+kpop:[[31,3],[62,4],[125,3],[250,0],[500,-1],[1000,1],[2000,3],[4000,3],[8000,4],[16000,4]],
+fest:[[31,5],[62,5],[125,3],[250,0],[500,-1],[1000,0],[2000,2],[4000,3],[8000,4],[16000,3]],
+edm:[[31,7],[62,6],[125,3],[250,0],[500,-2],[1000,-1],[2000,1],[4000,3],[8000,5],[16000,5]]};
+const NAMES=[["flat","Flat"],["rock","ร็อค"],["pop","ป็อป"],["jazz","แจ๊ส"],["classic","คลาสสิค"],["hiphop","ฮิปฮอป"],["game","การเล่นเกม"],["vocal","เสียงร้อง"],["bright","สดใส"],["warm","อบอุ่น"],["kpop","เคป๊อป"],["fest","เทศกาล"],["edm","EDM"],["custom","กำหนดเอง"]];
+const DEF={bands:10,preset:"flat",gains:Array(10).fill(0),eqOn:true,toneOn:true,bass:0,mid:0,treb:0,preOn:true,pre:0,main:0,master:100,bal:0,xOn:false,xf:80,xl:0};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const r=JSON.parse(localStorage.getItem("no12eq"));if(r)Object.assign(S,r)}catch(e){}
+if(!Array.isArray(S.gains)||S.gains.length!==F[S.bands].length)S.gains=Array(F[S.bands].length).fill(0);
+const save=()=>{try{localStorage.setItem("no12eq",JSON.stringify(S))}catch(e){}};
+const fq=f=>f>=1000?(f/1000)+"k":""+f;
+const dB=v=>Math.pow(10,v/20);
+function curve(p,f){if(f<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(f<=p[i][0]){const a=p[i-1],b=p[i],t=(Math.log(f)-Math.log(a[0]))/(Math.log(b[0])-Math.log(a[0]));return a[1]+(b[1]-a[1])*t}return p[p.length-1][1]}
+const fmt=(v,u)=>u==="bal"?(v==0?"กลาง":v<0?"L "+(-v):"R "+v):u==="dB"?(v>0?"+":"")+v+" dB":v+" "+u;
+
+/* UI */
+$("#preset").innerHTML=NAMES.map(n=>`<option value="${n[0]}">${n[1]}</option>`).join("");
+function renderBands(){
+ const fr=F[S.bands];
+ $("#bands").innerHTML=fr.map((f,i)=>`<div class="b"><em id="v${i}"></em><input type="range" min="-12" max="12" step="0.5" data-i="${i}"><small>${fq(f)}</small></div>`).join("");
+ document.querySelectorAll("#bands input").forEach(el=>{
+  el.oninput=()=>{const i=+el.dataset.i;S.gains[i]=+el.value;S.preset="custom";$("#preset").value="custom";lbl(i);setEQ();save()};
+  el.ondblclick=()=>{el.value=0;el.oninput()};
+ });
+ syncBands();
+ document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("on",+b.dataset.n===S.bands));
+}
+function lbl(i){const g=S.gains[i];$("#v"+i).textContent=(g>0?"+":"")+g}
+function syncBands(){document.querySelectorAll("#bands input").forEach((el,i)=>{el.value=S.gains[i];lbl(i)});$("#preset").value=S.preset}
+function syncAll(){
+ document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];upd(el.dataset.k)});
+ document.querySelectorAll("[data-t]").forEach(el=>el.checked=!!S[el.dataset.t]);
+ renderBands();
+}
+function upd(k){const o=document.querySelector(`[data-o="${k}"]`);o.textContent=fmt(S[k],o.dataset.u)}
+document.querySelectorAll("[data-k]").forEach(el=>el.oninput=()=>{S[el.dataset.k]=+el.value;upd(el.dataset.k);apply();save()});
+document.querySelectorAll("[data-k]").forEach(el=>el.ondblclick=()=>{const k=el.dataset.k;if(k==="xf")return;S[k]=DEF[k];el.value=S[k];upd(k);apply();save()});
+document.querySelectorAll("[data-t]").forEach(el=>el.onchange=()=>{S[el.dataset.t]=el.checked;apply();save()});
+$("#modes").onclick=e=>{const n=+e.target.dataset.n;if(!n||n===S.bands)return;
+ const old=F[S.bands].map((f,i)=>[f,S.gains[i]]);S.bands=n;S.gains=F[n].map(f=>Math.round(curve(old,f)*2)/2);buildEQ();renderBands();apply();save()};
+$("#preset").onchange=e=>{const id=e.target.value;S.preset=id;if(id!=="custom")S.gains=F[S.bands].map(f=>Math.round(curve(P[id],f)*2)/2);syncBands();setEQ();save()};
+$("#flat").onclick=()=>{S.preset="flat";S.gains=Array(F[S.bands].length).fill(0);syncBands();setEQ();save()};
+$("#all").onclick=()=>{S=JSON.parse(JSON.stringify(DEF));syncAll();apply();save()};
+$("#theme").onclick=()=>{const d=document.documentElement,dark=getComputedStyle(d).colorScheme==="dark";d.dataset.theme=dark?"light":"dark"};
+
+/* Audio */
+let ctx,A={},noiseSrc=null;
+const aud=$("#aud");
+function ensure(){
+ if(ctx){ctx.resume();return}
+ ctx=new(window.AudioContext||window.webkitAudioContext)();
+ const g=()=>ctx.createGain(),bq=(t,f,q)=>{const n=ctx.createBiquadFilter();n.type=t;n.frequency.value=f;if(q)n.Q.value=q;return n};
+ A.pre=g();A.bass=bq("lowshelf",100);A.mid=bq("peaking",1000,.8);A.tre=bq("highshelf",8000);
+ A.eqIn=g();A.eqOut=g();A.hp=bq("highpass",10,.7071);A.lp=bq("lowpass",80,.7071);A.sub=g();A.sum=g();A.main=g();
+ A.sp=ctx.createChannelSplitter(2);A.gl=g();A.gr=g();A.mg=ctx.createChannelMerger(2);A.master=g();
+ A.an=ctx.createAnalyser();A.an.fftSize=2048;A.an.smoothingTimeConstant=.8;
+ A.pre.connect(A.bass);A.bass.connect(A.mid);A.mid.connect(A.tre);A.tre.connect(A.eqIn);
+ A.eqOut.connect(A.hp);A.eqOut.connect(A.lp);A.hp.connect(A.sum);A.lp.connect(A.sub);A.sub.connect(A.sum);
+ A.sum.connect(A.main);A.main.connect(A.sp);A.sp.connect(A.gl,0);A.sp.connect(A.gr,1);
+ A.gl.connect(A.mg,0,0);A.gr.connect(A.mg,0,1);A.mg.connect(A.master);A.master.connect(A.an);A.an.connect(ctx.destination);
+ ctx.createMediaElementSource(aud).connect(A.pre);
+ buildEQ();apply();loop();
+}
+function buildEQ(){
+ if(!ctx)return;
+ try{A.eqIn.disconnect()}catch(e){}
+ (A.f||[]).forEach(n=>n.disconnect());
+ A.f=F[S.bands].map(f=>{const n=ctx.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=Q[S.bands];return n});
+ let p=A.eqIn;A.f.forEach(n=>{p.connect(n);p=n});p.connect(A.eqOut);setEQ();
+}
+const T=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.015);
+function setEQ(){if(!ctx)return;A.f.forEach((n,i)=>T(n.gain,S.eqOn?S.gains[i]:0))}
+function apply(){
+ if(!ctx)return;
+ T(A.pre.gain,S.preOn?dB(S.pre):1);
+ T(A.bass.gain,S.toneOn?S.bass:0);T(A.mid.gain,S.toneOn?S.mid:0);T(A.tre.gain,S.toneOn?S.treb:0);
+ setEQ();
+ T(A.hp.frequency,S.xOn?S.xf:10);T(A.lp.frequency,S.xf);T(A.sub.gain,S.xOn?dB(S.xl):0);
+ T(A.main.gain,dB(S.main));
+ T(A.gl.gain,S.bal>0?1-S.bal/100:1);T(A.gr.gain,S.bal<0?1+S.bal/100:1);
+ T(A.master.gain,S.master/100);
+}
+aud.onplay=()=>{stopNoise();ensure()};
+$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;stopNoise();aud.src=URL.createObjectURL(f);ensure();aud.play().catch(()=>{})};
+function stopNoise(){if(noiseSrc){try{noiseSrc.stop()}catch(e){}noiseSrc=null}$("#noise").classList.remove("on")}
+$("#noise").onclick=()=>{
+ if(noiseSrc){stopNoise();return}
+ ensure();aud.pause();
+ const len=ctx.sampleRate*4,buf=ctx.createBuffer(2,len,ctx.sampleRate);
+ for(let c=0;c<2;c++){const d=buf.getChannelData(c);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}}
+ noiseSrc=ctx.createBufferSource();noiseSrc.buffer=buf;noiseSrc.loop=true;noiseSrc.connect(A.pre);noiseSrc.start();$("#noise").classList.add("on");
+};
+
+/* Meter */
+const buf=new Float32Array(2048),fb=new Uint8Array(1024);
+let pkHold=0,clAvg=0,ovMax=0,pkDisp=0,pkAt=0;
+const toDb=v=>v>1e-5?20*Math.log10(v):-Infinity,pos=d=>Math.max(0,Math.min(100,(d+60)/66*100));
+const cv=$("#spec"),cx=cv.getContext("2d");
+$("#rst").onclick=()=>{pkHold=0;ovMax=0;clAvg=0};
+function loop(){
+ A.an.getFloatTimeDomainData(buf);A.an.getByteFrequencyData(fb);
+ let pk=0,ss=0,cl=0;
+ for(let i=0;i<buf.length;i++){const a=Math.abs(buf[i]);if(a>pk)pk=a;ss+=a*a;if(a>=.999)cl++}
+ const pd=toDb(pk),rd=toDb(Math.sqrt(ss/buf.length));
+ clAvg=clAvg*.9+(cl/buf.length*100)*.1;
+ if(pk>pkHold)pkHold=pk;
+ if(pd>ovMax)ovMax=pd;
+ pkDisp=Math.max(pd,pkDisp-.6);
+ const f=$("#fill");f.style.width=pos(pd)+"%";f.className="fill"+(pd>=0?" c":pd>-6?" w":"");
+ $("#pk").style.left=pos(toDb(pkHold))+"%";
+ const fmtD=d=>isFinite(d)?d.toFixed(1)+" dB":"-∞ dB";
+ $("#sPk").textContent=fmtD(toDb(pkHold));$("#sRms").textContent=fmtD(rd);
+ $("#sCl").textContent=(clAvg<.05?0:clAvg).toFixed(1)+"%";
+ $("#sOv").textContent=(ovMax>0?"+"+ovMax.toFixed(1):"0.0")+" dB";
+ $("#sClBox").classList.toggle("bad",clAvg>=.05);$("#sOvBox").classList.toggle("bad",ovMax>0);
+ // spectrum
+ const w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);
+ cx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--ac")||"#e8590c";
+ const N=72,bw=w/N;
+ for(let i=0;i<N;i++){
+  const a=Math.floor(Math.pow(1024,i/N)),b=Math.max(a+1,Math.floor(Math.pow(1024,(i+1)/N)));
+  let m=0;for(let k=a;k<b&&k<1024;k++)if(fb[k]>m)m=fb[k];
+  const bh=m/255*h;cx.fillRect(i*bw+1,h-bh,bw-2,bh);
+ }
+ requestAnimationFrame(loop);
+}
+syncAll();
+</script>
+</body>
+</html>
