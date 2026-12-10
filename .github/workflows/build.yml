@@ -39,10 +39,13 @@ jobs:
           bridge = """
           <script>
           (function(){
+            function getPlugin(){
+              const cap = window.Capacitor;
+              return cap && cap.Plugins && cap.Plugins.No12Audio ? cap.Plugins.No12Audio : null;
+            }
             window.pushNo12DspToNative = async function(cfg){
               try {
-                const cap = window.Capacitor;
-                const plugin = cap && cap.Plugins && cap.Plugins.No12Audio;
+                const plugin = getPlugin();
                 if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
                 cfg = cfg || {};
                 await plugin.syncGlobalDsp({
@@ -57,15 +60,51 @@ jobs:
                 });
               } catch (e) {}
             };
+            window.setNo12VolumePercent = async function(pct){
+              try {
+                const plugin = getPlugin();
+                if (!plugin || typeof plugin.setDeviceVolume !== "function") return;
+                const num = Number(pct);
+                if (!Number.isFinite(num)) return;
+                await plugin.setDeviceVolume({ percent: Math.max(0, Math.min(100, Math.round(num))) });
+              } catch (e) {}
+            };
+            window.getNo12VolumePercent = async function(){
+              try {
+                const plugin = getPlugin();
+                if (!plugin || typeof plugin.getDeviceVolume !== "function") return null;
+                const res = await plugin.getDeviceVolume();
+                return res && typeof res.percent === "number" ? res.percent : null;
+              } catch (e) { return null; }
+            };
+            function isVol(el){
+              if (!el) return false;
+              const s = ((el.id||"")+" "+(el.name||"")+" "+(el.className||"")+" "+(el.getAttribute("aria-label")||"")+" "+(el.textContent||"")).toLowerCase();
+              return s.includes("vol") || s.includes("volume") || s.includes("ระดับเสียง") || s.includes("เสียง");
+            }
             function syncFromDom(ev){
               const t = ev && ev.target;
               if (!t) return;
-              const isControl = (t.type === "range" || t.type === "checkbox" || t.tagName === "BUTTON" || t.closest("button"));
-              if (!isControl) return;
+              const ctrl = t.closest("input, button, [role=slider]") || t;
+              if (ctrl.type === "range" && isVol(ctrl)) {
+                const lo = Number.isFinite(parseFloat(ctrl.min)) ? parseFloat(ctrl.min) : 0;
+                const hi = Number.isFinite(parseFloat(ctrl.max)) && parseFloat(ctrl.max) > lo ? parseFloat(ctrl.max) : 100;
+                const v = parseFloat(ctrl.value);
+                if (Number.isFinite(v)) window.setNo12VolumePercent(((v - lo) / (hi - lo)) * 100);
+              } else if (isVol(ctrl)) {
+                window.getNo12VolumePercent().then(function(cur){
+                  if (typeof cur === "number") {
+                    const txt = (ctrl.textContent || "").trim();
+                    const lbl = (ctrl.getAttribute("aria-label") || "").toLowerCase();
+                    if (txt.includes("+") || lbl.includes("up")) window.setNo12VolumePercent(cur + 10);
+                    else if (txt.includes("-") || lbl.includes("down")) window.setNo12VolumePercent(cur - 10);
+                  }
+                });
+              }
               const sliders = Array.from(document.querySelectorAll("input[type=range]"));
               const gains = sliders.map(el => {
-                const v = parseFloat(el.value);
-                return Number.isFinite(v) ? Math.max(-12, Math.min(12, v)) : 0;
+                const g = parseFloat(el.value);
+                return Number.isFinite(g) ? Math.max(-12, Math.min(12, g)) : 0;
               });
               const val = parseFloat(t.value);
               const safeVal = Number.isFinite(val) ? Math.max(0, Math.min(10, val)) : 0;
@@ -82,11 +121,8 @@ jobs:
           })();
           </script>
           """
-          if "pushNo12DspToNative" not in html:
-              if "</body>" in html:
-                  html = html.replace("</body>", bridge + "\n</body>", 1)
-              else:
-                  html = html + bridge
+          if "setNo12VolumePercent" not in html:
+              html = html.replace("</body>", bridge + "\n</body>", 1) if "</body>" in html else html + bridge
           open(p, "w", encoding="utf-8").write(html)
           '
 
@@ -121,6 +157,7 @@ jobs:
 
           public class No12EqService extends Service {
               public static final String CHANNEL_ID = "no12_eq_channel";
+              private static int activeSession = Integer.MIN_VALUE;
               private static Equalizer eq;
               private static BassBoost bass;
               private static LoudnessEnhancer boost;
@@ -159,8 +196,21 @@ jobs:
                   return START_STICKY;
               }
 
+              private static void rebuildIfNeeded(int targetSession) {
+                  if (activeSession == targetSession) return;
+                  activeSession = targetSession;
+                  try { if (eq != null) eq.release(); } catch (Exception ignored) {}
+                  try { if (bass != null) bass.release(); } catch (Exception ignored) {}
+                  try { if (boost != null) boost.release(); } catch (Exception ignored) {}
+                  eq = null;
+                  bass = null;
+                  boost = null;
+              }
+
               public static void apply(int sessionId, boolean enabled, double[] gains, int bassStr, int boostMb) {
                   int targetSession = (sessionId > 0) ? sessionId : 0;
+                  rebuildIfNeeded(targetSession);
+
                   try {
                       if (eq == null) eq = new Equalizer(1000, targetSession);
                       eq.setEnabled(enabled);
@@ -342,18 +392,13 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(No12AudioPlugin.class);
                   super.onCreate(savedInstanceState);
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                           ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
                       }
                   }
-              }
-
-              @Override
-              public void onStart() {
-                  super.onStart();
-                  registerPlugin(No12AudioPlugin.class);
               }
           }
           JAVA_EOF
