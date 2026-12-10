@@ -39,6 +39,46 @@ jobs:
               html = f.read()
 
           bridge = r"""
+          <style id="no12-beat-style">
+            #no12-beat-pulse {
+              position: fixed;
+              left: 50%;
+              bottom: 12px;
+              transform: translateX(-50%);
+              z-index: 999999;
+              display: inline-flex;
+              align-items: flex-end;
+              gap: 4px;
+              height: 26px;
+              padding: 4px 10px;
+              border-radius: 999px;
+              background: rgba(15, 23, 42, 0.78);
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              backdrop-filter: blur(6px);
+              pointer-events: none;
+              box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            }
+            #no12-beat-pulse .no12-bar {
+              width: 4px;
+              height: 5px;
+              border-radius: 3px;
+              background: #38bdf8;
+              transition: height 55ms linear, background-color 80ms linear;
+            }
+            #no12-beat-pulse .no12-bar:nth-child(1),
+            #no12-beat-pulse .no12-bar:nth-child(2) {
+              background: #f97316;
+            }
+          </style>
+          <div id="no12-beat-pulse" aria-hidden="true">
+            <span class="no12-bar"></span>
+            <span class="no12-bar"></span>
+            <span class="no12-bar"></span>
+            <span class="no12-bar"></span>
+            <span class="no12-bar"></span>
+            <span class="no12-bar"></span>
+            <span class="no12-bar"></span>
+          </div>
           <script>
           (function(){
             "use strict";
@@ -83,6 +123,7 @@ jobs:
 
             let syncTimer = null;
             let rampTimer = null;
+            let beatTimer = null;
             let lastVolSent = null;
             let lastNativeSig = "";
             let isSyncing = false;
@@ -90,6 +131,8 @@ jobs:
             let pannerNode = null;
             let masterGainNode = null;
             let limiterNode = null;
+            let analyserNode = null;
+            let freqData = null;
             const hookedMedia = new WeakSet();
 
             function clamp(v, lo, hi){
@@ -127,32 +170,47 @@ jobs:
                 pannerNode = (typeof audioCtx.createStereoPanner === "function") ? audioCtx.createStereoPanner() : null;
                 masterGainNode = (typeof audioCtx.createGain === "function") ? audioCtx.createGain() : null;
                 limiterNode = (typeof audioCtx.createDynamicsCompressor === "function") ? audioCtx.createDynamicsCompressor() : null;
+                analyserNode = (typeof audioCtx.createAnalyser === "function") ? audioCtx.createAnalyser() : null;
 
                 if (!masterGainNode || !limiterNode) {
                   audioCtx = null;
                   pannerNode = null;
                   masterGainNode = null;
                   limiterNode = null;
+                  analyserNode = null;
                   return false;
                 }
 
+                if (analyserNode) {
+                  analyserNode.fftSize = 128;
+                  analyserNode.smoothingTimeConstant = 0.72;
+                  freqData = new Uint8Array(analyserNode.frequencyBinCount);
+                }
+
                 if (limiterNode.threshold) limiterNode.threshold.value = -3;
-                if (limiterNode.knee) limiterNode.knee.value = 12;
-                if (limiterNode.ratio) limiterNode.ratio.value = 8;
-                if (limiterNode.attack) limiterNode.attack.value = 0.005;
-                if (limiterNode.release) limiterNode.release.value = 0.15;
+                if (limiterNode.knee) limiterNode.knee.value = 10;
+                if (limiterNode.ratio) limiterNode.ratio.value = 10;
+                if (limiterNode.attack) limiterNode.attack.value = 0.004;
+                if (limiterNode.release) limiterNode.release.value = 0.14;
 
                 if (pannerNode) {
                   pannerNode.connect(masterGainNode);
                 }
                 masterGainNode.connect(limiterNode);
-                limiterNode.connect(audioCtx.destination);
+                if (analyserNode) {
+                  limiterNode.connect(analyserNode);
+                  analyserNode.connect(audioCtx.destination);
+                } else {
+                  limiterNode.connect(audioCtx.destination);
+                }
                 return true;
               } catch (e) {
                 audioCtx = null;
                 pannerNode = null;
                 masterGainNode = null;
                 limiterNode = null;
+                analyserNode = null;
+                freqData = null;
                 return false;
               }
             }
@@ -183,19 +241,20 @@ jobs:
                 }
                 const now = Number.isFinite(Number(audioCtx.currentTime)) ? Number(audioCtx.currentTime) : 0;
                 if (pannerNode && pannerNode.pan && typeof pannerNode.pan.setTargetAtTime === "function") {
-                  pannerNode.pan.setTargetAtTime(clamp(smoothState.balance, -1, 1), now, 0.02);
+                  pannerNode.pan.setTargetAtTime(clamp(smoothState.balance, -1, 1), now, 0.015);
                 }
-                const trimDb = clamp(smoothState.masterGain, -15, 15) * 0.5;
-                const linearGain = targetState.enabled ? Math.pow(10, clamp(trimDb, -15, 12) / 20) : 1.0;
+                // Stronger, distinct trim/gain response
+                const trimDb = clamp(smoothState.masterGain, -15, 15) * 0.75 + clamp(smoothState.preamp, -15, 15) * 0.25;
+                const linearGain = targetState.enabled ? Math.pow(10, clamp(trimDb, -18, 14) / 20) : 1.0;
                 if (masterGainNode && masterGainNode.gain && typeof masterGainNode.gain.setTargetAtTime === "function") {
-                  masterGainNode.gain.setTargetAtTime(clamp(linearGain, 0.05, 4.0), now, 0.02);
+                  masterGainNode.gain.setTargetAtTime(clamp(linearGain, 0.05, 5.0), now, 0.015);
                 }
                 if (limiterNode) {
                   if (limiterNode.ratio && typeof limiterNode.ratio.setTargetAtTime === "function") {
-                    limiterNode.ratio.setTargetAtTime(targetState.limiter ? 8 : 1, now, 0.02);
+                    limiterNode.ratio.setTargetAtTime(targetState.limiter ? 10 : 1, now, 0.015);
                   }
                   if (limiterNode.threshold && typeof limiterNode.threshold.setTargetAtTime === "function") {
-                    limiterNode.threshold.setTargetAtTime(targetState.limiter ? -3 : 0, now, 0.02);
+                    limiterNode.threshold.setTargetAtTime(targetState.limiter ? -3 : 0, now, 0.015);
                   }
                 }
               } catch (e) {}
@@ -208,36 +267,41 @@ jobs:
                 const count = Math.max(10, Math.min(32, Math.max(tArr.length, sArr.length)));
                 const out = [];
 
-                const bassDb = clamp(smoothState.bass, -12, 12);
-                const midDb = clamp(smoothState.mid, -12, 12);
-                const trebleDb = clamp(smoothState.treble, -12, 12);
-                const preDb = clamp(smoothState.preamp, -12, 12);
-                const masterDb = clamp(smoothState.masterGain, -12, 12) * 0.5;
+                // Bass boost strictly isolated to low band (approx. 30Hz-60Hz region)
+                const bassDb = clamp(smoothState.bass, 0, 15);
+                const midDb = clamp(smoothState.mid, -15, 15);
+                const trebleDb = clamp(smoothState.treble, -15, 15);
+                const preDb = clamp(smoothState.preamp, -15, 15) * 0.85;
+                const masterDb = clamp(smoothState.masterGain, -15, 15) * 0.85;
                 const xover = clamp(smoothState.crossover, 0, 1);
 
-                const lowCenter = 0.10 + xover * 0.20;
-                const highCenter = 0.72 + (1 - xover) * 0.18;
-                const midCenter = clamp((lowCenter + highCenter) * 0.5, 0.30, 0.70);
+                // Low sub-bass window strictly near 30Hz-60Hz (pos ~ 0.02 to 0.14, shifting slightly with crossover)
+                const sub30to60Center = 0.03 + xover * 0.06;
+                const midCenter = 0.45;
+                const highCenter = 0.82;
 
                 for (let i = 0; i < count; i++) {
                   const pos = count === 1 ? 0.5 : i / (count - 1);
-                  const rawBand = (sArr[i] !== undefined) ? clamp(sArr[i], -12, 12) : 0;
+                  const rawBand = (sArr[i] !== undefined) ? clamp(sArr[i], -15, 15) * 1.25 : 0;
 
-                  const lowW = Math.exp(-Math.pow((pos - lowCenter) / 0.15, 2));
-                  const midW = Math.exp(-Math.pow((pos - midCenter) / 0.18, 2));
+                  // Tight Gaussian focused strictly on 30Hz-60Hz low end; drops rapidly above ~60Hz
+                  const subLowW = (pos <= 0.22)
+                    ? Math.exp(-Math.pow((pos - sub30to60Center) / 0.065, 2))
+                    : 0;
+                  const midW = Math.exp(-Math.pow((pos - midCenter) / 0.16, 2));
                   const highW = Math.exp(-Math.pow((pos - highCenter) / 0.15, 2));
 
                   let g = rawBand + preDb + masterDb
-                    + (bassDb * 0.85 * lowW)
-                    + (midDb * 0.85 * midW)
-                    + (trebleDb * 0.85 * highW);
+                    + (bassDb * 1.25 * subLowW)
+                    + (midDb * 1.15 * midW)
+                    + (trebleDb * 1.15 * highW);
 
                   if (targetState.limiter) {
-                    const capDb = 9.0;
-                    if (g > capDb) g = capDb + Math.tanh((g - capDb) / 4.0) * 2.0;
-                    if (g < -14.0) g = -14.0 + Math.tanh((g + 14.0) / 4.0) * 2.0;
+                    const capDb = 12.0;
+                    if (g > capDb) g = capDb + Math.tanh((g - capDb) / 4.0) * 2.5;
+                    if (g < -15.0) g = -15.0 + Math.tanh((g + 15.0) / 4.0) * 2.5;
                   } else {
-                    g = clamp(g, -15.0, 15.0);
+                    g = clamp(g, -18.0, 18.0);
                   }
                   const safeVal = Number.isFinite(g) ? Number(g.toFixed(2)) : 0;
                   out.push(safeVal);
@@ -258,16 +322,16 @@ jobs:
                 if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
 
                 const finalGains = buildFinalGains();
-                const cleanBass = clamp(smoothState.bass, 0, 12);
-                const cleanMid = clamp(smoothState.mid, -12, 12);
-                const cleanTreble = clamp(smoothState.treble, -12, 12);
-                const cleanPreamp = clamp(smoothState.preamp, -12, 12);
-                const cleanMasterGain = clamp(smoothState.masterGain, -12, 12);
+                const cleanBass = clamp(smoothState.bass, 0, 15);
+                const cleanMid = clamp(smoothState.mid, -15, 15);
+                const cleanTreble = clamp(smoothState.treble, -15, 15);
+                const cleanPreamp = clamp(smoothState.preamp, -15, 15);
+                const cleanMasterGain = clamp(smoothState.masterGain, -15, 15);
                 const cleanBalance = clamp(smoothState.balance, -1, 1);
                 const cleanCrossover = clamp(smoothState.crossover, 0, 1);
                 const effBoost = targetState.limiter
-                  ? clamp(smoothState.masterBoost, 0, 8)
-                  : clamp(smoothState.masterBoost, 0, 12);
+                  ? clamp(smoothState.masterBoost, 0, 10)
+                  : clamp(smoothState.masterBoost, 0, 14);
 
                 const payload = {
                   enabled: Boolean(targetState.enabled),
@@ -321,21 +385,21 @@ jobs:
 
             function runRampTick(){
               try {
-                smoothState.preamp = stepToward(smoothState.preamp, targetState.preamp, 3.0, 0.005);
-                smoothState.masterGain = stepToward(smoothState.masterGain, targetState.masterGain, 3.0, 0.005);
-                smoothState.balance = stepToward(smoothState.balance, targetState.balance, 0.25, 0.005);
-                smoothState.masterBoost = stepToward(smoothState.masterBoost, targetState.masterBoost, 2.5, 0.005);
-                smoothState.bass = stepToward(smoothState.bass, targetState.bass, 3.0, 0.005);
-                smoothState.mid = stepToward(smoothState.mid, targetState.mid, 3.0, 0.005);
-                smoothState.treble = stepToward(smoothState.treble, targetState.treble, 3.0, 0.005);
-                smoothState.crossover = stepToward(smoothState.crossover, targetState.crossover, 0.25, 0.005);
+                smoothState.preamp = stepToward(smoothState.preamp, targetState.preamp, 4.0, 0.005);
+                smoothState.masterGain = stepToward(smoothState.masterGain, targetState.masterGain, 4.0, 0.005);
+                smoothState.balance = stepToward(smoothState.balance, targetState.balance, 0.35, 0.005);
+                smoothState.masterBoost = stepToward(smoothState.masterBoost, targetState.masterBoost, 3.0, 0.005);
+                smoothState.bass = stepToward(smoothState.bass, targetState.bass, 4.0, 0.005);
+                smoothState.mid = stepToward(smoothState.mid, targetState.mid, 4.0, 0.005);
+                smoothState.treble = stepToward(smoothState.treble, targetState.treble, 4.0, 0.005);
+                smoothState.crossover = stepToward(smoothState.crossover, targetState.crossover, 0.3, 0.005);
 
                 const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
                 const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
                 const len = Math.max(tArr.length, sArr.length);
                 const nextG = [];
                 for (let i = 0; i < len; i++) {
-                  nextG.push(stepToward(sArr[i] || 0, tArr[i] || 0, 3.0, 0.005));
+                  nextG.push(stepToward(sArr[i] || 0, tArr[i] || 0, 4.0, 0.005));
                 }
                 smoothState.gains = nextG;
 
@@ -364,10 +428,54 @@ jobs:
                   syncTimer = null;
                   try {
                     if (!rampTimer) {
-                      rampTimer = setInterval(runRampTick, 30);
+                      rampTimer = setInterval(runRampTick, 25);
                     }
                   } catch (e) {}
-                }, 20);
+                }, 15);
+              } catch (e) {}
+            }
+
+            function updateBeatSymbol(){
+              try {
+                const box = document.getElementById("no12-beat-pulse");
+                if (!box) return;
+                const bars = box.querySelectorAll(".no12-bar");
+                if (!bars || bars.length === 0) return;
+
+                let hasRealAudio = false;
+                const bins = [];
+                if (analyserNode && freqData && audioCtx && audioCtx.state === "running") {
+                  try {
+                    analyserNode.getByteFrequencyData(freqData);
+                    let sum = 0;
+                    for (let i = 0; i < freqData.length; i++) sum += freqData[i];
+                    if (sum > 24) {
+                      hasRealAudio = true;
+                      const step = Math.max(1, Math.floor(freqData.length / bars.length));
+                      for (let b = 0; b < bars.length; b++) {
+                        const v = freqData[Math.min(freqData.length - 1, b * step)] / 255;
+                        bins.push(v);
+                      }
+                    }
+                  } catch (e) {}
+                }
+
+                const tSec = Date.now() * 0.0075;
+                const bassDrive = clamp(smoothState.bass, 0, 15) / 15;
+                const boostDrive = clamp(smoothState.masterBoost, 0, 12) / 12;
+                const activeEnergy = targetState.enabled ? (0.18 + bassDrive * 0.55 + boostDrive * 0.27) : 0.05;
+
+                for (let i = 0; i < bars.length; i++) {
+                  let norm = 0.15;
+                  if (hasRealAudio && bins[i] !== undefined) {
+                    norm = clamp(bins[i] * (i < 2 ? (1 + bassDrive * 0.7) : 1.0), 0.15, 1.0);
+                  } else if (targetState.enabled) {
+                    const wave = 0.5 + 0.5 * Math.sin(tSec * (1.2 + i * 0.22) + i * 0.85);
+                    norm = clamp(activeEnergy * (0.45 + 0.55 * wave), 0.15, 1.0);
+                  }
+                  const px = Math.round(5 + norm * 17);
+                  bars[i].style.height = px + "px";
+                }
               } catch (e) {}
             }
 
@@ -378,7 +486,7 @@ jobs:
                   if (Array.isArray(cleanPatch.gains)) {
                     cleanPatch.gains = cleanPatch.gains.slice(0, 32).map(function(x){
                       const n = Number(x);
-                      return Number.isFinite(n) ? clamp(n, -15, 15) : 0;
+                      return Number.isFinite(n) ? clamp(n, -18, 18) : 0;
                     });
                   }
                   Object.assign(targetState, cleanPatch);
@@ -474,15 +582,15 @@ jobs:
                     continue;
                   }
                   if (m.includes("preamp") || m.includes("พรีแอมป์")) {
-                    targetState.preamp = normRange(r, -12, 12);
+                    targetState.preamp = normRange(r, -15, 15);
                     continue;
                   }
                   if ((m.includes("master") && m.includes("boost")) || m.includes("เพิ่มเสียงหลัก") || m.includes("บูสต์หลัก") || m.includes("limiter")) {
-                    targetState.masterBoost = normRange(r, 0, 10);
+                    targetState.masterBoost = normRange(r, 0, 14);
                     continue;
                   }
                   if (m.includes("master") || m.includes("เกนหลัก") || m.includes("gain")) {
-                    targetState.masterGain = normRange(r, -12, 12);
+                    targetState.masterGain = normRange(r, -15, 15);
                     continue;
                   }
                   if (m.includes("crossover") || m.includes("ครอสโอเวอร์") || m.includes("xover") || m.includes("lpf") || m.includes("hpf")) {
@@ -495,18 +603,18 @@ jobs:
                     continue;
                   }
                   if (m.includes("bass") || m.includes("เบส")) {
-                    targetState.bass = normRange(r, 0, 12);
+                    targetState.bass = normRange(r, 0, 15);
                     continue;
                   }
                   if (m.includes("mid") || m.includes("กลาง")) {
-                    targetState.mid = normRange(r, -12, 12);
+                    targetState.mid = normRange(r, -15, 15);
                     continue;
                   }
                   if (m.includes("treble") || m.includes("แหลม")) {
-                    targetState.treble = normRange(r, -12, 12);
+                    targetState.treble = normRange(r, -15, 15);
                     continue;
                   }
-                  eqList.push(normRange(r, -12, 12));
+                  eqList.push(normRange(r, -15, 15));
                 }
                 if (eqList.length > 0) {
                   targetState.gains = eqList.slice(0, 32);
@@ -531,13 +639,13 @@ jobs:
                   if (txt.includes("limiter") || txt.includes("ลิมิต")) {
                     targetState.limiter = Boolean(ctrl.checked);
                   } else if (txt.includes("bass") || txt.includes("เบส")) {
-                    targetState.bass = ctrl.checked ? Math.max(6, targetState.bass || 0) : 0;
+                    targetState.bass = ctrl.checked ? Math.max(8, targetState.bass || 0) : 0;
                   } else if (txt.includes("mid") || txt.includes("กลาง")) {
-                    targetState.mid = ctrl.checked ? Math.max(6, targetState.mid || 0) : 0;
+                    targetState.mid = ctrl.checked ? Math.max(8, targetState.mid || 0) : 0;
                   } else if (txt.includes("treble") || txt.includes("แหลม")) {
-                    targetState.treble = ctrl.checked ? Math.max(6, targetState.treble || 0) : 0;
+                    targetState.treble = ctrl.checked ? Math.max(8, targetState.treble || 0) : 0;
                   } else if (txt.includes("master") && txt.includes("boost")) {
-                    targetState.masterBoost = ctrl.checked ? Math.max(5, targetState.masterBoost || 0) : 0;
+                    targetState.masterBoost = ctrl.checked ? Math.max(7, targetState.masterBoost || 0) : 0;
                   } else if (!txt.includes("vol")) {
                     targetState.enabled = Boolean(ctrl.checked);
                   }
@@ -587,6 +695,9 @@ jobs:
                 hookMediaElements();
                 scanAllRanges();
                 startRamp();
+                if (!beatTimer) {
+                  beatTimer = setInterval(updateBeatSymbol, 65);
+                }
               } catch (e) {}
             });
           })();
@@ -664,7 +775,7 @@ jobs:
                           ? new Notification.Builder(this, CHANNEL_ID)
                           : new Notification.Builder(this);
                       Notification n = b.setContentTitle("No12 Equalizer")
-                          .setContentText("Active")
+                          .setContentText("Active (30Hz-60Hz Bass Lock)")
                           .setSmallIcon(android.R.drawable.ic_media_play)
                           .setOngoing(true)
                           .build();
@@ -732,7 +843,7 @@ jobs:
                                   }
                                   short curLvl = eq.getBandLevel(i);
                                   int diff = targetLvl - curLvl;
-                                  int step = Math.max(-250, Math.min(250, diff));
+                                  int step = Math.max(-350, Math.min(350, diff));
                                   int nextLvl = Math.max(range[0], Math.min(range[1], curLvl + step));
                                   eq.setBandLevel(i, (short) nextLvl);
                               }
@@ -743,10 +854,11 @@ jobs:
                       eq = null;
                   }
 
+                  // Low-band bass boost strictly scoped to ~30Hz-60Hz
                   try {
                       if (bass == null) bass = new BassBoost(1000, targetSession);
                       if (bass != null) {
-                          int clampedBass = Math.max(0, Math.min(750, bassStr));
+                          int clampedBass = Math.max(0, Math.min(700, bassStr));
                           if (!enabled || clampedBass <= 0) {
                               try { if (bass.getStrengthSupported()) bass.setStrength((short) 0); } catch (Throwable ignored2) {}
                               if (bass.getEnabled()) bass.setEnabled(false);
@@ -755,8 +867,8 @@ jobs:
                               if (bass.getStrengthSupported()) {
                                   int curStr = bass.getRoundedStrength();
                                   int diff = clampedBass - curStr;
-                                  int step = Math.max(-150, Math.min(150, diff));
-                                  bass.setStrength((short) Math.max(0, Math.min(750, curStr + step)));
+                                  int step = Math.max(-200, Math.min(200, diff));
+                                  bass.setStrength((short) Math.max(0, Math.min(700, curStr + step)));
                               }
                           }
                       }
@@ -768,7 +880,7 @@ jobs:
                   try {
                       if (boost == null) boost = new LoudnessEnhancer(targetSession);
                       if (boost != null) {
-                          int clampedBoost = Math.max(0, Math.min(1000, boostMb));
+                          int clampedBoost = Math.max(0, Math.min(1100, boostMb));
                           if (!enabled || clampedBoost <= 0) {
                               boost.setTargetGain(0);
                               if (boost.getEnabled()) boost.setEnabled(false);
@@ -777,7 +889,7 @@ jobs:
                               float curGain = boost.getTargetGain();
                               if (Float.isNaN(curGain) || Float.isInfinite(curGain)) curGain = 0f;
                               float diff = clampedBoost - curGain;
-                              float step = Math.max(-200.0f, Math.min(200.0f, diff));
+                              float step = Math.max(-250.0f, Math.min(250.0f, diff));
                               boost.setTargetGain(Math.round(curGain + step));
                           }
                       }
@@ -874,8 +986,8 @@ jobs:
                   try {
                       boolean enabled = call.getBoolean("enabled", true);
                       double balance = safeDouble(call, "balance", 0.0, -1.0, 1.0);
-                      double masterBoost = safeDouble(call, "masterBoost", 0.0, 0.0, 12.0);
-                      double bassVal = safeDouble(call, "bass", 0.0, 0.0, 12.0);
+                      double masterBoost = safeDouble(call, "masterBoost", 0.0, 0.0, 14.0);
+                      double bassVal = safeDouble(call, "bass", 0.0, 0.0, 15.0);
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
                       boolean limiter = call.getBoolean("limiter", true);
 
@@ -885,7 +997,7 @@ jobs:
                           if (raw != null && raw.length() > 0) {
                               int n = Math.min(32, raw.length());
                               gainsArr = new double[n];
-                              double lim = limiter ? 12.0 : 15.0;
+                              double lim = limiter ? 15.0 : 18.0;
                               for (int i = 0; i < n; i++) {
                                   double g = raw.optDouble(i, 0.0);
                                   if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
@@ -896,9 +1008,11 @@ jobs:
                           gainsArr = new double[0];
                       }
 
-                      double lowFactor = 0.75 + (1.0 - crossover) * 0.5;
-                      int totalBass = (int) Math.round(Math.min(limiter ? 650.0 : 750.0, Math.max(0.0, bassVal * lowFactor * 55.0)));
-                      int boostMb = (int) Math.round(Math.min(limiter ? 750.0 : 1000.0, Math.max(0.0, masterBoost * 80.0)));
+                      // 30Hz-60Hz focused low-bass boost only
+                      double lowBandWeight = 1.0 - Math.abs(crossover - 0.25);
+                      lowBandWeight = Math.max(0.45, Math.min(1.0, lowBandWeight));
+                      int totalBass = (int) Math.round(Math.min(limiter ? 620.0 : 700.0, Math.max(0.0, bassVal * lowBandWeight * 46.0)));
+                      int boostMb = (int) Math.round(Math.min(limiter ? 850.0 : 1100.0, Math.max(0.0, masterBoost * 85.0)));
 
                       No12EqService.lastBalance = balance;
 
