@@ -36,13 +36,11 @@ jobs:
       - name: Setup Native Audio Plugin
         run: |
           set -e
-          python3 - << 'EOF'
-          import os
+          PKG="android/app/src/main/java/com/no12/equalizer"
+          mkdir -p "$PKG"
 
-          pkg_dir = "android/app/src/main/java/com/no12/equalizer"
-          os.makedirs(pkg_dir, exist_ok=True)
-
-          eq_service = """package com.no12.equalizer;
+          cat << 'JAVA_EOF' > "$PKG/No12EqService.java"
+          package com.no12.equalizer;
 
           import android.app.Notification;
           import android.app.NotificationChannel;
@@ -130,9 +128,10 @@ jobs:
                   return null;
               }
           }
-          """
+          JAVA_EOF
 
-          receiver_code = """package com.no12.equalizer;
+          cat << 'JAVA_EOF' > "$PKG/No12SessionReceiver.java"
+          package com.no12.equalizer;
 
           import android.content.BroadcastReceiver;
           import android.content.Context;
@@ -156,9 +155,10 @@ jobs:
                   }
               }
           }
-          """
+          JAVA_EOF
 
-          plugin_code = """package com.no12.equalizer;
+          cat << 'JAVA_EOF' > "$PKG/No12AudioPlugin.java"
+          package com.no12.equalizer;
 
           import android.content.Context;
           import android.content.Intent;
@@ -255,9 +255,10 @@ jobs:
                   call.resolve();
               }
           }
-          """
+          JAVA_EOF
 
-          main_act = """package com.no12.equalizer;
+          cat << 'JAVA_EOF' > "$PKG/MainActivity.java"
+          package com.no12.equalizer;
 
           import android.os.Bundle;
           import com.getcapacitor.BridgeActivity;
@@ -274,49 +275,38 @@ jobs:
                   registerPlugin(No12AudioPlugin.class);
               }
           }
-          """
+          JAVA_EOF
 
-          open(os.path.join(pkg_dir, "No12EqService.java"), "w", encoding="utf-8").write(eq_service)
-          open(os.path.join(pkg_dir, "No12SessionReceiver.java"), "w", encoding="utf-8").write(receiver_code)
-          open(os.path.join(pkg_dir, "No12AudioPlugin.java"), "w", encoding="utf-8").write(plugin_code)
-          open(os.path.join(pkg_dir, "MainActivity.java"), "w", encoding="utf-8").write(main_act)
-
-          manifest_path = "android/app/src/main/AndroidManifest.xml"
-          with open(manifest_path, "r", encoding="utf-8") as f:
-              m = f.read()
-
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
           perms = [
               "android.permission.MODIFY_AUDIO_SETTINGS",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
               "android.permission.POST_NOTIFICATIONS"
           ]
-          for p in perms:
-              tag = '<uses-permission android:name="' + p + '" />'
-              if p not in m:
-                  m = m.replace("<application", tag + "\n    <application", 1)
-
-          comp = '''
-          <service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-          <receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">
-              <intent-filter>
-                  <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
-                  <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
-              </intent-filter>
-          </receiver>
-          '''
-          if "com.no12.equalizer.No12EqService" not in m:
-              m = m.replace("</application>", comp + "\n    </application>", 1)
-
-          with open(manifest_path, "w", encoding="utf-8").write(m)
-          EOF
+          for perm in perms:
+              tag = "<uses-permission android:name=\"" + perm + "\" />"
+              if perm not in s:
+                  s = s.replace("<application", tag + "\n    <application", 1)
+          extra = (
+              "<service android:name=\"com.no12.equalizer.No12EqService\" android:enabled=\"true\" android:exported=\"false\" android:foregroundServiceType=\"mediaPlayback\" />"
+              "<receiver android:name=\"com.no12.equalizer.No12SessionReceiver\" android:enabled=\"true\" android:exported=\"true\">"
+              "<intent-filter><action android:name=\"android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION\" /><action android:name=\"android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION\" /></intent-filter>"
+              "</receiver>"
+          )
+          if "com.no12.equalizer.No12EqService" not in s:
+              s = s.replace("</application>", extra + "\n    </application>", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          '
 
       - name: Build Debug APK
         run: |
           set -e
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug || (./gradlew assembleDebug --rerun-tasks --console=plain | grep -E "error:|FAILED|What went wrong" -A 5 || true; exit 1)
+          ./gradlew assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
