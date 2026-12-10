@@ -1,0 +1,11 @@
+no12-equalizer/
+├── .github/
+│   └── workflows/
+│       └── build-apk.yml
+├── android-native/
+│   ├── MainActivity.java
+│   └── No12AudioPlugin.java
+├── www/
+│   └── index.html          <-- นำไฟล์ index.html ที่สร้างไว้ก่อนหน้ามาวางที่นี่
+├── capacitor.config.json
+└── package.json
