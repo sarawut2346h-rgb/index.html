@@ -59,19 +59,26 @@ jobs:
             };
             function syncFromDom(ev){
               const t = ev && ev.target;
-              if (!t || (t.type !== "range" && t.type !== "checkbox")) return;
+              if (!t) return;
+              const isControl = (t.type === "range" || t.type === "checkbox" || t.tagName === "BUTTON" || t.closest("button"));
+              if (!isControl) return;
               const sliders = Array.from(document.querySelectorAll("input[type=range]"));
-              const gains = sliders.map(el => parseFloat(el.value) || 0);
-              const val = parseFloat(t.value) || 0;
+              const gains = sliders.map(el => {
+                const v = parseFloat(el.value);
+                return Number.isFinite(v) ? Math.max(-12, Math.min(12, v)) : 0;
+              });
+              const val = parseFloat(t.value);
+              const safeVal = Number.isFinite(val) ? Math.max(0, Math.min(10, val)) : 0;
               window.pushNo12DspToNative({
                 enabled: t.type === "checkbox" ? t.checked : true,
                 gains: gains,
-                bass: val > 0 ? val : 0,
-                masterBoost: val > 0 ? val : 0
+                bass: safeVal,
+                masterBoost: safeVal
               });
             }
             document.addEventListener("input", syncFromDom, true);
             document.addEventListener("change", syncFromDom, true);
+            document.addEventListener("click", syncFromDom, true);
           })();
           </script>
           """
@@ -171,16 +178,18 @@ jobs:
 
                   try {
                       if (bass == null) bass = new BassBoost(1000, targetSession);
-                      bass.setEnabled(enabled && bassStr > 0);
+                      int clampedBass = Math.max(0, Math.min(700, bassStr));
+                      bass.setEnabled(enabled && clampedBass > 0);
                       if (bass.getStrengthSupported()) {
-                          bass.setStrength((short) Math.max(0, Math.min(1000, bassStr)));
+                          bass.setStrength((short) clampedBass);
                       }
                   } catch (Exception ignored) {}
 
                   try {
                       if (boost == null) boost = new LoudnessEnhancer(targetSession);
-                      boost.setEnabled(enabled && boostMb > 0);
-                      boost.setTargetGain(Math.max(0, boostMb));
+                      int clampedBoost = Math.max(0, Math.min(1200, boostMb));
+                      boost.setEnabled(enabled && clampedBoost > 0);
+                      boost.setTargetGain(clampedBoost);
                   } catch (Exception ignored) {}
               }
 
@@ -249,12 +258,13 @@ jobs:
                   if (raw != null) {
                       gainsArr = new double[raw.length()];
                       for (int i = 0; i < raw.length(); i++) {
-                          gainsArr[i] = raw.optDouble(i, 0.0) + preamp + masterGain;
+                          double g = raw.optDouble(i, 0.0) + preamp + masterGain;
+                          gainsArr[i] = Math.max(-12.0, Math.min(12.0, g));
                       }
                   }
 
-                  int totalBass = (int) Math.round(Math.max(0.0, bassVal + (subEnabled ? subGain : 0.0)) * 80.0);
-                  int boostMb = (int) Math.round(Math.max(0.0, masterBoost + Math.max(0.0, masterGain)) * 100.0);
+                  int totalBass = (int) Math.round(Math.max(0.0, Math.min(700.0, (bassVal + (subEnabled ? subGain : 0.0)) * 50.0)));
+                  int boostMb = (int) Math.round(Math.max(0.0, Math.min(1200.0, (masterBoost + Math.max(0.0, masterGain)) * 80.0)));
 
                   Context ctx = getContext();
                   if (ctx != null) {
