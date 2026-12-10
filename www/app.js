@@ -1,0 +1,234 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const frequencies = [20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
+  const modes = {31: frequencies, 15: [25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000], 10: [31.5,63,125,250,500,1000,2000,4000,8000,16000]};
+  const themes = [
+    ["flame","No12 Flame","#ff6a2b"],["cyber","Cyber Neon","#00e5ff"],
+    ["aurora","Aurora Pulse","#10b981"],["crimson","Crimson Drift","#f43f5e"],
+    ["violet","Violet Synth","#a855f7"],["solar","Solar Gold","#facc15"]
+  ];
+  const presets = {
+    "Flat": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    "เบสหนัก": [5,5,4,4,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,2,2,2,2,1,1,0,0,0],
+    "เบสนุ่มลึก": [4,4,4,3,3,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,0],
+    "เสียงร้อง": [-2,-2,-1,-1,0,0,0,0,1,2,3,3,3,2,2,2,2,2,2,2,1,1,0,0,0,0,0,0,0,0,0],
+    "ร้องหวาน": [-2,-2,-1,0,0,0,0,0,1,2,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,0,0,0,0,0],
+    "Pop": [2,2,2,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,2,2,2,2,2,2,1,1,1,1,0,0,0],
+    "Rock": [4,4,3,2,1,0,-1,-1,-1,0,1,2,2,2,1,0,0,1,2,3,3,3,3,3,2,2,2,1,1,1,0],
+    "EDM": [4,5,5,4,3,2,1,0,-1,-1,0,0,1,1,0,0,0,1,2,2,3,3,3,3,2,2,2,1,1,0,0],
+    "Hip-Hop": [5,5,4,3,2,1,0,0,0,0,0,0,0,0,0,0,1,1,2,2,2,2,2,2,1,1,1,0,0,0,0],
+    "Jazz": [2,2,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    "Classical": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    "Acoustic": [2,2,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,1,1,1,1,0,0,0],
+    "Vocal": [-2,-2,-1,-1,0,0,0,0,1,2,3,3,3,3,2,2,2,2,2,2,1,1,1,1,0,0,0,0,0,0,0]
+  };
+
+  let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
+  let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
+  let subEnabled = false;
+
+  function notify(message) { const el = $("statusToast"); if (el) el.textContent = message; }
+  function dbText(v) { return (v > 0 ? "+" : "") + Number(v).toFixed(1) + " dB"; }
+  function getPlugin() {
+    try { return window.Capacitor?.Plugins?.No12Audio || null; } catch (_) { return null; }
+  }
+  function syncNative() {
+    const plugin = getPlugin();
+    if (!plugin?.syncGlobalDsp) return;
+    const payload = {enabled, gains: gains.slice(), bass: Number($("bassBoostSlider")?.value || 0),
+      masterBoost: Number($("masterBoostSlider")?.value || 0), crossover: Number($("subCutoffSlider")?.value || 80) / 200,
+      limiter: true, bandMode: String(bandCount)};
+    Promise.resolve(plugin.syncGlobalDsp(payload)).catch(err => console.warn("[No12] Native DSP unavailable", err));
+  }
+
+  function setTheme(name) {
+    document.body.dataset.theme = name;
+    document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === name));
+    const item = themes.find(t => t[0] === name);
+    $("activeThemeLabel").textContent = "ธีม: " + (item?.[1] || "No12 Flame");
+    localStorage.setItem("no12-theme", name);
+    drawCurve();
+  }
+  function renderThemes() {
+    const host = $("themeStrip"); host.innerHTML = "";
+    themes.forEach(([id,name,color]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "theme-btn"; b.dataset.theme = id;
+      b.innerHTML = '<span class="theme-swatch"></span><span></span>';
+      b.querySelector(".theme-swatch").style.background = color;
+      b.querySelector("span:last-child").textContent = name;
+      b.addEventListener("click", () => setTheme(id)); host.appendChild(b);
+    });
+    setTheme(localStorage.getItem("no12-theme") || "flame");
+  }
+
+  function renderBands() {
+    const host = $("bandsContainer"); host.innerHTML = "";
+    const list = modes[bandCount];
+    list.forEach(freq => {
+      const index = frequencies.indexOf(freq);
+      const value = index >= 0 ? gains[index] : interpolateGain(freq);
+      const col = document.createElement("div"); col.className = "band-col";
+      const val = document.createElement("div"); val.className = "band-val"; val.textContent = dbText(value);
+      const wrap = document.createElement("div"); wrap.className = "v-slider-wrap";
+      const slider = document.createElement("input"); slider.type = "range"; slider.className = "v-slider";
+      slider.min = "-12"; slider.max = "12"; slider.step = "0.5"; slider.value = String(value);
+      slider.setAttribute("aria-label", freq + " Hz");
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value); val.textContent = dbText(v);
+        const ix = frequencies.indexOf(freq);
+        if (ix >= 0) gains[ix] = v;
+        else {
+          const nearest = frequencies.reduce((a,b) => Math.abs(b-freq) < Math.abs(a-freq) ? b : a);
+          gains[frequencies.indexOf(nearest)] = v;
+        }
+        activePreset = "กำหนดเอง"; $("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
+        drawCurve(); syncNative(); persist();
+      });
+      wrap.appendChild(slider);
+      const label = document.createElement("div"); label.className = "band-freq"; label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
+      col.append(val,wrap,label); host.appendChild(col);
+    });
+    drawCurve();
+  }
+  function interpolateGain(freq) {
+    let best = 0, dist = Infinity;
+    frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
+    return gains[best] || 0;
+  }
+  function drawCurve() {
+    const canvas = $("eqCurveCanvas"); if (!canvas) return;
+    const rect = canvas.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.floor(rect.width*dpr)); canvas.height = Math.max(1, Math.floor(rect.height*dpr));
+    const ctx = canvas.getContext("2d"); ctx.scale(dpr,dpr);
+    const w=rect.width,h=rect.height, pad=18;
+    ctx.clearRect(0,0,w,h); ctx.strokeStyle="rgba(255,255,255,.12)"; ctx.lineWidth=1;
+    [-12,-6,0,6,12].forEach(db => { const y=pad+(12-db)/24*(h-pad*2); ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-pad,y);ctx.stroke(); });
+    const points = gains.map((g,i) => ({x:pad+i/(gains.length-1)*(w-pad*2),y:pad+(12-g)/24*(h-pad*2)}));
+    ctx.beginPath(); points.forEach((p,i)=> i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+    ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim() || "#ff6a2b";ctx.lineWidth=2.5;ctx.shadowBlur=10;ctx.shadowColor=ctx.strokeStyle;ctx.stroke();ctx.shadowBlur=0;
+    ctx.lineTo(w-pad,h-pad);ctx.lineTo(pad,h-pad);ctx.closePath();ctx.fillStyle="rgba(255,106,43,.08)";ctx.fill();
+  }
+  function renderPresets() {
+    const host=$("presetGrid");host.innerHTML="";
+    Object.keys(presets).forEach(name=>{
+      const b=document.createElement("button");b.type="button";b.className="preset-chip"+(name===activePreset?" active":"");b.textContent=name;
+      b.addEventListener("click",()=>applyPreset(name));host.appendChild(b);
+    });
+  }
+  function applyPreset(name) {
+    gains=presets[name].slice();activePreset=name;
+    $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
+    renderBands();renderPresets();syncNative();persist();notify("ใช้พรีเซ็ต "+name+" แล้ว");
+  }
+  function setMode(n) {
+    bandCount=Number(n);
+    document.querySelectorAll("[data-bands]").forEach(b=>b.classList.toggle("active",Number(b.dataset.bands)===bandCount));
+    renderBands();persist();
+  }
+  function persist() {
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,
+      bass:$("bassBoostSlider")?.value,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
+      preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
+      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
+  }
+  function restore() {
+    try {
+      const s=JSON.parse(localStorage.getItem("no12-eq-state")||"null");if(!s)return;
+      if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
+      if(modes[s.bandCount])bandCount=s.bandCount;
+      activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
+      const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
+      Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
+      subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
+    } catch (_) {}
+  }
+
+  function updatePower() {
+    const b=$("powerToggleBtn");b.classList.toggle("off",!enabled);b.textContent=enabled?"ปิดใช้งาน EQ":"เปิดใช้งาน EQ";
+    $("engineDot").classList.toggle("off",!enabled);$("engineModeLabel").textContent=enabled?"In-app DSP Ready":"EQ Bypassed";
+    syncNative();persist();
+  }
+  function wireSlider(id,out,format) {
+    const el=$(id);if(!el)return;
+    const update=()=>{if($(out))$(out).textContent=format(Number(el.value));};
+    el.addEventListener("input",()=>{update();syncNative();persist();});
+    update();
+  }
+
+  function ensureAudio() {
+    if(audio && audio.state!=="closed") return audio;
+    const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error("เบราว์เซอร์ไม่รองรับ Web Audio");
+    audio=new Ctx();
+    const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
+    low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
+    const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
+    const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
+    const subGain=audio.createGain();subGain.gain.value=0;
+    const mix=audio.createGain(), comp=audio.createDynamicsCompressor(), analyser=audio.createAnalyser();
+    analyser.fftSize=2048;comp.threshold.value=-3;comp.knee.value=6;comp.ratio.value=8;comp.attack.value=.003;comp.release.value=.15;
+    input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
+    let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
+    last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);mix.connect(comp);comp.connect(analyser);analyser.connect(audio.destination);
+    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,comp,analyser};
+    applyAudioSettings();return audio;
+  }
+  function applyAudioSettings() {
+    if(!nodes||!audio)return;
+    const now=audio.currentTime, on=enabled;
+    nodes.pre.gain.setTargetAtTime(on?Math.pow(10:Number($("preampSlider").value)/20):1,now,.03);
+    nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.03);
+    nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.03);
+    nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.03);
+    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?gains[i]:0,now,.03));
+    nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.03);
+    nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,Number($("subGainSlider").value)/20):0,now,.03);
+  }
+  function updateMeter() {
+    if(!nodes||!toneOn)return;
+    const data=new Float32Array(nodes.analyser.fftSize);nodes.analyser.getFloatTimeDomainData(data);
+    let p=0;for(let i=0;i<data.length;i++)p=Math.max(p,Math.abs(data[i]));
+    const db=p>0?20*Math.log10(p):-60;peak=Math.max(-60,db);maxPeak=Math.max(maxPeak,peak);
+    let near=0;for(let i=0;i<data.length;i++)if(Math.abs(data[i])>.98)near++;
+    if(near)clipped+=near;
+    $("peakDbVal").textContent=peak.toFixed(1)+" dB";$("maxPeakVal").textContent=maxPeak.toFixed(1)+" dB";
+    $("clipPctVal").textContent=(near/data.length*100).toFixed(1)+"%";$("clipCountLabel").textContent="Clipped: "+clipped;
+    $("clipMeterBar").style.width=Math.min(100,Math.max(0,(db+60)/60*100))+"%";
+    $("clipAlertBox").classList.toggle("hot",db>-1||near>0);
+    $("clipAlertBox").firstElementChild.textContent=(db>-1||near>0)?"สถานะสัญญาณ: ระดับสูง อาจเกิดคลิปปิง":"สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)";
+    meterFrame=requestAnimationFrame(updateMeter);
+  }
+  async function toggleTone() {
+    try {
+      const ctx=ensureAudio();await ctx.resume();
+      if(toneOn){toneOsc.stop();toneOsc=null;toneOn=false;cancelAnimationFrame(meterFrame);$("testToneBtn").textContent="เริ่มเสียงทดสอบ (60 Hz)";notify("หยุดเสียงทดสอบแล้ว");return;}
+      toneOsc=ctx.createOscillator();toneGain=ctx.createGain();toneOsc.type="sine";toneOsc.frequency.value=60;toneGain.gain.value=.12;
+      toneOsc.connect(toneGain);toneGain.connect(nodes.input);toneOsc.start();toneOn=true;
+      $("testToneBtn").textContent="หยุดเสียงทดสอบ";notify("กำลังเล่นเสียงทดสอบ 60 Hz");updateMeter();
+    } catch(e){notify(e.message||"เริ่มเสียงทดสอบไม่สำเร็จ");}
+  }
+
+  function init() {
+    restore();renderThemes();renderPresets();renderBands();
+    document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
+    $("powerToggleBtn").addEventListener("click",()=>{enabled=!enabled;updatePower();applyAudioSettings();});
+    $("resetEqBtn").addEventListener("click",()=>applyPreset("Flat"));
+    $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
+    $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
+    $("testToneBtn").addEventListener("click",toggleTone);
+    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();});
+    wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
+    wireSlider("preampSlider","preampVal",dbText);wireSlider("masterGainSlider","masterGainVal",dbText);wireSlider("masterBoostSlider","masterBoostVal",dbText);
+    wireSlider("balanceSlider","balanceVal",v=>v===0?"กลาง (0%)":(v<0?"ซ้าย ":"ขว ")+Math.abs(v)+"%");
+    wireSlider("deviceVolSlider","deviceVolVal",v=>v+"%");wireSlider("subCutoffSlider","subCutoffVal",v=>v+" Hz");wireSlider("subGainSlider","subGainVal",v=>"+"+Number(v).toFixed(1)+" dB");
+    ["bassBoostSlider","midBoostSlider","trebleBoostSlider","preampSlider","masterGainSlider","masterBoostSlider","subCutoffSlider","subGainSlider"].forEach(id=>$(id).addEventListener("input",applyAudioSettings));
+    $("balanceSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setBalance)Promise.resolve(plugin.setBalance({balance:Number($("balanceSlider").value)/100})).catch(()=>{});});
+    $("deviceVolSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setDeviceVolume)Promise.resolve(plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)})).catch(()=>{});});
+    $("refreshSessionBtn").addEventListener("click",async()=>{const plugin=getPlugin();try{const s=plugin?.getActiveSessions?await plugin.getActiveSessions():null;$("sessionStatusText").textContent=s?"สถานะ Native: "+JSON.stringify(s).slice(0,100):"No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";notify("อัปเดตสถานะแล้ว");}catch(_){notify("ไม่พบข้อมูลเซสชันเสียงจาก Android");}});
+    window.addEventListener("resize",drawCurve);
+    updatePower();applyAudioSettings();
+    if(!getPlugin()) $("sessionStatusText").textContent="No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
