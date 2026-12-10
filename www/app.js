@@ -177,7 +177,7 @@
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
-    nodes.pre.gain.setTargetAtTime(on?Math.pow(10:Number($("preampSlider").value)/20):1,now,.03);
+    nodes.pre.gain.setTargetAtTime(on?Math.pow(10,Number($("preampSlider").value)/20):1,now,.03);
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.03);
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.03);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.03);
