@@ -33,10 +33,12 @@ jobs:
             exit 1
           fi
 
-          python3 -c '
+          python3 - << 'PY_EOF'
           p = "www/index.html"
-          html = open(p, encoding="utf-8").read()
-          bridge = """
+          with open(p, "r", encoding="utf-8", errors="replace") as f:
+              html = f.read()
+
+          bridge = r"""
           <script>
           (function(){
             "use strict";
@@ -44,8 +46,9 @@ jobs:
             function getPlugin(){
               try {
                 const cap = window.Capacitor;
-                if (!cap || !cap.Plugins || !cap.Plugins.No12Audio) return null;
-                return cap.Plugins.No12Audio;
+                if (!cap || typeof cap !== "object") return null;
+                if (!cap.Plugins || typeof cap.Plugins !== "object") return null;
+                return cap.Plugins.No12Audio || null;
               } catch (e) {
                 return null;
               }
@@ -90,42 +93,58 @@ jobs:
             const hookedMedia = new WeakSet();
 
             function clamp(v, lo, hi){
-              const n = Number(v);
-              if (!Number.isFinite(n)) return lo;
-              return Math.max(lo, Math.min(hi, n));
+              try {
+                const n = Number(v);
+                if (!Number.isFinite(n)) return lo;
+                if (n < lo) return lo;
+                if (n > hi) return hi;
+                return n;
+              } catch (e) {
+                return lo;
+              }
             }
 
             function stepToward(cur, tgt, maxStep){
-              const c = Number.isFinite(cur) ? cur : 0;
-              const t = Number.isFinite(tgt) ? tgt : 0;
-              const diff = t - c;
-              if (Math.abs(diff) <= maxStep) return t;
-              return c + Math.sign(diff) * maxStep;
+              try {
+                const c = Number.isFinite(Number(cur)) ? Number(cur) : 0;
+                const t = Number.isFinite(Number(tgt)) ? Number(tgt) : 0;
+                const stepCap = Math.max(0.001, Number.isFinite(Number(maxStep)) ? Number(maxStep) : 1);
+                const diff = t - c;
+                if (Math.abs(diff) <= stepCap) return t;
+                return c + Math.sign(diff) * stepCap;
+              } catch (e) {
+                return 0;
+              }
             }
 
             function ensureWebAudio(){
               try {
                 if (audioCtx && audioCtx.state !== "closed") return true;
                 const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return false;
+                if (typeof Ctx !== "function") return false;
                 audioCtx = new Ctx();
                 pannerNode = (typeof audioCtx.createStereoPanner === "function") ? audioCtx.createStereoPanner() : null;
-                masterGainNode = audioCtx.createGain();
-                limiterNode = audioCtx.createDynamicsCompressor();
-                limiterNode.threshold.value = -6;
-                limiterNode.knee.value = 18;
-                limiterNode.ratio.value = 12;
-                limiterNode.attack.value = 0.01;
-                limiterNode.release.value = 0.2;
+                masterGainNode = (typeof audioCtx.createGain === "function") ? audioCtx.createGain() : null;
+                limiterNode = (typeof audioCtx.createDynamicsCompressor === "function") ? audioCtx.createDynamicsCompressor() : null;
+
+                if (!masterGainNode || !limiterNode) {
+                  audioCtx = null;
+                  pannerNode = null;
+                  masterGainNode = null;
+                  limiterNode = null;
+                  return false;
+                }
+
+                if (limiterNode.threshold) limiterNode.threshold.value = -6;
+                if (limiterNode.knee) limiterNode.knee.value = 18;
+                if (limiterNode.ratio) limiterNode.ratio.value = 12;
+                if (limiterNode.attack) limiterNode.attack.value = 0.01;
+                if (limiterNode.release) limiterNode.release.value = 0.2;
 
                 if (pannerNode) {
                   pannerNode.connect(masterGainNode);
-                } else {
-                  masterGainNode.connect(limiterNode);
                 }
-                if (pannerNode) {
-                  masterGainNode.connect(limiterNode);
-                }
+                masterGainNode.connect(limiterNode);
                 limiterNode.connect(audioCtx.destination);
                 return true;
               } catch (e) {
@@ -139,14 +158,16 @@ jobs:
 
             function hookMediaElements(){
               try {
-                if (!ensureWebAudio() || !pannerNode) return;
+                if (!ensureWebAudio() || !masterGainNode || !audioCtx) return;
+                if (typeof audioCtx.createMediaElementSource !== "function") return;
                 const els = document.querySelectorAll("audio, video");
                 for (let i = 0; i < els.length; i++) {
                   const el = els[i];
-                  if (!el || hookedMedia.has(el)) continue;
+                  if (!el || typeof el !== "object") continue;
                   try {
+                    if (hookedMedia.has(el)) continue;
                     const src = audioCtx.createMediaElementSource(el);
-                    src.connect(pannerNode);
+                    src.connect(pannerNode ? pannerNode : masterGainNode);
                     hookedMedia.add(el);
                   } catch (e) {}
                 }
@@ -155,11 +176,11 @@ jobs:
 
             function applyWebAudioNodes(){
               try {
-                if (!ensureWebAudio()) return;
-                if (audioCtx.state === "suspended") {
+                if (!ensureWebAudio() || !audioCtx) return;
+                if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
                   audioCtx.resume().catch(function(){});
                 }
-                const now = audioCtx.currentTime;
+                const now = Number.isFinite(Number(audioCtx.currentTime)) ? Number(audioCtx.currentTime) : 0;
                 if (pannerNode && pannerNode.pan && typeof pannerNode.pan.setTargetAtTime === "function") {
                   pannerNode.pan.setTargetAtTime(clamp(smoothState.balance, -1, 1), now, 0.03);
                 }
@@ -182,47 +203,49 @@ jobs:
             }
 
             function buildFinalGains(){
-              const tLen = Array.isArray(targetState.gains) ? targetState.gains.length : 0;
-              const sLen = Array.isArray(smoothState.gains) ? smoothState.gains.length : 0;
-              const count = Math.max(10, Math.min(32, Math.max(tLen, sLen)));
-              const out = [];
-              const bassDb = clamp(smoothState.bass, -15, 18);
-              const midDb = clamp(smoothState.mid, -15, 18);
-              const trebleDb = clamp(smoothState.treble, -15, 18);
-              const preDb = clamp(smoothState.preamp, -15, 15);
-              const masterDb = clamp(smoothState.masterGain, -15, 15);
-              const xover = clamp(smoothState.crossover, 0, 1);
+              try {
+                const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
+                const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
+                const count = Math.max(10, Math.min(32, Math.max(tArr.length, sArr.length)));
+                const out = [];
+                const bassDb = clamp(smoothState.bass, -15, 18);
+                const midDb = clamp(smoothState.mid, -15, 18);
+                const trebleDb = clamp(smoothState.treble, -15, 18);
+                const preDb = clamp(smoothState.preamp, -15, 15);
+                const masterDb = clamp(smoothState.masterGain, -15, 15);
+                const xover = clamp(smoothState.crossover, 0, 1);
 
-              const lowCenter = 0.08 + xover * 0.25;
-              const highCenter = 0.72 + (1 - xover) * 0.20;
-              const midCenter = clamp((lowCenter + highCenter) * 0.5, 0.25, 0.75);
+                const lowCenter = 0.08 + xover * 0.25;
+                const highCenter = 0.72 + (1 - xover) * 0.20;
+                const midCenter = clamp((lowCenter + highCenter) * 0.5, 0.25, 0.75);
 
-              for (let i = 0; i < count; i++) {
-                const pos = count === 1 ? 0.5 : i / (count - 1);
-                const rawBand = (Array.isArray(smoothState.gains) && smoothState.gains[i] !== undefined)
-                  ? clamp(smoothState.gains[i], -15, 15) * 1.35
-                  : 0;
+                for (let i = 0; i < count; i++) {
+                  const pos = count === 1 ? 0.5 : i / (count - 1);
+                  const rawBand = (sArr[i] !== undefined) ? clamp(sArr[i], -15, 15) * 1.35 : 0;
 
-                const lowW = Math.exp(-Math.pow((pos - lowCenter) / 0.16, 2));
-                const midW = Math.exp(-Math.pow((pos - midCenter) / 0.18, 2));
-                const highW = Math.exp(-Math.pow((pos - highCenter) / 0.16, 2));
+                  const lowW = Math.exp(-Math.pow((pos - lowCenter) / 0.16, 2));
+                  const midW = Math.exp(-Math.pow((pos - midCenter) / 0.18, 2));
+                  const highW = Math.exp(-Math.pow((pos - highCenter) / 0.16, 2));
 
-                let g = rawBand + (preDb * 1.25) + (masterDb * 1.35)
-                  + (bassDb * 1.45 * lowW)
-                  + (midDb * 1.45 * midW)
-                  + (trebleDb * 1.45 * highW);
+                  let g = rawBand + (preDb * 1.25) + (masterDb * 1.35)
+                    + (bassDb * 1.45 * lowW)
+                    + (midDb * 1.45 * midW)
+                    + (trebleDb * 1.45 * highW);
 
-                if (targetState.limiter) {
-                  const capDb = 12.5;
-                  if (g > capDb) g = capDb + Math.tanh((g - capDb) / 4.5) * 2.5;
-                  if (g < -16.0) g = -16.0 + Math.tanh((g + 16.0) / 4.5) * 2.5;
-                } else {
-                  g = clamp(g, -18.0, 18.0);
+                  if (targetState.limiter) {
+                    const capDb = 12.5;
+                    if (g > capDb) g = capDb + Math.tanh((g - capDb) / 4.5) * 2.5;
+                    if (g < -16.0) g = -16.0 + Math.tanh((g + 16.0) / 4.5) * 2.5;
+                  } else {
+                    g = clamp(g, -18.0, 18.0);
+                  }
+                  const safeVal = Number.isFinite(g) ? Number(g.toFixed(2)) : 0;
+                  out.push(safeVal);
                 }
-                const safeVal = Number.isFinite(g) ? Number(g.toFixed(2)) : 0;
-                out.push(safeVal);
+                return out;
+              } catch (e) {
+                return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
               }
-              return out;
             }
 
             async function pushSmoothPacket(force){
@@ -251,7 +274,7 @@ jobs:
                   treble: Number(clamp(smoothState.treble, -15, 18).toFixed(2)),
                   crossover: Number(clamp(smoothState.crossover, 0, 1).toFixed(3)),
                   limiter: Boolean(targetState.limiter),
-                  bandMode: String(targetState.bandMode || "custom"),
+                  bandMode: String(targetState.bandMode || "custom").slice(0, 40),
                   subGain: Number(clamp(smoothState.bass, 0, 18).toFixed(2)),
                   subEnabled: clamp(smoothState.bass, 0, 18) > 0.05
                 };
@@ -317,7 +340,7 @@ jobs:
                 }
               } catch (e) {
                 if (rampTimer) {
-                  clearInterval(rampTimer);
+                  try { clearInterval(rampTimer); } catch (e2) {}
                   rampTimer = null;
                 }
               }
@@ -325,8 +348,12 @@ jobs:
 
             function startRamp(){
               try {
-                if (syncTimer) clearTimeout(syncTimer);
+                if (syncTimer) {
+                  clearTimeout(syncTimer);
+                  syncTimer = null;
+                }
                 syncTimer = setTimeout(function(){
+                  syncTimer = null;
                   try {
                     if (!rampTimer) {
                       rampTimer = setInterval(runRampTick, 35);
@@ -339,10 +366,14 @@ jobs:
             window.no12SetFullDsp = function(patch){
               try {
                 if (patch && typeof patch === "object") {
-                  if (Array.isArray(patch.gains)) {
-                    patch = Object.assign({}, patch, { gains: patch.gains.slice(0, 32) });
+                  const cleanPatch = Object.assign({}, patch);
+                  if (Array.isArray(cleanPatch.gains)) {
+                    cleanPatch.gains = cleanPatch.gains.slice(0, 32).map(function(x){
+                      const n = Number(x);
+                      return Number.isFinite(n) ? n : 0;
+                    });
                   }
-                  Object.assign(targetState, patch);
+                  Object.assign(targetState, cleanPatch);
                 }
                 startRamp();
               } catch (e) {}
@@ -369,7 +400,7 @@ jobs:
                 const plugin = getPlugin();
                 if (!plugin || typeof plugin.getDeviceVolume !== "function") return null;
                 const res = await plugin.getDeviceVolume();
-                return res && typeof res.percent === "number" ? res.percent : null;
+                return res && typeof res.percent === "number" && Number.isFinite(res.percent) ? res.percent : null;
               } catch (e) {
                 return null;
               }
@@ -377,20 +408,27 @@ jobs:
 
             function meta(el){
               try {
-                if (!el) return "";
-                const wrap = el.closest ? (el.closest("label, .control, .slider-box, .band, .card, .item, .row, li, div") || el.parentElement) : el.parentElement;
+                if (!el || typeof el !== "object") return "";
+                const wrap = (typeof el.closest === "function")
+                  ? (el.closest("label, .control, .slider-box, .band, .card, .item, .row, li, div") || el.parentElement)
+                  : el.parentElement;
                 const wrapTxt = wrap && typeof wrap.textContent === "string" ? wrap.textContent.slice(0, 90) : "";
+                const getAttrSafe = function(k){
+                  try {
+                    return (typeof el.getAttribute === "function" && el.getAttribute(k)) ? String(el.getAttribute(k)) : "";
+                  } catch (e) { return ""; }
+                };
                 return [
                   el.id || "",
                   el.name || "",
                   typeof el.className === "string" ? el.className : "",
-                  el.getAttribute ? (el.getAttribute("aria-label") || "") : "",
-                  el.getAttribute ? (el.getAttribute("data-role") || "") : "",
-                  el.getAttribute ? (el.getAttribute("data-type") || "") : "",
-                  el.getAttribute ? (el.getAttribute("data-band") || "") : "",
-                  el.getAttribute ? (el.getAttribute("data-mode") || "") : "",
-                  el.getAttribute ? (el.getAttribute("data-param") || "") : "",
-                  typeof el.textContent === "string" ? el.textContent : "",
+                  getAttrSafe("aria-label"),
+                  getAttrSafe("data-role"),
+                  getAttrSafe("data-type"),
+                  getAttrSafe("data-band"),
+                  getAttrSafe("data-mode"),
+                  getAttrSafe("data-param"),
+                  typeof el.textContent === "string" ? el.textContent.slice(0, 80) : "",
                   wrapTxt
                 ].join(" ").toLowerCase();
               } catch (e) {
@@ -401,8 +439,10 @@ jobs:
             function normRange(el, outMin, outMax){
               try {
                 const raw = parseFloat(el.value);
-                const lo = Number.isFinite(parseFloat(el.min)) ? parseFloat(el.min) : 0;
-                const hi = (Number.isFinite(parseFloat(el.max)) && parseFloat(el.max) > lo) ? parseFloat(el.max) : 100;
+                const loRaw = parseFloat(el.min);
+                const hiRaw = parseFloat(el.max);
+                const lo = Number.isFinite(loRaw) ? loRaw : 0;
+                const hi = (Number.isFinite(hiRaw) && hiRaw > lo) ? hiRaw : 100;
                 const v = Number.isFinite(raw) ? raw : lo;
                 const ratio = clamp((v - lo) / (hi - lo), 0, 1);
                 return outMin + ratio * (outMax - outMin);
@@ -413,10 +453,12 @@ jobs:
 
             function scanAllRanges(){
               try {
+                if (!document || typeof document.querySelectorAll !== "function") return;
                 const all = Array.from(document.querySelectorAll("input[type=range]"));
                 const eqList = [];
                 for (let i = 0; i < all.length; i++) {
                   const r = all[i];
+                  if (!r) continue;
                   const m = meta(r);
                   if (m.includes("vol") || m.includes("volume") || m.includes("ระดับเสียง")) continue;
                   if (m.includes("balance") || m.includes("สมดุล") || m.includes("r/l") || m.includes("l/r")) {
@@ -437,8 +479,10 @@ jobs:
                   }
                   if (m.includes("crossover") || m.includes("ครอสโอเวอร์") || m.includes("xover") || m.includes("lpf") || m.includes("hpf")) {
                     const raw = parseFloat(r.value);
-                    const lo = Number.isFinite(parseFloat(r.min)) ? parseFloat(r.min) : 0;
-                    const hi = (Number.isFinite(parseFloat(r.max)) && parseFloat(r.max) > lo) ? parseFloat(r.max) : 100;
+                    const loRaw = parseFloat(r.min);
+                    const hiRaw = parseFloat(r.max);
+                    const lo = Number.isFinite(loRaw) ? loRaw : 0;
+                    const hi = (Number.isFinite(hiRaw) && hiRaw > lo) ? hiRaw : 100;
                     targetState.crossover = clamp((raw - lo) / (hi - lo), 0, 1);
                     continue;
                   }
@@ -540,13 +584,16 @@ jobs:
           })();
           </script>
           """
+
           if "no12SetFullDsp" not in html:
               if "</body>" in html:
                   html = html.replace("</body>", bridge + "\n</body>", 1)
               else:
                   html = html + bridge
-          open(p, "w", encoding="utf-8").write(html)
-          '
+
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(html)
+          PY_EOF
 
       - name: Initialize Capacitor Android project
         run: |
@@ -622,10 +669,14 @@ jobs:
                           if (!Double.isNaN(bal) && !Double.isInfinite(bal)) {
                               lastBalance = Math.max(-1.0, Math.min(1.0, bal));
                           }
+                          double[] gainsExtra = null;
+                          try {
+                              gainsExtra = intent.getDoubleArrayExtra("bandGains");
+                          } catch (Throwable ignoredArr) {}
                           apply(
                               intent.getIntExtra("sessionId", 0),
                               intent.getBooleanExtra("enabled", true),
-                              intent.getDoubleArrayExtra("bandGains"),
+                              gainsExtra,
                               intent.getIntExtra("bassStrength", 0),
                               intent.getIntExtra("boostGainMb", 0)
                           );
@@ -674,7 +725,8 @@ jobs:
                                   short curLvl = eq.getBandLevel(i);
                                   int diff = targetLvl - curLvl;
                                   int step = Math.max(-180, Math.min(180, diff));
-                                  eq.setBandLevel(i, (short) (curLvl + step));
+                                  int nextLvl = Math.max(range[0], Math.min(range[1], curLvl + step));
+                                  eq.setBandLevel(i, (short) nextLvl);
                               }
                           }
                       }
@@ -732,7 +784,7 @@ jobs:
                       try {
                           int primary = (sessionId > 0) ? sessionId : 0;
                           applyToSessionLocked(primary, enabled, gains, bassStr, boostMb);
-                          if (primary != 0 && eq == null && boost == null) {
+                          if (primary != 0 && (eq == null || boost == null)) {
                               applyToSessionLocked(0, enabled, gains, bassStr, boostMb);
                           }
                       } catch (Throwable ignored) {}
@@ -945,9 +997,11 @@ jobs:
           }
           JAVA_EOF
 
-          python3 -c '
+          python3 - << 'PY_EOF'
           p = "android/app/src/main/AndroidManifest.xml"
-          s = open(p, encoding="utf-8").read()
+          with open(p, "r", encoding="utf-8", errors="replace") as f:
+              s = f.read()
+
           perms = [
               "android.permission.MODIFY_AUDIO_SETTINGS",
               "android.permission.FOREGROUND_SERVICE",
@@ -955,19 +1009,22 @@ jobs:
               "android.permission.POST_NOTIFICATIONS"
           ]
           for perm in perms:
-              tag = "<uses-permission android:name=\"" + perm + "\" />"
-              if perm not in s:
+              tag = '<uses-permission android:name="' + perm + '" />'
+              if perm not in s and "<application" in s:
                   s = s.replace("<application", tag + "\n    <application", 1)
+
           extra = (
-              "<service android:name=\"com.no12.equalizer.No12EqService\" android:enabled=\"true\" android:exported=\"false\" android:foregroundServiceType=\"mediaPlayback\" />"
-              "<receiver android:name=\"com.no12.equalizer.No12SessionReceiver\" android:enabled=\"true\" android:exported=\"true\">"
-              "<intent-filter><action android:name=\"android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION\" /><action android:name=\"android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION\" /></intent-filter>"
-              "</receiver>"
+              '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
+              '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">'
+              '<intent-filter><action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" /><action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" /></intent-filter>'
+              '</receiver>'
           )
-          if "com.no12.equalizer.No12EqService" not in s:
+          if "com.no12.equalizer.No12EqService" not in s and "</application>" in s:
               s = s.replace("</application>", extra + "\n    </application>", 1)
-          open(p, "w", encoding="utf-8").write(s)
-          '
+
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(s)
+          PY_EOF
 
       - name: Build Debug APK
         run: |
@@ -975,7 +1032,7 @@ jobs:
           cd android
           chmod +x gradlew
           mkdir -p "$HOME/.gradle"
-          printf "org.gradle.daemon=false\norg.gradle.caching=true\n" > "$HOME/.gradle/gradle.properties"
+          printf "org.gradle.daemon=false\norg.gradle.caching=true\norg.gradle.jvmargs=-Xmx2g\n" > "$HOME/.gradle/gradle.properties"
           ./gradlew assembleDebug --no-daemon || (sleep 10 && ./gradlew assembleDebug --no-daemon)
 
       - uses: actions/upload-artifact@v4
