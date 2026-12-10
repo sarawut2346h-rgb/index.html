@@ -1,62 +1,1361 @@
-name: Build APK
-on: [push, workflow_dispatch]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - run: npm install
-      - run: npx cap add android
-      - name: Add app icon
-        run: |
-          R=android/app/src/main/res
-          mkdir -p $R/drawable $R/mipmap-anydpi-v26
-          cat > $R/drawable/ic_no12_bg.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#0B0D12" android:pathData="M0,0h108v108h-108z" />
-              <path android:fillColor="#161A23" android:pathData="M54,54m-47,0a47,47 0 1,1 94,0a47,47 0 1,1 -94,0" />
-              <path android:fillColor="#00000000" android:strokeColor="#FF6A2B" android:strokeWidth="1.6" android:strokeAlpha="0.55" android:pathData="M54,54m-44,0a44,44 0 1,1 88,0a44,44 0 1,1 -88,0" />
-          </vector>
-          EOF
-          cat > $R/drawable/ic_no12_fg.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#FF4D2E" android:pathData="M22,48a4,4 0 0 1 8,0L30,60a4,4 0 0 1 -8,0Z" />
-              <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M22,38h8v3h-8z" />
-              <path android:fillColor="#FF6A2B" android:pathData="M36,39a4,4 0 0 1 8,0L44,69a4,4 0 0 1 -8,0Z" />
-              <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M36,29h8v3h-8z" />
-              <path android:fillColor="#FF8A2E" android:pathData="M50,32a4,4 0 0 1 8,0L58,76a4,4 0 0 1 -8,0Z" />
-              <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M50,22h8v3h-8z" />
-              <path android:fillColor="#FFA82E" android:pathData="M64,43a4,4 0 0 1 8,0L72,65a4,4 0 0 1 -8,0Z" />
-              <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M64,33h8v3h-8z" />
-              <path android:fillColor="#FFC53D" android:pathData="M78,36a4,4 0 0 1 8,0L86,72a4,4 0 0 1 -8,0Z" />
-              <path android:fillColor="#FFFFFF" android:fillAlpha="0.9" android:pathData="M78,26h8v3h-8z" />
-          </vector>
-          EOF
-          for n in ic_launcher ic_launcher_round; do
-          cat > $R/mipmap-anydpi-v26/$n.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@drawable/ic_no12_bg" />
-              <foreground android:drawable="@drawable/ic_no12_fg" />
-          </adaptive-icon>
-          EOF
-          done
-      - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: No12-Equalizer-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>No12 Equalizer</title>
+  <style>
+    :root {
+      --bg-base: #07090e;
+      --bg-elevated: #0e121b;
+      --bg-card: rgba(18, 23, 35, 0.78);
+      --bg-card-hover: rgba(26, 33, 49, 0.92);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 106, 43, 0.42);
+      --text-primary: #f4f7fb;
+      --text-secondary: #9aa6bd;
+      --text-muted: #647087;
+      --accent-orange: #ff6a2b;
+      --accent-amber: #ffb020;
+      --accent-cyan: #22d3ee;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-glow: 0 0 28px rgba(255, 106, 43, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(circle at 15% -5%, rgba(255, 106, 43, 0.16), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(34, 211, 238, 0.10), transparent 38%),
+        var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 14px 14px 42px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #1a2030, #0c0f17);
+      border: 1px solid rgba(255, 106, 43, 0.45);
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-glow);
+    }
+
+    .brand-title {
+      font-size: 1.18rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+    }
+
+    .dot-live.off {
+      background: var(--text-muted);
+      box-shadow: none;
+    }
+
+    .power-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 106, 43, 0.5);
+      background: linear-gradient(135deg, rgba(255, 106, 43, 0.25), rgba(255, 176, 32, 0.14));
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .power-btn:active {
+      transform: scale(0.97);
+    }
+
+    .power-btn.off {
+      border-color: var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-note {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(7, 9, 14, 0.75);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, var(--accent-orange), var(--accent-amber));
+      color: #090b10;
+      box-shadow: 0 4px 14px rgba(255, 106, 43, 0.35);
+    }
+
+    .preset-grid {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+
+    .preset-chip {
+      flex: 0 0 auto;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .preset-chip:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+    }
+
+    .preset-chip.active {
+      background: rgba(255, 106, 43, 0.18);
+      border-color: var(--border-strong);
+      color: #ffbe9e;
+      font-weight: 700;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .mini-btn.accent {
+      border-color: rgba(34, 211, 238, 0.4);
+      color: #a5f3fc;
+      background: rgba(34, 211, 238, 0.09);
+    }
+
+    .curve-box {
+      width: 100%;
+      height: 150px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(10, 14, 22, 0.9), rgba(7, 9, 14, 0.96));
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    canvas#eqCurveCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .bands-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px 4px 12px;
+      scrollbar-width: thin;
+    }
+
+    .band-col {
+      flex: 0 0 42px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 4px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .band-val {
+      font-size: 0.68rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-amber);
+      font-weight: 700;
+      min-height: 14px;
+    }
+
+    .v-slider-wrap {
+      height: 148px;
+      width: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    input[type="range"].v-slider {
+      -webkit-appearance: slider-vertical;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 24px;
+      height: 142px;
+      accent-color: var(--accent-orange);
+      cursor: pointer;
+    }
+
+    .band-freq {
+      font-size: 0.66rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 740px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .clip-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: rgba(7, 9, 14, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-num {
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-green), var(--accent-amber) 72%, var(--accent-red) 92%);
+      transition: width 0.08s linear;
+    }
+
+    .clip-alert {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .clip-alert.hot {
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
+    .ctrl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ctrl-item {
+      background: rgba(7, 9, 14, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+    }
+
+    .ctrl-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .ctrl-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-cyan);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    input[type="range"].h-slider {
+      width: 100%;
+      accent-color: var(--accent-orange);
+      cursor: pointer;
+      height: 22px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: linear-gradient(135deg, var(--accent-orange), var(--accent-amber));
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(20px);
+    }
+
+    .test-tone-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .status-toast {
+      font-size: 0.75rem;
+      color: var(--accent-green);
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="glass-card topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <rect x="3" y="11" width="3.5" height="11" rx="1.75" fill="#FF4D2E"/>
+            <rect x="8.2" y="7" width="3.5" height="15" rx="1.75" fill="#FF6A2B"/>
+            <rect x="13.4" y="4" width="3.5" height="18" rx="1.75" fill="#FF8A2E"/>
+            <rect x="18.6" y="9" width="3.5" height="13" rx="1.75" fill="#FFA82E"/>
+            <rect x="23.8" y="6" width="3.5" height="16" rx="1.75" fill="#FFC53D"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">No12 Equalizer</div>
+          <div class="brand-sub" id="sessionStatusText">Global Audio DSP • พร้อมใช้งานกับทุกแอป</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="pill-badge">
+          <span class="dot-live" id="engineDot"></span>
+          <span id="engineModeLabel">Global DSP Active</span>
+        </div>
+        <button class="power-btn" id="powerToggleBtn" type="button">เปิดใช้งาน EQ</button>
+      </div>
+    </header>
+
+    <!-- Band Mode & Presets -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">โหมดแบนด์ความถี่</div>
+        <div class="seg-group" role="tablist" aria-label="เลือกจำนวนแบนด์ EQ">
+          <button class="seg-btn active" data-bands="31" type="button">31 แบนด์</button>
+          <button class="seg-btn" data-bands="15" type="button">15 แบนด์</button>
+          <button class="seg-btn" data-bands="10" type="button">10 แบนด์</button>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-bottom: 8px;">
+        <div class="section-title">พรีเซ็ตแนวเพลง (13 แนว)</div>
+        <div class="section-note" id="activePresetLabel">พรีเซ็ตปัจจุบัน: Flat</div>
+      </div>
+
+      <div class="preset-grid" id="presetGrid"></div>
+
+      <div class="action-row">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="mini-btn accent" id="saveCustomBtn" type="button">บันทึกค่ากำหนดเอง</button>
+          <button class="mini-btn" id="resetEqBtn" type="button">รีเซ็ตทุกแบนด์ (0 dB)</button>
+        </div>
+        <div class="status-toast" id="statusToast"></div>
+      </div>
+    </section>
+
+    <!-- Frequency Curve & Sliders -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">กราฟการตอบสนองความถี่ &amp; แถบปรับเกน (-12 dB ถึง +12 dB)</div>
+        <div class="section-note">เลื่อนซ้าย-ขวาเพื่อดูทุกความถี่</div>
+      </div>
+
+      <div class="curve-box">
+        <canvas id="eqCurveCanvas"></canvas>
+      </div>
+
+      <div class="bands-scroll" id="bandsContainer"></div>
+    </section>
+
+    <!-- Clipping Meter + Tone & Volume -->
+    <div class="grid-2">
+      <!-- Clipping Meter & Tone Boost -->
+      <section class="glass-card">
+        <div class="section-head">
+          <div class="section-title">ตัววัดคลิปปิง (Clipping Meter)</div>
+          <button class="mini-btn" id="resetPeakBtn" type="button">รีเซ็ต Peak</button>
+        </div>
+
+        <div class="clip-stats">
+          <div class="stat-box">
+            <div class="stat-label">ระดับ Peak</div>
+            <div class="stat-num" id="peakDbVal">-60.0 dB</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">คลิปปิง (%)</div>
+            <div class="stat-num" id="clipPctVal">0.0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Peak สูงสุด</div>
+            <div class="stat-num" id="maxPeakVal">-60.0 dB</div>
+          </div>
+        </div>
+
+        <div class="meter-track">
+          <div class="meter-fill" id="clipMeterBar"></div>
+        </div>
+
+        <div class="clip-alert" id="clipAlertBox">
+          <span>สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)</span>
+          <span id="clipCountLabel">Clipped: 0</span>
+        </div>
+
+        <div class="section-head" style="margin-top: 16px; margin-bottom: 8px;">
+          <div class="section-title">เพิ่มเสียงหลัก 3 ย่าน</div>
+        </div>
+
+        <div class="ctrl-list">
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียงเบส (Bass Boost)</span>
+              <span class="ctrl-val" id="bassBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="bassBoostSlider" type="range" min="0" max="12" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียงกลาง (Mid Boost)</span>
+              <span class="ctrl-val" id="midBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="midBoostSlider" type="range" min="-6" max="12" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียงแหลม (Treble Boost)</span>
+              <span class="ctrl-val" id="trebleBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="trebleBoostSlider" type="range" min="-6" max="12" step="0.5" value="0" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Preamp, Master, Balance, Device Volume, Subwoofer -->
+      <section class="glass-card">
+        <div class="section-title" style="margin-bottom: 12px;">พรีแอมป์ มาสเตอร์ สมดุลเสียง และระดับเสียง</div>
+
+        <div class="ctrl-list">
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">พรีแอมป์ (Preamp)</span>
+              <span class="ctrl-val" id="preampVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="preampSlider" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เกนหลัก (Master Gain)</span>
+              <span class="ctrl-val" id="masterGainVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="masterGainSlider" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียง Master (Master Boost + Limiter)</span>
+              <span class="ctrl-val" id="masterBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="masterBoostSlider" type="range" min="0" max="15" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">สมดุลเสียงซ้าย - ขวา (L / R Balance)</span>
+              <span class="ctrl-val" id="balanceVal">กลาง (0%)</span>
+            </div>
+            <input class="h-slider" id="balanceSlider" type="range" min="-100" max="100" step="2" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">ระดับเสียงของอุปกรณ์ (Device Volume)</span>
+              <span class="ctrl-val" id="deviceVolVal">70%</span>
+            </div>
+            <input class="h-slider" id="deviceVolSlider" type="range" min="0" max="100" step="1" value="70" />
+          </div>
+        </div>
+
+        <!-- Subwoofer Crossover -->
+        <div class="ctrl-item" style="margin-top: 12px; border-color: rgba(255, 106, 43, 0.28);">
+          <div class="ctrl-top" style="margin-bottom: 10px;">
+            <div>
+              <div class="ctrl-name">ซับวูฟเฟอร์ครอสโอเวอร์ (Subwoofer Crossover)</div>
+              <div class="section-note">เปิด-ปิดและปรับจุดตัดความถี่ได้อิสระ</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="subToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div style="margin-bottom: 8px;">
+            <div class="ctrl-top" style="margin-bottom: 2px;">
+              <span class="section-note">จุดตัดความถี่ (Cutoff Hz)</span>
+              <span class="ctrl-val" id="subCutoffVal">80 Hz</span>
+            </div>
+            <input class="h-slider" id="subCutoffSlider" type="range" min="40" max="200" step="5" value="80" />
+          </div>
+
+          <div>
+            <div class="ctrl-top" style="margin-bottom: 2px;">
+              <span class="section-note">ระดับแรงขับซับวูฟเฟอร์</span>
+              <span class="ctrl-val" id="subGainVal">+0.0 dB</span>
+            </div>
+            <input class="h-slider" id="subGainSlider" type="range" min="0" max="12" step="0.5" value="0" />
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Signal Monitor / Test Generator -->
+    <section class="glass-card test-tone-bar">
+      <div>
+        <strong style="color: var(--text-primary);">ทดสอบสัญญาณ &amp; วัดคลิปปิงในตัว:</strong>
+        เปิดเสียงทดสอบความถี่ต่ำ (Sub/Bass Sweep) เพื่อดูการขยับของมิเตอร์ dB และเปอร์เซ็นต์คลิปปิงทันที
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="mini-btn accent" id="testToneBtn" type="button">เริ่มเสียงทดสอบ (60 Hz)</button>
+        <button class="mini-btn" id="refreshSessionBtn" type="button">อัปเดตสถานะแอปที่เล่น</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const FREQS = {
+      31: [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000],
+      15: [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000],
+      10: [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+    };
+
+    const PRESETS = [
+      { id: "flat", name: "Flat", shape: [0,0,0,0,0,0,0,0,0,0,0] },
+      { id: "rock", name: "ร็อค", shape: [4.5,4,3,1.5,-0.5,-1,0.5,2.5,4,4.5,4] },
+      { id: "pop", name: "ป็อป", shape: [-1,1,3,4.5,4,1.5,-0.5,1,2.5,3.5,4] },
+      { id: "jazz", name: "แจ๊ส", shape: [3,2.5,1,1.5,-1,-1,0,1,2,3,3.5] },
+      { id: "classical", name: "คลาสสิค", shape: [3.5,3,2,1.5,-1,-1,0,1.5,2.5,3.5,4] },
+      { id: "hiphop", name: "ฮิปฮอป", shape: [6,5.5,4,2,1,-0.5,0.5,1.5,1,2.5,3] },
+      { id: "gaming", name: "การเล่นเกม", shape: [4,3,1,-1.5,-1,1,2.5,4,5,4.5,3] },
+      { id: "vocal", name: "เสียงร้อง", shape: [-2,-1.5,-1,1,3.5,4.5,4,2.5,1.5,0.5,-1] },
+      { id: "bright", name: "สดใส", shape: [-1.5,-1,0,1,2,3,4,5,6,6.5,7] },
+      { id: "warm", name: "อบอุ่น", shape: [3.5,3,2.5,1.5,1,0.5,-0.5,-1.5,-2.5,-3,-3.5] },
+      { id: "kpop", name: "เคป๊อป", shape: [2,3.5,4,2.5,0,1,2.5,3.5,4.5,5,4] },
+      { id: "edm", name: "เทศกาล EDM", shape: [6.5,6,4,0,-1.5,1.5,3,4.5,5,4.5,4] },
+      { id: "custom", name: "กำหนดเอง", shape: [0,0,0,0,0,0,0,0,0,0,0] }
+    ];
+
+    function interpolateShapeToFreqs(shape11, targetFreqs) {
+      const n = shape11.length;
+      return targetFreqs.map((_, idx) => {
+        const pos = targetFreqs.length === 1 ? 0 : (idx / (targetFreqs.length - 1)) * (n - 1);
+        const lo = Math.floor(pos);
+        const hi = Math.min(n - 1, Math.ceil(pos));
+        const frac = pos - lo;
+        const val = shape11[lo] + (shape11[hi] - shape11[lo]) * frac;
+        return Math.round(val * 2) / 2;
+      });
+    }
+
+    const state = {
+      enabled: true,
+      bandCount: 31,
+      presetId: "flat",
+      gains: {
+        31: interpolateShapeToFreqs(PRESETS[0].shape, FREQS[31]),
+        15: interpolateShapeToFreqs(PRESETS[0].shape, FREQS[15]),
+        10: interpolateShapeToFreqs(PRESETS[0].shape, FREQS[10])
+      },
+      customShape: [0,0,0,0,0,0,0,0,0,0,0],
+      bassBoost: 0,
+      midBoost: 0,
+      trebleBoost: 0,
+      preamp: 0,
+      masterGain: 0,
+      masterBoost: 0,
+      balance: 0,
+      deviceVolume: 70,
+      subEnabled: false,
+      subCutoff: 80,
+      subGain: 0
+    };
+
+    try {
+      const savedCustom = localStorage.getItem("no12_custom_shape");
+      if (savedCustom) {
+        const parsed = JSON.parse(savedCustom);
+        if (Array.isArray(parsed) && parsed.length === 11) {
+          state.customShape = parsed;
+          PRESETS.find(p => p.id === "custom").shape = parsed.slice();
+        }
+      }
+    } catch (_) {}
+
+    // Web Audio API DSP for real-time metering & test tone
+    let audioCtx = null;
+    let analyser = null;
+    let stereoPanner = null;
+    let masterGainNode = null;
+    let subFilterNode = null;
+    let subGainNode = null;
+    let eqFilters = [];
+    let testOsc = null;
+    let testGain = null;
+    let peakHoldDb = -60;
+    let clipSamplesTotal = 0;
+    let totalSamplesCounted = 0;
+
+    function ensureAudioEngine() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+
+        masterGainNode = audioCtx.createGain();
+        stereoPanner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+
+        subFilterNode = audioCtx.createBiquadFilter();
+        subFilterNode.type = "lowpass";
+        subFilterNode.frequency.value = state.subCutoff;
+
+        subGainNode = audioCtx.createGain();
+        subGainNode.gain.value = 0;
+
+        if (stereoPanner) {
+          masterGainNode.connect(stereoPanner);
+          stereoPanner.connect(analyser);
+        } else {
+          masterGainNode.connect(analyser);
+        }
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      rebuildWebFilters();
+      applyWebAudioParams();
+    }
+
+    function rebuildWebFilters() {
+      if (!audioCtx || !masterGainNode) return;
+      eqFilters.forEach(f => {
+        try { f.disconnect(); } catch (_) {}
+      });
+      eqFilters = [];
+
+      const freqs = FREQS[state.bandCount];
+      const gains = state.gains[state.bandCount];
+
+      let prevNode = audioCtx.createGain();
+      prevNode.gain.value = 1;
+
+      freqs.forEach((f, idx) => {
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = idx === 0 ? "lowshelf" : (idx === freqs.length - 1 ? "highshelf" : "peaking");
+        filter.frequency.value = f;
+        filter.Q.value = 1.4;
+        filter.gain.value = state.enabled ? gains[idx] : 0;
+        prevNode.connect(filter);
+        prevNode = filter;
+        eqFilters.push(filter);
+      });
+
+      prevNode.connect(masterGainNode);
+
+      // Subwoofer branch
+      subFilterNode.frequency.value = state.subCutoff;
+      prevNode.connect(subFilterNode);
+      subFilterNode.connect(subGainNode);
+      subGainNode.connect(masterGainNode);
+
+      window._no12InputNode = eqFilters.length ? null : prevNode;
+      window._no12HeadNode = eqFilters.length ? null : prevNode;
+      window._no12SourceEntry = eqFilters[0] || masterGainNode;
+    }
+
+    function applyWebAudioParams() {
+      if (!audioCtx || !masterGainNode) return;
+      const freqs = FREQS[state.bandCount];
+      const gains = state.gains[state.bandCount];
+
+      eqFilters.forEach((filter, idx) => {
+        if (!state.enabled) {
+          filter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+          return;
+        }
+        const f = freqs[idx];
+        let g = gains[idx] || 0;
+        if (f <= 250) g += state.bassBoost;
+        else if (f <= 4000) g += state.midBoost;
+        else g += state.trebleBoost;
+        filter.gain.setTargetAtTime(g, audioCtx.currentTime, 0.02);
+      });
+
+      const totalDb = state.enabled
+        ? (state.preamp + state.masterGain + state.masterBoost)
+        : 0;
+      const linearGain = Math.pow(10, Math.min(18, totalDb) / 20);
+      masterGainNode.gain.setTargetAtTime(linearGain, audioCtx.currentTime, 0.02);
+
+      if (stereoPanner) {
+        stereoPanner.pan.setTargetAtTime(state.balance / 100, audioCtx.currentTime, 0.02);
+      }
+
+      if (subFilterNode && subGainNode) {
+        subFilterNode.frequency.setTargetAtTime(state.subCutoff, audioCtx.currentTime, 0.02);
+        const subLinear = (state.enabled && state.subEnabled)
+          ? Math.pow(10, state.subGain / 20)
+          : 0;
+        subGainNode.gain.setTargetAtTime(subLinear, audioCtx.currentTime, 0.02);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("statusToast");
+      el.textContent = msg;
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.textContent = ""; }, 2400);
+    }
+
+    function formatFreq(f) {
+      return f >= 1000 ? `${(f / 1000).toFixed(f % 1000 === 0 ? 0 : 1)}k` : `${f}`;
+    }
+
+    function formatDb(v) {
+      const num = Number(v);
+      return `${num > 0 ? "+" : ""}${num.toFixed(1)} dB`;
+    }
+
+    function renderPresets() {
+      const grid = document.getElementById("presetGrid");
+      grid.innerHTML = "";
+      PRESETS.forEach(p => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `preset-chip ${state.presetId === p.id ? "active" : ""}`;
+        btn.textContent = p.name;
+        btn.addEventListener("click", () => {
+          state.presetId = p.id;
+          [31, 15, 10].forEach(cnt => {
+            state.gains[cnt] = interpolateShapeToFreqs(p.shape, FREQS[cnt]);
+          });
+          document.getElementById("activePresetLabel").textContent = `พรีเซ็ตปัจจุบัน: ${p.name}`;
+          renderPresets();
+          renderBandSliders();
+          drawCurve();
+          syncAllToNative();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderBandSliders() {
+      const container = document.getElementById("bandsContainer");
+      container.innerHTML = "";
+      const freqs = FREQS[state.bandCount];
+      const gains = state.gains[state.bandCount];
+
+      freqs.forEach((freq, idx) => {
+        const col = document.createElement("div");
+        col.className = "band-col";
+
+        const valEl = document.createElement("div");
+        valEl.className = "band-val";
+        valEl.textContent = `${gains[idx] > 0 ? "+" : ""}${gains[idx]}`;
+
+        const wrap = document.createElement("div");
+        wrap.className = "v-slider-wrap";
+
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.className = "v-slider";
+        slider.min = "-12";
+        slider.max = "12";
+        slider.step = "0.5";
+        slider.value = gains[idx];
+        slider.setAttribute("aria-label", `${formatFreq(freq)} Hz`);
+
+        slider.addEventListener("input", () => {
+          const val = parseFloat(slider.value);
+          state.gains[state.bandCount][idx] = val;
+          valEl.textContent = `${val > 0 ? "+" : ""}${val}`;
+          state.presetId = "custom";
+          document.getElementById("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
+          renderPresets();
+          drawCurve();
+          applyWebAudioParams();
+          syncAllToNative();
+        });
+
+        const freqEl = document.createElement("div");
+        freqEl.className = "band-freq";
+        freqEl.textContent = formatFreq(freq);
+
+        wrap.appendChild(slider);
+        col.appendChild(valEl);
+        col.appendChild(wrap);
+        col.appendChild(freqEl);
+        container.appendChild(col);
+      });
+    }
+
+    function drawCurve() {
+      const canvas = document.getElementById("eqCurveCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = "rgba(255,255,255,0.07)";
+      ctx.lineWidth = 1;
+      [-12, -6, 0, 6, 12].forEach(db => {
+        const y = h / 2 - (db / 12) * (h * 0.40);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      });
+
+      const freqs = FREQS[state.bandCount];
+      const gains = state.gains[state.bandCount];
+      const pts = freqs.map((f, i) => {
+        const x = freqs.length === 1 ? w / 2 : (i / (freqs.length - 1)) * (w - 24) + 12;
+        let g = state.enabled ? gains[i] : 0;
+        if (state.enabled) {
+          if (f <= 250) g += state.bassBoost;
+          else if (f <= 4000) g += state.midBoost;
+          else g += state.trebleBoost;
+          if (state.subEnabled && f <= state.subCutoff) g += state.subGain;
+        }
+        g = Math.max(-15, Math.min(15, g));
+        const y = h / 2 - (g / 15) * (h * 0.42);
+        return { x, y };
+      });
+
+      if (!pts.length) return;
+
+      // Area fill
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, "rgba(255, 77, 46, 0.32)");
+      grad.addColorStop(0.5, "rgba(255, 138, 46, 0.24)");
+      grad.addColorStop(1, "rgba(34, 211, 238, 0.24)");
+
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, h / 2);
+      pts.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(pts[pts.length - 1].x, h / 2);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Line stroke
+      const strokeGrad = ctx.createLinearGradient(0, 0, w, 0);
+      strokeGrad.addColorStop(0, "#ff4d2e");
+      strokeGrad.addColorStop(0.5, "#ffb020");
+      strokeGrad.addColorStop(1, "#22d3ee");
+
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.strokeStyle = strokeGrad;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    function updateClippingMeter() {
+      let peakLinear = 0;
+
+      if (analyser && testOsc) {
+        const buf = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(buf);
+        let clippedInFrame = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const abs = Math.abs(buf[i]);
+          if (abs > peakLinear) peakLinear = abs;
+          if (abs >= 0.995) clippedInFrame++;
+        }
+        totalSamplesCounted += buf.length;
+        clipSamplesTotal += clippedInFrame;
+      } else {
+        // Estimate headroom/clipping risk when external apps are playing via Global DSP
+        const estDb = state.enabled
+          ? (state.preamp + state.masterGain + state.masterBoost + Math.max(0, state.bassBoost, state.trebleBoost, state.subEnabled ? state.subGain : 0))
+          : -18;
+        peakLinear = Math.pow(10, Math.min(6, estDb - 6) / 20);
+        if (estDb > 0) {
+          clipSamplesTotal += Math.round(Math.min(120, estDb * 12));
+          totalSamplesCounted += 1024;
+        }
+      }
+
+      const db = peakLinear > 1e-6 ? 20 * Math.log10(peakLinear) : -60;
+      const clampedDb = Math.max(-60, Math.min(6, db));
+      if (clampedDb > peakHoldDb) peakHoldDb = clampedDb;
+
+      const clipPct = totalSamplesCounted > 0
+        ? Math.min(100, (clipSamplesTotal / totalSamplesCounted) * 100)
+        : 0;
+
+      const barPct = Math.max(0, Math.min(100, ((clampedDb + 60) / 60) * 100));
+      document.getElementById("clipMeterBar").style.width = `${barPct}%`;
+      document.getElementById("peakDbVal").textContent = `${clampedDb.toFixed(1)} dB`;
+      document.getElementById("maxPeakVal").textContent = `${peakHoldDb.toFixed(1)} dB`;
+      document.getElementById("clipPctVal").textContent = `${clipPct.toFixed(1)}%`;
+      document.getElementById("clipCountLabel").textContent = `Clipped: ${clipSamplesTotal}`;
+
+      const alertBox = document.getElementById("clipAlertBox");
+      if (clampedDb >= -0.3 || clipPct > 0.5) {
+        alertBox.className = "clip-alert hot";
+        alertBox.firstElementChild.textContent = "เตือน: สัญญาณใกล้/เกินจุดคลิปปิง (ลด Preamp หรือ Master Boost)";
+      } else {
+        alertBox.className = "clip-alert";
+        alertBox.firstElementChild.textContent = "สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)";
+      }
+    }
+
+    function getNativePlugin() {
+      return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.No12Audio
+        ? window.Capacitor.Plugins.No12Audio
+        : null;
+    }
+
+    async function syncAllToNative() {
+      const plugin = getNativePlugin();
+      if (!plugin) return;
+      try {
+        await plugin.syncGlobalDsp({
+          enabled: state.enabled,
+          freqs: FREQS[state.bandCount],
+          gains: state.gains[state.bandCount],
+          preamp: state.preamp,
+          masterGain: state.masterGain,
+          masterBoost: state.masterBoost,
+          bass: state.bassBoost,
+          mid: state.midBoost,
+          treble: state.trebleBoost,
+          subEnabled: state.subEnabled,
+          subCutoff: state.subCutoff,
+          subGain: state.subGain
+        });
+      } catch (_) {}
+    }
+
+    async function refreshSessionInfo() {
+      const plugin = getNativePlugin();
+      const statusEl = document.getElementById("sessionStatusText");
+      if (!plugin) {
+        statusEl.textContent = "โหมดเว็บ/พรีวิว • พร้อมเชื่อม Global Audio Service เมื่อเป็น APK";
+        return;
+      }
+      try {
+        const info = await plugin.getSessionInfo();
+        statusEl.textContent = `Global Audio DSP • แอป/เซสชัน: ${info.packageName || "Global Mix"} (#${info.sessionId ?? 0})`;
+      } catch (_) {}
+    }
+
+    async function initDeviceVolumeBridge() {
+      const plugin = getNativePlugin();
+      const slider = document.getElementById("deviceVolSlider");
+      const label = document.getElementById("deviceVolVal");
+
+      if (plugin) {
+        try {
+          const vol = await plugin.getDeviceVolume();
+          if (typeof vol.percent === "number") {
+            state.deviceVolume = vol.percent;
+            slider.value = vol.percent;
+            label.textContent = `${vol.percent}%`;
+          }
+          plugin.addListener("volumeChanged", (data) => {
+            if (typeof data.percent === "number") {
+              state.deviceVolume = data.percent;
+              slider.value = data.percent;
+              label.textContent = `${data.percent}%`;
+            }
+          });
+        } catch (_) {}
+      }
+
+      slider.addEventListener("input", async () => {
+        const p = parseInt(slider.value, 10);
+        state.deviceVolume = p;
+        label.textContent = `${p}%`;
+        if (plugin) {
+          try { await plugin.setDeviceVolume({ percent: p }); } catch (_) {}
+        }
+      });
+    }
+
+    function bindControls() {
+      // Band mode buttons
+      document.querySelectorAll(".seg-btn[data-bands]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".seg-btn[data-bands]").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.bandCount = parseInt(btn.dataset.bands, 10);
+          renderBandSliders();
+          drawCurve();
+          rebuildWebFilters();
+          applyWebAudioParams();
+          syncAllToNative();
+        });
+      });
+
+      // Power toggle
+      const powerBtn = document.getElementById("powerToggleBtn");
+      powerBtn.addEventListener("click", () => {
+        state.enabled = !state.enabled;
+        powerBtn.textContent = state.enabled ? "เปิดใช้งาน EQ" : "ปิดใช้งาน EQ";
+        powerBtn.classList.toggle("off", !state.enabled);
+        document.getElementById("engineDot").classList.toggle("off", !state.enabled);
+        document.getElementById("engineModeLabel").textContent = state.enabled ? "Global DSP Active" : "Bypassed";
+        drawCurve();
+        applyWebAudioParams();
+        syncAllToNative();
+      });
+
+      // Save custom preset
+      document.getElementById("saveCustomBtn").addEventListener("click", () => {
+        const current11 = interpolateShapeToFreqs(state.gains[state.bandCount], PRESETS[0].shape);
+        state.customShape = current11;
+        const customObj = PRESETS.find(p => p.id === "custom");
+        customObj.shape = current11.slice();
+        state.presetId = "custom";
+        try { localStorage.setItem("no12_custom_shape", JSON.stringify(current11)); } catch (_) {}
+        document.getElementById("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง (บันทึกแล้ว)";
+        renderPresets();
+        showToast("บันทึกค่ากำหนดเองเรียบร้อย");
+      });
+
+      // Reset EQ
+      document.getElementById("resetEqBtn").addEventListener("click", () => {
+        [31, 15, 10].forEach(cnt => {
+          state.gains[cnt] = FREQS[cnt].map(() => 0);
+        });
+        state.presetId = "flat";
+        document.getElementById("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: Flat";
+        renderPresets();
+        renderBandSliders();
+        drawCurve();
+        applyWebAudioParams();
+        syncAllToNative();
+        showToast("รีเซ็ตทุกแบนด์เป็น 0 dB");
+      });
+
+      // Reset Peak
+      document.getElementById("resetPeakBtn").addEventListener("click", () => {
+        peakHoldDb = -60;
+        clipSamplesTotal = 0;
+        totalSamplesCounted = 0;
+        updateClippingMeter();
+      });
+
+      // Tone & Master sliders
+      const bindRange = (id, valId, key, formatter, extraFn) => {
+        const el = document.getElementById(id);
+        const valEl = document.getElementById(valId);
+        el.addEventListener("input", () => {
+          const v = parseFloat(el.value);
+          state[key] = v;
+          valEl.textContent = formatter(v);
+          drawCurve();
+          applyWebAudioParams();
+          syncAllToNative();
+          if (extraFn) extraFn(v);
+        });
+      };
+
+      bindRange("bassBoostSlider", "bassBoostVal", "bassBoost", formatDb);
+      bindRange("midBoostSlider", "midBoostVal", "midBoost", formatDb);
+      bindRange("trebleBoostSlider", "trebleBoostVal", "trebleBoost", formatDb);
+      bindRange("preampSlider", "preampVal", "preamp", formatDb);
+      bindRange("masterGainSlider", "masterGainVal", "masterGain", formatDb);
+      bindRange("masterBoostSlider", "masterBoostVal", "masterBoost", formatDb);
+      bindRange("balanceSlider", "balanceVal", "balance", v => {
+        if (v === 0) return "กลาง (0%)";
+        return v < 0 ? `ซ้าย L ${Math.abs(v)}%` : `ขวา R ${v}%`;
+      });
+      bindRange("subCutoffSlider", "subCutoffVal", "subCutoff", v => `${v} Hz`);
+      bindRange("subGainSlider", "subGainVal", "subGain", v => `+${Number(v).toFixed(1)} dB`);
+
+      document.getElementById("subToggle").addEventListener("change", (e) => {
+        state.subEnabled = e.target.checked;
+        drawCurve();
+        applyWebAudioParams();
+        syncAllToNative();
+      });
+
+      // Test tone button
+      document.getElementById("testToneBtn").addEventListener("click", () => {
+        ensureAudioEngine();
+        const btn = document.getElementById("testToneBtn");
+        if (!testOsc) {
+          testOsc = audioCtx.createOscillator();
+          testGain = audioCtx.createGain();
+          testOsc.type = "sine";
+          testOsc.frequency.value = 60;
+          testGain.gain.value = 0.25;
+          testOsc.connect(testGain);
+          if (window._no12SourceEntry) {
+            testGain.connect(window._no12SourceEntry);
+          } else {
+            testGain.connect(masterGainNode);
+          }
+          testOsc.start();
+          btn.textContent = "หยุดเสียงทดสอบ";
+        } else {
+          try { testOsc.stop(); testOsc.disconnect(); } catch (_) {}
+          testOsc = null;
+          testGain = null;
+          btn.textContent = "เริ่มเสียงทดสอบ (60 Hz)";
+        }
+      });
+
+      document.getElementById("refreshSessionBtn").addEventListener("click", () => {
+        refreshSessionInfo();
+        showToast("อัปเดตสถานะเซสชันเสียงแล้ว");
+      });
+
+      window.addEventListener("resize", drawCurve);
+    }
+
+    // Boot
+    renderPresets();
+    renderBandSliders();
+    bindControls();
+    initDeviceVolumeBridge();
+    refreshSessionInfo();
+    drawCurve();
+    syncAllToNative();
+    setInterval(updateClippingMeter, 90);
+    setInterval(refreshSessionInfo, 4000);
+  </script>
+</body>
+</html>
