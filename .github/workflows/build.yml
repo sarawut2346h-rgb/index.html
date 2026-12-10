@@ -70,30 +70,33 @@ jobs:
             function buildFinalGains(){
               const count = Math.max(10, state.gains.length || 10);
               const out = [];
-              const bassDb = clamp(state.bass, 0, 12);
-              const midDb = clamp(state.mid, -12, 12);
-              const trebleDb = clamp(state.treble, -12, 12);
-              const preDb = clamp(state.preamp, -12, 12);
-              const masterDb = clamp(state.masterGain, -12, 12);
+              const bassDb = clamp(state.bass, -12, 15);
+              const midDb = clamp(state.mid, -15, 15);
+              const trebleDb = clamp(state.treble, -15, 15);
+              const preDb = clamp(state.preamp, -15, 15);
+              const masterDb = clamp(state.masterGain, -15, 15);
 
               for (let i = 0; i < count; i++) {
                 const pos = count === 1 ? 0.5 : i / (count - 1);
                 const rawBand = Array.isArray(state.gains) && state.gains[i] !== undefined
-                  ? clamp(state.gains[i], -12, 12)
+                  ? clamp(state.gains[i], -15, 15) * 1.25
                   : 0;
 
-                const lowW = Math.exp(-Math.pow((pos - 0.12) / 0.22, 2));
-                const midW = Math.exp(-Math.pow((pos - 0.50) / 0.24, 2));
-                const highW = Math.exp(-Math.pow((pos - 0.88) / 0.22, 2));
+                const lowW = Math.exp(-Math.pow((pos - 0.10) / 0.18, 2));
+                const midW = Math.exp(-Math.pow((pos - 0.50) / 0.20, 2));
+                const highW = Math.exp(-Math.pow((pos - 0.90) / 0.18, 2));
 
-                let g = rawBand + preDb + masterDb + (bassDb * lowW) + (midDb * midW) + (trebleDb * highW);
+                let g = rawBand + (preDb * 1.2) + (masterDb * 1.2)
+                  + (bassDb * 1.35 * lowW)
+                  + (midDb * 1.35 * midW)
+                  + (trebleDb * 1.35 * highW);
 
                 if (state.limiter) {
-                  const capDb = 8.5;
-                  if (g > capDb) g = capDb + Math.tanh((g - capDb) / 3.5) * 2.0;
-                  if (g < -12.0) g = -12.0 + Math.tanh((g + 12.0) / 3.5) * 2.0;
+                  const capDb = 11.5;
+                  if (g > capDb) g = capDb + Math.tanh((g - capDb) / 5.0) * 2.5;
+                  if (g < -15.0) g = -15.0 + Math.tanh((g + 15.0) / 5.0) * 2.5;
                 } else {
-                  g = clamp(g, -12.0, 12.0);
+                  g = clamp(g, -15.0, 15.0);
                 }
                 out.push(Number(g.toFixed(2)));
               }
@@ -106,30 +109,30 @@ jobs:
                 if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
                 const finalGains = buildFinalGains();
                 const effBoost = state.limiter
-                  ? clamp(state.masterBoost, 0, 7.5)
-                  : clamp(state.masterBoost, 0, 10.0);
+                  ? clamp(state.masterBoost, 0, 10)
+                  : clamp(state.masterBoost, 0, 12);
 
                 await plugin.syncGlobalDsp({
                   enabled: Boolean(state.enabled),
                   gains: finalGains,
-                  preamp: clamp(state.preamp, -12, 12),
-                  masterGain: clamp(state.masterGain, -12, 12),
+                  preamp: clamp(state.preamp, -15, 15),
+                  masterGain: clamp(state.masterGain, -15, 15),
                   balance: clamp(state.balance, -1, 1),
                   masterBoost: effBoost,
-                  bass: clamp(state.bass, 0, 12),
-                  mid: clamp(state.mid, -12, 12),
-                  treble: clamp(state.treble, -12, 12),
+                  bass: clamp(state.bass, 0, 15),
+                  mid: clamp(state.mid, -15, 15),
+                  treble: clamp(state.treble, -15, 15),
                   limiter: Boolean(state.limiter),
                   bandMode: String(state.bandMode || "10-band"),
-                  subGain: clamp(state.bass, 0, 12),
-                  subEnabled: clamp(state.bass, 0, 12) > 0.05
+                  subGain: clamp(state.bass, 0, 15),
+                  subEnabled: clamp(state.bass, 0, 15) > 0.05
                 });
               } catch (e) {}
             }
 
             function scheduleSync(){
               clearTimeout(timer);
-              timer = setTimeout(syncNow, 25);
+              timer = setTimeout(syncNow, 15);
             }
 
             window.no12UpdateDsp = function(patch){
@@ -166,7 +169,7 @@ jobs:
 
             function meta(el){
               if (!el) return "";
-              const parentTxt = el.parentElement ? (el.parentElement.textContent || "").slice(0, 60) : "";
+              const parentTxt = el.parentElement ? (el.parentElement.textContent || "").slice(0, 70) : "";
               return [
                 el.id || "",
                 el.name || "",
@@ -203,19 +206,19 @@ jobs:
                   return;
                 }
                 if (txt.includes("preamp") || txt.includes("พรีแอมป์")) {
-                  state.preamp = normRange(ctrl, -12, 12);
+                  state.preamp = normRange(ctrl, -15, 15);
                 } else if (txt.includes("master") && (txt.includes("gain") || txt.includes("เกนหลัก"))) {
-                  state.masterGain = normRange(ctrl, -12, 12);
+                  state.masterGain = normRange(ctrl, -15, 15);
                 } else if (txt.includes("balance") || txt.includes("สมดุล")) {
                   state.balance = normRange(ctrl, -1, 1);
                 } else if (txt.includes("master") && txt.includes("boost")) {
-                  state.masterBoost = normRange(ctrl, 0, 8);
+                  state.masterBoost = normRange(ctrl, 0, 12);
                 } else if (txt.includes("bass") || txt.includes("เบส")) {
-                  state.bass = normRange(ctrl, 0, 12);
+                  state.bass = normRange(ctrl, 0, 15);
                 } else if (txt.includes("mid") || txt.includes("กลาง")) {
-                  state.mid = normRange(ctrl, -12, 12);
+                  state.mid = normRange(ctrl, -15, 15);
                 } else if (txt.includes("treble") || txt.includes("แหลม")) {
-                  state.treble = normRange(ctrl, -12, 12);
+                  state.treble = normRange(ctrl, -15, 15);
                 } else {
                   const allRanges = Array.from(document.querySelectorAll("input[type=range]")).filter(r => {
                     const m = meta(r);
@@ -223,7 +226,7 @@ jobs:
                       && !m.includes("balance") && !m.includes("สมดุล")
                       && !m.includes("preamp") && !m.includes("พรีแอมป์");
                   });
-                  state.gains = allRanges.map(r => normRange(r, -12, 12));
+                  state.gains = allRanges.map(r => normRange(r, -15, 15));
                 }
                 scheduleSync();
                 return;
@@ -233,11 +236,11 @@ jobs:
                 if (txt.includes("limiter") || txt.includes("ลิมิต")) {
                   state.limiter = Boolean(ctrl.checked);
                 } else if (txt.includes("bass") || txt.includes("เบส")) {
-                  state.bass = ctrl.checked ? Math.max(6, state.bass) : 0;
+                  state.bass = ctrl.checked ? Math.max(9, state.bass) : 0;
                 } else if (txt.includes("mid") || txt.includes("กลาง")) {
-                  state.mid = ctrl.checked ? Math.max(6, state.mid) : 0;
+                  state.mid = ctrl.checked ? Math.max(9, state.mid) : 0;
                 } else if (txt.includes("treble") || txt.includes("แหลม")) {
-                  state.treble = ctrl.checked ? Math.max(6, state.treble) : 0;
+                  state.treble = ctrl.checked ? Math.max(9, state.treble) : 0;
                 } else {
                   state.enabled = Boolean(ctrl.checked);
                 }
@@ -279,7 +282,7 @@ jobs:
             document.addEventListener("change", handleDom, true);
             document.addEventListener("click", handleDom, true);
             window.addEventListener("DOMContentLoaded", function(){
-              setTimeout(syncNow, 300);
+              setTimeout(syncNow, 250);
             });
           })();
           </script>
@@ -395,7 +398,7 @@ jobs:
 
                   try {
                       if (bass == null) bass = new BassBoost(1000, targetSession);
-                      int clampedBass = Math.max(0, Math.min(550, bassStr));
+                      int clampedBass = Math.max(0, Math.min(900, bassStr));
                       if (!enabled || clampedBass <= 0) {
                           bass.setEnabled(false);
                       } else {
@@ -408,7 +411,7 @@ jobs:
 
                   try {
                       if (boost == null) boost = new LoudnessEnhancer(targetSession);
-                      int clampedBoost = Math.max(0, Math.min(850, boostMb));
+                      int clampedBoost = Math.max(0, Math.min(1300, boostMb));
                       if (!enabled || clampedBoost <= 0) {
                           boost.setEnabled(false);
                       } else {
@@ -486,13 +489,13 @@ jobs:
                       gainsArr = new double[raw.length()];
                       for (int i = 0; i < raw.length(); i++) {
                           double g = raw.optDouble(i, 0.0);
-                          gainsArr[i] = limiter ? Math.max(-12.0, Math.min(12.0, g)) : Math.max(-15.0, Math.min(15.0, g));
+                          gainsArr[i] = limiter ? Math.max(-14.0, Math.min(14.0, g)) : Math.max(-18.0, Math.min(18.0, g));
                       }
                   }
 
-                  double bassTotal = Math.max(0.0, bassVal + Math.max(0.0, midVal) * 0.15 + Math.max(0.0, trebleVal) * 0.1);
-                  int totalBass = (int) Math.round(Math.min(limiter ? 480.0 : 550.0, bassTotal * 38.0));
-                  int boostMb = (int) Math.round(Math.min(limiter ? 720.0 : 850.0, Math.max(0.0, masterBoost + masterGain * 0.45) * 85.0));
+                  double bassTotal = Math.max(0.0, bassVal * 1.2 + Math.max(0.0, midVal) * 0.2 + Math.max(0.0, trebleVal) * 0.15);
+                  int totalBass = (int) Math.round(Math.min(limiter ? 750.0 : 900.0, bassTotal * 65.0));
+                  int boostMb = (int) Math.round(Math.min(limiter ? 1050.0 : 1300.0, Math.max(0.0, masterBoost * 1.2 + masterGain * 0.6) * 110.0));
 
                   Context ctx = getContext();
                   if (ctx != null) {
