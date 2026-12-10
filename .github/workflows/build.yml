@@ -39,9 +39,16 @@ jobs:
           bridge = """
           <script>
           (function(){
+            "use strict";
+
             function getPlugin(){
-              const cap = window.Capacitor;
-              return cap && cap.Plugins && cap.Plugins.No12Audio ? cap.Plugins.No12Audio : null;
+              try {
+                const cap = window.Capacitor;
+                if (!cap || !cap.Plugins || !cap.Plugins.No12Audio) return null;
+                return cap.Plugins.No12Audio;
+              } catch (e) {
+                return null;
+              }
             }
 
             const targetState = {
@@ -74,6 +81,8 @@ jobs:
             let syncTimer = null;
             let rampTimer = null;
             let lastVolSent = null;
+            let lastNativeSig = "";
+            let isSyncing = false;
             let audioCtx = null;
             let pannerNode = null;
             let masterGainNode = null;
@@ -87,18 +96,20 @@ jobs:
             }
 
             function stepToward(cur, tgt, maxStep){
-              const diff = tgt - cur;
-              if (Math.abs(diff) <= maxStep) return tgt;
-              return cur + Math.sign(diff) * maxStep;
+              const c = Number.isFinite(cur) ? cur : 0;
+              const t = Number.isFinite(tgt) ? tgt : 0;
+              const diff = t - c;
+              if (Math.abs(diff) <= maxStep) return t;
+              return c + Math.sign(diff) * maxStep;
             }
 
             function ensureWebAudio(){
               try {
-                if (audioCtx) return true;
+                if (audioCtx && audioCtx.state !== "closed") return true;
                 const Ctx = window.AudioContext || window.webkitAudioContext;
                 if (!Ctx) return false;
                 audioCtx = new Ctx();
-                pannerNode = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+                pannerNode = (typeof audioCtx.createStereoPanner === "function") ? audioCtx.createStereoPanner() : null;
                 masterGainNode = audioCtx.createGain();
                 limiterNode = audioCtx.createDynamicsCompressor();
                 limiterNode.threshold.value = -6;
@@ -109,13 +120,19 @@ jobs:
 
                 if (pannerNode) {
                   pannerNode.connect(masterGainNode);
-                  masterGainNode.connect(limiterNode);
                 } else {
+                  masterGainNode.connect(limiterNode);
+                }
+                if (pannerNode) {
                   masterGainNode.connect(limiterNode);
                 }
                 limiterNode.connect(audioCtx.destination);
                 return true;
               } catch (e) {
+                audioCtx = null;
+                pannerNode = null;
+                masterGainNode = null;
+                limiterNode = null;
                 return false;
               }
             }
@@ -124,14 +141,15 @@ jobs:
               try {
                 if (!ensureWebAudio() || !pannerNode) return;
                 const els = document.querySelectorAll("audio, video");
-                els.forEach(function(el){
-                  if (hookedMedia.has(el)) return;
+                for (let i = 0; i < els.length; i++) {
+                  const el = els[i];
+                  if (!el || hookedMedia.has(el)) continue;
                   try {
                     const src = audioCtx.createMediaElementSource(el);
                     src.connect(pannerNode);
                     hookedMedia.add(el);
                   } catch (e) {}
-                });
+                }
               } catch (e) {}
             }
 
@@ -142,25 +160,31 @@ jobs:
                   audioCtx.resume().catch(function(){});
                 }
                 const now = audioCtx.currentTime;
-                if (pannerNode && pannerNode.pan) {
+                if (pannerNode && pannerNode.pan && typeof pannerNode.pan.setTargetAtTime === "function") {
                   pannerNode.pan.setTargetAtTime(clamp(smoothState.balance, -1, 1), now, 0.03);
                 }
                 const totalDb = clamp(smoothState.preamp, -18, 18)
                   + clamp(smoothState.masterGain, -18, 18)
                   + (targetState.enabled ? clamp(smoothState.masterBoost, 0, 15) * 0.55 : 0);
                 const linearGain = targetState.enabled ? Math.pow(10, clamp(totalDb, -24, 18) / 20) : 1.0;
-                if (masterGainNode && masterGainNode.gain) {
-                  masterGainNode.gain.setTargetAtTime(linearGain, now, 0.03);
+                if (masterGainNode && masterGainNode.gain && typeof masterGainNode.gain.setTargetAtTime === "function") {
+                  masterGainNode.gain.setTargetAtTime(clamp(linearGain, 0.01, 8.0), now, 0.03);
                 }
                 if (limiterNode) {
-                  limiterNode.ratio.setTargetAtTime(targetState.limiter ? 14 : 1, now, 0.03);
-                  limiterNode.threshold.setTargetAtTime(targetState.limiter ? -5 : 0, now, 0.03);
+                  if (limiterNode.ratio && typeof limiterNode.ratio.setTargetAtTime === "function") {
+                    limiterNode.ratio.setTargetAtTime(targetState.limiter ? 14 : 1, now, 0.03);
+                  }
+                  if (limiterNode.threshold && typeof limiterNode.threshold.setTargetAtTime === "function") {
+                    limiterNode.threshold.setTargetAtTime(targetState.limiter ? -5 : 0, now, 0.03);
+                  }
                 }
               } catch (e) {}
             }
 
             function buildFinalGains(){
-              const count = Math.max(10, Math.max(targetState.gains.length || 0, smoothState.gains.length || 0));
+              const tLen = Array.isArray(targetState.gains) ? targetState.gains.length : 0;
+              const sLen = Array.isArray(smoothState.gains) ? smoothState.gains.length : 0;
+              const count = Math.max(10, Math.min(32, Math.max(tLen, sLen)));
               const out = [];
               const bassDb = clamp(smoothState.bass, -15, 18);
               const midDb = clamp(smoothState.mid, -15, 18);
@@ -175,7 +199,7 @@ jobs:
 
               for (let i = 0; i < count; i++) {
                 const pos = count === 1 ? 0.5 : i / (count - 1);
-                const rawBand = Array.isArray(smoothState.gains) && smoothState.gains[i] !== undefined
+                const rawBand = (Array.isArray(smoothState.gains) && smoothState.gains[i] !== undefined)
                   ? clamp(smoothState.gains[i], -15, 15) * 1.35
                   : 0;
 
@@ -195,100 +219,133 @@ jobs:
                 } else {
                   g = clamp(g, -18.0, 18.0);
                 }
-                out.push(Number(g.toFixed(2)));
+                const safeVal = Number.isFinite(g) ? Number(g.toFixed(2)) : 0;
+                out.push(safeVal);
               }
               return out;
             }
 
-            async function pushSmoothPacket(){
-              hookMediaElements();
-              applyWebAudioNodes();
+            async function pushSmoothPacket(force){
+              if (isSyncing) return;
+              isSyncing = true;
               try {
+                hookMediaElements();
+                applyWebAudioNodes();
                 const plugin = getPlugin();
                 if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
+
                 const finalGains = buildFinalGains();
                 const effBoost = targetState.limiter
                   ? clamp(smoothState.masterBoost, 0, 11)
                   : clamp(smoothState.masterBoost, 0, 15);
 
-                await plugin.syncGlobalDsp({
+                const payload = {
                   enabled: Boolean(targetState.enabled),
                   gains: finalGains,
-                  preamp: clamp(smoothState.preamp, -15, 15),
-                  masterGain: clamp(smoothState.masterGain, -15, 15),
-                  balance: clamp(smoothState.balance, -1, 1),
-                  masterBoost: effBoost,
-                  bass: clamp(smoothState.bass, 0, 18),
-                  mid: clamp(smoothState.mid, -15, 18),
-                  treble: clamp(smoothState.treble, -15, 18),
-                  crossover: clamp(smoothState.crossover, 0, 1),
+                  preamp: Number(clamp(smoothState.preamp, -15, 15).toFixed(2)),
+                  masterGain: Number(clamp(smoothState.masterGain, -15, 15).toFixed(2)),
+                  balance: Number(clamp(smoothState.balance, -1, 1).toFixed(3)),
+                  masterBoost: Number(effBoost.toFixed(2)),
+                  bass: Number(clamp(smoothState.bass, 0, 18).toFixed(2)),
+                  mid: Number(clamp(smoothState.mid, -15, 18).toFixed(2)),
+                  treble: Number(clamp(smoothState.treble, -15, 18).toFixed(2)),
+                  crossover: Number(clamp(smoothState.crossover, 0, 1).toFixed(3)),
                   limiter: Boolean(targetState.limiter),
                   bandMode: String(targetState.bandMode || "custom"),
-                  subGain: clamp(smoothState.bass, 0, 18),
+                  subGain: Number(clamp(smoothState.bass, 0, 18).toFixed(2)),
                   subEnabled: clamp(smoothState.bass, 0, 18) > 0.05
-                });
-              } catch (e) {}
+                };
+
+                const sig = JSON.stringify(payload);
+                if (!force && sig === lastNativeSig) return;
+                lastNativeSig = sig;
+
+                await plugin.syncGlobalDsp(payload);
+              } catch (e) {
+              } finally {
+                isSyncing = false;
+              }
             }
 
             function hasSettled(){
-              if (Math.abs(smoothState.preamp - targetState.preamp) > 0.05) return false;
-              if (Math.abs(smoothState.masterGain - targetState.masterGain) > 0.05) return false;
-              if (Math.abs(smoothState.balance - targetState.balance) > 0.02) return false;
-              if (Math.abs(smoothState.masterBoost - targetState.masterBoost) > 0.05) return false;
-              if (Math.abs(smoothState.bass - targetState.bass) > 0.05) return false;
-              if (Math.abs(smoothState.mid - targetState.mid) > 0.05) return false;
-              if (Math.abs(smoothState.treble - targetState.treble) > 0.05) return false;
-              if (Math.abs(smoothState.crossover - targetState.crossover) > 0.02) return false;
-              const len = Math.max(targetState.gains.length, smoothState.gains.length);
-              for (let i = 0; i < len; i++) {
-                const a = smoothState.gains[i] || 0;
-                const b = targetState.gains[i] || 0;
-                if (Math.abs(a - b) > 0.05) return false;
+              try {
+                if (Math.abs((smoothState.preamp || 0) - (targetState.preamp || 0)) > 0.05) return false;
+                if (Math.abs((smoothState.masterGain || 0) - (targetState.masterGain || 0)) > 0.05) return false;
+                if (Math.abs((smoothState.balance || 0) - (targetState.balance || 0)) > 0.02) return false;
+                if (Math.abs((smoothState.masterBoost || 0) - (targetState.masterBoost || 0)) > 0.05) return false;
+                if (Math.abs((smoothState.bass || 0) - (targetState.bass || 0)) > 0.05) return false;
+                if (Math.abs((smoothState.mid || 0) - (targetState.mid || 0)) > 0.05) return false;
+                if (Math.abs((smoothState.treble || 0) - (targetState.treble || 0)) > 0.05) return false;
+                if (Math.abs((smoothState.crossover || 0.5) - (targetState.crossover || 0.5)) > 0.02) return false;
+                const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
+                const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
+                const len = Math.max(tArr.length, sArr.length);
+                for (let i = 0; i < len; i++) {
+                  if (Math.abs((sArr[i] || 0) - (tArr[i] || 0)) > 0.05) return false;
+                }
+                return true;
+              } catch (e) {
+                return true;
               }
-              return true;
             }
 
             function runRampTick(){
-              smoothState.preamp = stepToward(smoothState.preamp, targetState.preamp, 2.5);
-              smoothState.masterGain = stepToward(smoothState.masterGain, targetState.masterGain, 2.5);
-              smoothState.balance = stepToward(smoothState.balance, targetState.balance, 0.25);
-              smoothState.masterBoost = stepToward(smoothState.masterBoost, targetState.masterBoost, 2.0);
-              smoothState.bass = stepToward(smoothState.bass, targetState.bass, 2.5);
-              smoothState.mid = stepToward(smoothState.mid, targetState.mid, 2.5);
-              smoothState.treble = stepToward(smoothState.treble, targetState.treble, 2.5);
-              smoothState.crossover = stepToward(smoothState.crossover, targetState.crossover, 0.2);
+              try {
+                smoothState.preamp = stepToward(smoothState.preamp, targetState.preamp, 2.5);
+                smoothState.masterGain = stepToward(smoothState.masterGain, targetState.masterGain, 2.5);
+                smoothState.balance = stepToward(smoothState.balance, targetState.balance, 0.25);
+                smoothState.masterBoost = stepToward(smoothState.masterBoost, targetState.masterBoost, 2.0);
+                smoothState.bass = stepToward(smoothState.bass, targetState.bass, 2.5);
+                smoothState.mid = stepToward(smoothState.mid, targetState.mid, 2.5);
+                smoothState.treble = stepToward(smoothState.treble, targetState.treble, 2.5);
+                smoothState.crossover = stepToward(smoothState.crossover, targetState.crossover, 0.2);
 
-              const len = Math.max(targetState.gains.length, smoothState.gains.length);
-              const nextG = [];
-              for (let i = 0; i < len; i++) {
-                const cur = smoothState.gains[i] || 0;
-                const tgt = targetState.gains[i] || 0;
-                nextG.push(stepToward(cur, tgt, 2.5));
-              }
-              smoothState.gains = nextG;
+                const tArr = Array.isArray(targetState.gains) ? targetState.gains : [];
+                const sArr = Array.isArray(smoothState.gains) ? smoothState.gains : [];
+                const len = Math.max(tArr.length, sArr.length);
+                const nextG = [];
+                for (let i = 0; i < len; i++) {
+                  nextG.push(stepToward(sArr[i] || 0, tArr[i] || 0, 2.5));
+                }
+                smoothState.gains = nextG;
 
-              pushSmoothPacket();
+                pushSmoothPacket(false);
 
-              if (hasSettled()) {
-                clearInterval(rampTimer);
-                rampTimer = null;
+                if (hasSettled() && rampTimer) {
+                  clearInterval(rampTimer);
+                  rampTimer = null;
+                }
+              } catch (e) {
+                if (rampTimer) {
+                  clearInterval(rampTimer);
+                  rampTimer = null;
+                }
               }
             }
 
             function startRamp(){
-              clearTimeout(syncTimer);
-              syncTimer = setTimeout(function(){
-                if (!rampTimer) {
-                  rampTimer = setInterval(runRampTick, 35);
-                }
-              }, 30);
+              try {
+                if (syncTimer) clearTimeout(syncTimer);
+                syncTimer = setTimeout(function(){
+                  try {
+                    if (!rampTimer) {
+                      rampTimer = setInterval(runRampTick, 35);
+                    }
+                  } catch (e) {}
+                }, 30);
+              } catch (e) {}
             }
 
             window.no12SetFullDsp = function(patch){
-              if (patch && typeof patch === "object") {
-                Object.assign(targetState, patch);
-              }
-              startRamp();
+              try {
+                if (patch && typeof patch === "object") {
+                  if (Array.isArray(patch.gains)) {
+                    patch = Object.assign({}, patch, { gains: patch.gains.slice(0, 32) });
+                  }
+                  Object.assign(targetState, patch);
+                }
+                startRamp();
+              } catch (e) {}
             };
             window.no12UpdateDsp = window.no12SetFullDsp;
             window.no12SetState = window.no12SetFullDsp;
@@ -313,150 +370,172 @@ jobs:
                 if (!plugin || typeof plugin.getDeviceVolume !== "function") return null;
                 const res = await plugin.getDeviceVolume();
                 return res && typeof res.percent === "number" ? res.percent : null;
-              } catch (e) { return null; }
+              } catch (e) {
+                return null;
+              }
             };
 
             function meta(el){
-              if (!el) return "";
-              const wrap = el.closest("label, .control, .slider-box, .band, .card, .item, .row, li, div") || el.parentElement;
-              const wrapTxt = wrap ? (wrap.textContent || "").slice(0, 90) : "";
-              return [
-                el.id || "",
-                el.name || "",
-                typeof el.className === "string" ? el.className : "",
-                el.getAttribute("aria-label") || "",
-                el.getAttribute("data-role") || "",
-                el.getAttribute("data-type") || "",
-                el.getAttribute("data-band") || "",
-                el.getAttribute("data-mode") || "",
-                el.getAttribute("data-param") || "",
-                el.textContent || "",
-                wrapTxt
-              ].join(" ").toLowerCase();
+              try {
+                if (!el) return "";
+                const wrap = el.closest ? (el.closest("label, .control, .slider-box, .band, .card, .item, .row, li, div") || el.parentElement) : el.parentElement;
+                const wrapTxt = wrap && typeof wrap.textContent === "string" ? wrap.textContent.slice(0, 90) : "";
+                return [
+                  el.id || "",
+                  el.name || "",
+                  typeof el.className === "string" ? el.className : "",
+                  el.getAttribute ? (el.getAttribute("aria-label") || "") : "",
+                  el.getAttribute ? (el.getAttribute("data-role") || "") : "",
+                  el.getAttribute ? (el.getAttribute("data-type") || "") : "",
+                  el.getAttribute ? (el.getAttribute("data-band") || "") : "",
+                  el.getAttribute ? (el.getAttribute("data-mode") || "") : "",
+                  el.getAttribute ? (el.getAttribute("data-param") || "") : "",
+                  typeof el.textContent === "string" ? el.textContent : "",
+                  wrapTxt
+                ].join(" ").toLowerCase();
+              } catch (e) {
+                return "";
+              }
             }
 
             function normRange(el, outMin, outMax){
-              const raw = parseFloat(el.value);
-              const lo = Number.isFinite(parseFloat(el.min)) ? parseFloat(el.min) : 0;
-              const hi = Number.isFinite(parseFloat(el.max)) && parseFloat(el.max) > lo ? parseFloat(el.max) : 100;
-              const v = Number.isFinite(raw) ? raw : lo;
-              const ratio = (v - lo) / (hi - lo);
-              return outMin + ratio * (outMax - outMin);
+              try {
+                const raw = parseFloat(el.value);
+                const lo = Number.isFinite(parseFloat(el.min)) ? parseFloat(el.min) : 0;
+                const hi = (Number.isFinite(parseFloat(el.max)) && parseFloat(el.max) > lo) ? parseFloat(el.max) : 100;
+                const v = Number.isFinite(raw) ? raw : lo;
+                const ratio = clamp((v - lo) / (hi - lo), 0, 1);
+                return outMin + ratio * (outMax - outMin);
+              } catch (e) {
+                return outMin;
+              }
             }
 
             function scanAllRanges(){
-              const all = Array.from(document.querySelectorAll("input[type=range]"));
-              const eqList = [];
-              for (const r of all) {
-                const m = meta(r);
-                if (m.includes("vol") || m.includes("volume") || m.includes("ระดับเสียง")) continue;
-                if (m.includes("balance") || m.includes("สมดุล") || m.includes("r/l") || m.includes("l/r")) {
-                  targetState.balance = normRange(r, -1, 1);
-                  continue;
+              try {
+                const all = Array.from(document.querySelectorAll("input[type=range]"));
+                const eqList = [];
+                for (let i = 0; i < all.length; i++) {
+                  const r = all[i];
+                  const m = meta(r);
+                  if (m.includes("vol") || m.includes("volume") || m.includes("ระดับเสียง")) continue;
+                  if (m.includes("balance") || m.includes("สมดุล") || m.includes("r/l") || m.includes("l/r")) {
+                    targetState.balance = normRange(r, -1, 1);
+                    continue;
+                  }
+                  if (m.includes("preamp") || m.includes("พรีแอมป์")) {
+                    targetState.preamp = normRange(r, -15, 15);
+                    continue;
+                  }
+                  if ((m.includes("master") && m.includes("boost")) || m.includes("เพิ่มเสียงหลัก") || m.includes("บูสต์หลัก") || m.includes("limiter")) {
+                    targetState.masterBoost = normRange(r, 0, 15);
+                    continue;
+                  }
+                  if (m.includes("master") || m.includes("เกนหลัก") || m.includes("gain")) {
+                    targetState.masterGain = normRange(r, -15, 15);
+                    continue;
+                  }
+                  if (m.includes("crossover") || m.includes("ครอสโอเวอร์") || m.includes("xover") || m.includes("lpf") || m.includes("hpf")) {
+                    const raw = parseFloat(r.value);
+                    const lo = Number.isFinite(parseFloat(r.min)) ? parseFloat(r.min) : 0;
+                    const hi = (Number.isFinite(parseFloat(r.max)) && parseFloat(r.max) > lo) ? parseFloat(r.max) : 100;
+                    targetState.crossover = clamp((raw - lo) / (hi - lo), 0, 1);
+                    continue;
+                  }
+                  if (m.includes("bass") || m.includes("เบส")) {
+                    targetState.bass = normRange(r, -12, 18);
+                    continue;
+                  }
+                  if (m.includes("mid") || m.includes("กลาง")) {
+                    targetState.mid = normRange(r, -15, 18);
+                    continue;
+                  }
+                  if (m.includes("treble") || m.includes("แหลม")) {
+                    targetState.treble = normRange(r, -15, 18);
+                    continue;
+                  }
+                  eqList.push(normRange(r, -15, 15));
                 }
-                if (m.includes("preamp") || m.includes("พรีแอมป์")) {
-                  targetState.preamp = normRange(r, -15, 15);
-                  continue;
+                if (eqList.length > 0) {
+                  targetState.gains = eqList.slice(0, 32);
                 }
-                if ((m.includes("master") && m.includes("boost")) || m.includes("เพิ่มเสียงหลัก") || m.includes("บูสต์หลัก") || m.includes("limiter")) {
-                  targetState.masterBoost = normRange(r, 0, 15);
-                  continue;
-                }
-                if (m.includes("master") || m.includes("เกนหลัก") || m.includes("gain")) {
-                  targetState.masterGain = normRange(r, -15, 15);
-                  continue;
-                }
-                if (m.includes("crossover") || m.includes("ครอสโอเวอร์") || m.includes("xover") || m.includes("lpf") || m.includes("hpf")) {
-                  const raw = parseFloat(r.value);
-                  const lo = Number.isFinite(parseFloat(r.min)) ? parseFloat(r.min) : 0;
-                  const hi = Number.isFinite(parseFloat(r.max)) && parseFloat(r.max) > lo ? parseFloat(r.max) : 100;
-                  targetState.crossover = clamp((raw - lo) / (hi - lo), 0, 1);
-                  continue;
-                }
-                if (m.includes("bass") || m.includes("เบส")) {
-                  targetState.bass = normRange(r, -12, 18);
-                  continue;
-                }
-                if (m.includes("mid") || m.includes("กลาง")) {
-                  targetState.mid = normRange(r, -15, 18);
-                  continue;
-                }
-                if (m.includes("treble") || m.includes("แหลม")) {
-                  targetState.treble = normRange(r, -15, 18);
-                  continue;
-                }
-                eqList.push(normRange(r, -15, 15));
-              }
-              if (eqList.length > 0) {
-                targetState.gains = eqList;
-              }
+              } catch (e) {}
             }
 
             function handleDom(ev){
-              const t = ev && ev.target;
-              if (!t) return;
-              const ctrl = t.closest("input, button, select, [role=slider], [role=switch]") || t;
-              const txt = meta(ctrl);
+              try {
+                const t = ev && ev.target;
+                if (!t) return;
+                const ctrl = (typeof t.closest === "function") ? (t.closest("input, button, select, [role=slider], [role=switch]") || t) : t;
+                const txt = meta(ctrl);
 
-              if (ctrl.type === "range" && (txt.includes("vol") || txt.includes("volume") || txt.includes("ระดับเสียง"))) {
-                lastVolSent = null;
-                window.setNo12VolumePercent(normRange(ctrl, 0, 100));
-                return;
-              }
-
-              if (ctrl.type === "checkbox") {
-                if (txt.includes("limiter") || txt.includes("ลิมิต")) {
-                  targetState.limiter = Boolean(ctrl.checked);
-                } else if (txt.includes("bass") || txt.includes("เบส")) {
-                  targetState.bass = ctrl.checked ? Math.max(10, targetState.bass) : 0;
-                } else if (txt.includes("mid") || txt.includes("กลาง")) {
-                  targetState.mid = ctrl.checked ? Math.max(10, targetState.mid) : 0;
-                } else if (txt.includes("treble") || txt.includes("แหลม")) {
-                  targetState.treble = ctrl.checked ? Math.max(10, targetState.treble) : 0;
-                } else if (txt.includes("master") && txt.includes("boost")) {
-                  targetState.masterBoost = ctrl.checked ? Math.max(8, targetState.masterBoost) : 0;
-                } else if (!txt.includes("vol")) {
-                  targetState.enabled = Boolean(ctrl.checked);
-                }
-              } else if (ctrl.tagName === "SELECT") {
-                targetState.bandMode = ctrl.value || targetState.bandMode;
-              } else if (ctrl.tagName === "BUTTON" || ctrl.closest("button")) {
-                const btn = ctrl.tagName === "BUTTON" ? ctrl : ctrl.closest("button");
-                const btxt = meta(btn);
-                if (btxt.includes("reset") || btxt.includes("รีเซ็ต") || btxt.includes("flat")) {
-                  targetState.preamp = 0;
-                  targetState.masterGain = 0;
-                  targetState.balance = 0;
-                  targetState.masterBoost = 0;
-                  targetState.bass = 0;
-                  targetState.mid = 0;
-                  targetState.treble = 0;
-                  targetState.crossover = 0.5;
-                  targetState.gains = [];
-                  targetState.enabled = true;
-                  startRamp();
+                if (ctrl.type === "range" && (txt.includes("vol") || txt.includes("volume") || txt.includes("ระดับเสียง"))) {
+                  lastVolSent = null;
+                  window.setNo12VolumePercent(normRange(ctrl, 0, 100));
                   return;
                 }
-                if (btxt.includes("limiter") || btxt.includes("ลิมิต")) {
-                  targetState.limiter = !targetState.limiter;
-                }
-                if (btxt.includes("band") || btxt.includes("แบนด์") || btxt.includes("eq") || btxt.includes("โหมด") || btxt.includes("hz")) {
-                  targetState.bandMode = btn.getAttribute("data-mode") || btn.value || btxt.trim();
-                }
-              }
 
-              scanAllRanges();
-              startRamp();
+                if (ctrl.type === "checkbox") {
+                  if (txt.includes("limiter") || txt.includes("ลิมิต")) {
+                    targetState.limiter = Boolean(ctrl.checked);
+                  } else if (txt.includes("bass") || txt.includes("เบส")) {
+                    targetState.bass = ctrl.checked ? Math.max(10, targetState.bass || 0) : 0;
+                  } else if (txt.includes("mid") || txt.includes("กลาง")) {
+                    targetState.mid = ctrl.checked ? Math.max(10, targetState.mid || 0) : 0;
+                  } else if (txt.includes("treble") || txt.includes("แหลม")) {
+                    targetState.treble = ctrl.checked ? Math.max(10, targetState.treble || 0) : 0;
+                  } else if (txt.includes("master") && txt.includes("boost")) {
+                    targetState.masterBoost = ctrl.checked ? Math.max(8, targetState.masterBoost || 0) : 0;
+                  } else if (!txt.includes("vol")) {
+                    targetState.enabled = Boolean(ctrl.checked);
+                  }
+                } else if (ctrl.tagName === "SELECT") {
+                  targetState.bandMode = ctrl.value || targetState.bandMode;
+                } else if (ctrl.tagName === "BUTTON" || (typeof ctrl.closest === "function" && ctrl.closest("button"))) {
+                  const btn = ctrl.tagName === "BUTTON" ? ctrl : ctrl.closest("button");
+                  const btxt = meta(btn);
+                  if (btxt.includes("reset") || btxt.includes("รีเซ็ต") || btxt.includes("flat")) {
+                    targetState.preamp = 0;
+                    targetState.masterGain = 0;
+                    targetState.balance = 0;
+                    targetState.masterBoost = 0;
+                    targetState.bass = 0;
+                    targetState.mid = 0;
+                    targetState.treble = 0;
+                    targetState.crossover = 0.5;
+                    targetState.gains = [];
+                    targetState.enabled = true;
+                    startRamp();
+                    return;
+                  }
+                  if (btxt.includes("limiter") || btxt.includes("ลิมิต")) {
+                    targetState.limiter = !targetState.limiter;
+                  }
+                  if (btxt.includes("band") || btxt.includes("แบนด์") || btxt.includes("eq") || btxt.includes("โหมด") || btxt.includes("hz")) {
+                    targetState.bandMode = (btn.getAttribute && (btn.getAttribute("data-mode") || btn.value)) || btxt.trim();
+                  }
+                }
+
+                scanAllRanges();
+                startRamp();
+              } catch (e) {}
             }
+
+            window.addEventListener("error", function(){}, true);
+            window.addEventListener("unhandledrejection", function(ev){
+              try { if (ev && typeof ev.preventDefault === "function") ev.preventDefault(); } catch (e) {}
+            }, true);
 
             document.addEventListener("input", handleDom, true);
             document.addEventListener("change", handleDom, true);
             document.addEventListener("click", handleDom, true);
 
             window.addEventListener("DOMContentLoaded", function(){
-              hookMediaElements();
-              scanAllRanges();
-              startRamp();
+              try {
+                hookMediaElements();
+                scanAllRanges();
+                startRamp();
+              } catch (e) {}
             });
           })();
           </script>
@@ -501,6 +580,7 @@ jobs:
           public class No12EqService extends Service {
               public static final String CHANNEL_ID = "no12_eq_channel";
               public static volatile double lastBalance = 0.0;
+              private static final Object FX_LOCK = new Object();
               private static int activeSession = Integer.MIN_VALUE;
               private static Equalizer eq;
               private static BassBoost bass;
@@ -509,123 +589,162 @@ jobs:
               @Override
               public void onCreate() {
                   super.onCreate();
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "No12 Equalizer", NotificationManager.IMPORTANCE_LOW);
-                      NotificationManager nm = getSystemService(NotificationManager.class);
-                      if (nm != null) nm.createNotificationChannel(ch);
-                  }
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          NotificationChannel ch = new NotificationChannel(
+                              CHANNEL_ID,
+                              "No12 Equalizer",
+                              NotificationManager.IMPORTANCE_LOW
+                          );
+                          NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                          if (nm != null) nm.createNotificationChannel(ch);
+                      }
+                  } catch (Throwable ignored) {}
               }
 
               @Override
               public int onStartCommand(Intent intent, int flags, int startId) {
-                  Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                      ? new Notification.Builder(this, CHANNEL_ID)
-                      : new Notification.Builder(this);
-                  Notification n = b.setContentTitle("No12 Equalizer")
-                      .setContentText("Active")
-                      .setSmallIcon(android.R.drawable.ic_media_play)
-                      .setOngoing(true)
-                      .build();
-                  startForeground(1201, n);
+                  try {
+                      Notification.Builder b = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                          ? new Notification.Builder(this, CHANNEL_ID)
+                          : new Notification.Builder(this);
+                      Notification n = b.setContentTitle("No12 Equalizer")
+                          .setContentText("Active")
+                          .setSmallIcon(android.R.drawable.ic_media_play)
+                          .setOngoing(true)
+                          .build();
+                      startForeground(1201, n);
+                  } catch (Throwable ignored) {}
 
                   if (intent != null) {
-                      lastBalance = intent.getDoubleExtra("balance", lastBalance);
-                      apply(
-                          intent.getIntExtra("sessionId", 0),
-                          intent.getBooleanExtra("enabled", true),
-                          intent.getDoubleArrayExtra("bandGains"),
-                          intent.getIntExtra("bassStrength", 0),
-                          intent.getIntExtra("boostGainMb", 0)
-                      );
+                      try {
+                          double bal = intent.getDoubleExtra("balance", lastBalance);
+                          if (!Double.isNaN(bal) && !Double.isInfinite(bal)) {
+                              lastBalance = Math.max(-1.0, Math.min(1.0, bal));
+                          }
+                          apply(
+                              intent.getIntExtra("sessionId", 0),
+                              intent.getBooleanExtra("enabled", true),
+                              intent.getDoubleArrayExtra("bandGains"),
+                              intent.getIntExtra("bassStrength", 0),
+                              intent.getIntExtra("boostGainMb", 0)
+                          );
+                      } catch (Throwable ignored) {}
                   }
                   return START_STICKY;
               }
 
-              private static void releaseAll() {
-                  try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Exception ignored) {}
-                  try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Exception ignored) {}
-                  try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Exception ignored) {}
+              private static void releaseAllLocked() {
+                  try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
+                  try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
+                  try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
                   eq = null;
                   bass = null;
                   boost = null;
               }
 
-              private static void rebuildIfNeeded(int targetSession) {
+              private static void rebuildIfNeededLocked(int targetSession) {
                   if (activeSession == targetSession) return;
                   activeSession = targetSession;
-                  releaseAll();
+                  releaseAllLocked();
               }
 
-              private static void applyToSession(int targetSession, boolean enabled, double[] gains, int bassStr, int boostMb) {
-                  rebuildIfNeeded(targetSession);
+              private static void applyToSessionLocked(int targetSession, boolean enabled, double[] gains, int bassStr, int boostMb) {
+                  rebuildIfNeededLocked(targetSession);
 
                   try {
                       if (eq == null) eq = new Equalizer(1000, targetSession);
-                      if (eq.getEnabled() != enabled) eq.setEnabled(enabled);
-                      short nBands = eq.getNumberOfBands();
-                      short[] range = eq.getBandLevelRange();
-                      for (short i = 0; i < nBands; i++) {
-                          short targetLvl = 0;
-                          if (enabled && gains != null && gains.length > 0) {
-                              int idx = Math.min(gains.length - 1, (int) ((double) i / Math.max(1, nBands - 1) * (gains.length - 1)));
-                              int rawMb = (int) Math.round(gains[idx] * 100.0);
-                              targetLvl = (short) Math.max(range[0], Math.min(range[1], rawMb));
+                      if (eq != null) {
+                          if (eq.getEnabled() != enabled) eq.setEnabled(enabled);
+                          short nBands = eq.getNumberOfBands();
+                          short[] range = eq.getBandLevelRange();
+                          if (nBands > 0 && range != null && range.length >= 2) {
+                              for (short i = 0; i < nBands; i++) {
+                                  short targetLvl = 0;
+                                  if (enabled && gains != null && gains.length > 0) {
+                                      int idx = Math.min(
+                                          gains.length - 1,
+                                          Math.max(0, (int) ((double) i / Math.max(1, nBands - 1) * (gains.length - 1)))
+                                      );
+                                      double gVal = gains[idx];
+                                      if (Double.isNaN(gVal) || Double.isInfinite(gVal)) gVal = 0.0;
+                                      int rawMb = (int) Math.round(gVal * 100.0);
+                                      targetLvl = (short) Math.max(range[0], Math.min(range[1], rawMb));
+                                  }
+                                  short curLvl = eq.getBandLevel(i);
+                                  int diff = targetLvl - curLvl;
+                                  int step = Math.max(-180, Math.min(180, diff));
+                                  eq.setBandLevel(i, (short) (curLvl + step));
+                              }
                           }
-                          short curLvl = eq.getBandLevel(i);
-                          int diff = targetLvl - curLvl;
-                          int step = Math.max(-180, Math.min(180, diff));
-                          eq.setBandLevel(i, (short) (curLvl + step));
                       }
-                  } catch (Exception ignored) {
-                      try { if (eq != null) eq.release(); } catch (Exception ignored2) {}
+                  } catch (Throwable ignored) {
+                      try { if (eq != null) eq.release(); } catch (Throwable ignored2) {}
                       eq = null;
                   }
 
                   try {
                       if (bass == null) bass = new BassBoost(1000, targetSession);
-                      int clampedBass = Math.max(0, Math.min(900, bassStr));
-                      if (!enabled || clampedBass <= 0) {
-                          if (bass.getStrengthSupported()) bass.setStrength((short) 0);
-                          if (bass.getEnabled()) bass.setEnabled(false);
-                      } else {
-                          if (!bass.getEnabled()) bass.setEnabled(true);
-                          if (bass.getStrengthSupported()) {
-                              int curStr = bass.getRoundedStrength();
-                              int diff = clampedBass - curStr;
-                              int step = Math.max(-120, Math.min(120, diff));
-                              bass.setStrength((short) Math.max(0, Math.min(1000, curStr + step)));
+                      if (bass != null) {
+                          int clampedBass = Math.max(0, Math.min(900, bassStr));
+                          if (!enabled || clampedBass <= 0) {
+                              try { if (bass.getStrengthSupported()) bass.setStrength((short) 0); } catch (Throwable ignored2) {}
+                              if (bass.getEnabled()) bass.setEnabled(false);
+                          } else {
+                              if (!bass.getEnabled()) bass.setEnabled(true);
+                              if (bass.getStrengthSupported()) {
+                                  int curStr = bass.getRoundedStrength();
+                                  int diff = clampedBass - curStr;
+                                  int step = Math.max(-120, Math.min(120, diff));
+                                  bass.setStrength((short) Math.max(0, Math.min(1000, curStr + step)));
+                              }
                           }
                       }
-                  } catch (Exception ignored) {
-                      try { if (bass != null) bass.release(); } catch (Exception ignored2) {}
+                  } catch (Throwable ignored) {
+                      try { if (bass != null) bass.release(); } catch (Throwable ignored2) {}
                       bass = null;
                   }
 
                   try {
                       if (boost == null) boost = new LoudnessEnhancer(targetSession);
-                      int clampedBoost = Math.max(0, Math.min(1400, boostMb));
-                      if (!enabled || clampedBoost <= 0) {
-                          boost.setTargetGain(0);
-                          if (boost.getEnabled()) boost.setEnabled(false);
-                      } else {
-                          if (!boost.getEnabled()) boost.setEnabled(true);
-                          float curGain = boost.getTargetGain();
-                          float diff = clampedBoost - curGain;
-                          float step = Math.max(-180.0f, Math.min(180.0f, diff));
-                          boost.setTargetGain(Math.round(curGain + step));
+                      if (boost != null) {
+                          int clampedBoost = Math.max(0, Math.min(1400, boostMb));
+                          if (!enabled || clampedBoost <= 0) {
+                              boost.setTargetGain(0);
+                              if (boost.getEnabled()) boost.setEnabled(false);
+                          } else {
+                              if (!boost.getEnabled()) boost.setEnabled(true);
+                              float curGain = boost.getTargetGain();
+                              if (Float.isNaN(curGain) || Float.isInfinite(curGain)) curGain = 0f;
+                              float diff = clampedBoost - curGain;
+                              float step = Math.max(-180.0f, Math.min(180.0f, diff));
+                              boost.setTargetGain(Math.round(curGain + step));
+                          }
                       }
-                  } catch (Exception ignored) {
-                      try { if (boost != null) boost.release(); } catch (Exception ignored2) {}
+                  } catch (Throwable ignored) {
+                      try { if (boost != null) boost.release(); } catch (Throwable ignored2) {}
                       boost = null;
                   }
               }
 
               public static void apply(int sessionId, boolean enabled, double[] gains, int bassStr, int boostMb) {
-                  int primary = (sessionId > 0) ? sessionId : 0;
-                  applyToSession(primary, enabled, gains, bassStr, boostMb);
-                  if (primary != 0 && eq == null && boost == null) {
-                      applyToSession(0, enabled, gains, bassStr, boostMb);
+                  synchronized (FX_LOCK) {
+                      try {
+                          int primary = (sessionId > 0) ? sessionId : 0;
+                          applyToSessionLocked(primary, enabled, gains, bassStr, boostMb);
+                          if (primary != 0 && eq == null && boost == null) {
+                              applyToSessionLocked(0, enabled, gains, bassStr, boostMb);
+                          }
+                      } catch (Throwable ignored) {}
                   }
+              }
+
+              @Override
+              public void onDestroy() {
+                  synchronized (FX_LOCK) {
+                      releaseAllLocked();
+                  }
+                  super.onDestroy();
               }
 
               @Override
@@ -649,15 +768,17 @@ jobs:
 
               @Override
               public void onReceive(Context context, Intent intent) {
-                  if (intent == null) return;
-                  String act = intent.getAction();
-                  if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
-                      || AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
-                      int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
-                      String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
-                      if (sid > 0) lastSessionId = sid;
-                      if (pkg != null && !pkg.isEmpty()) lastPackageName = pkg;
-                  }
+                  try {
+                      if (intent == null) return;
+                      String act = intent.getAction();
+                      if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
+                          || AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
+                          int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
+                          String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
+                          if (sid > 0) lastSessionId = sid;
+                          if (pkg != null && !pkg.trim().isEmpty()) lastPackageName = pkg.trim();
+                      }
+                  } catch (Throwable ignored) {}
               }
           }
           JAVA_EOF
@@ -678,54 +799,73 @@ jobs:
           @CapacitorPlugin(name = "No12Audio")
           public class No12AudioPlugin extends Plugin {
 
+              private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
+                  try {
+                      Double v = call.getDouble(key, defVal);
+                      double d = (v == null || Double.isNaN(v) || Double.isInfinite(v)) ? defVal : v;
+                      return Math.max(lo, Math.min(hi, d));
+                  } catch (Throwable ignored) {
+                      return defVal;
+                  }
+              }
+
               @PluginMethod
               public void syncGlobalDsp(PluginCall call) {
-                  boolean enabled = call.getBoolean("enabled", true);
-                  double preamp = call.getDouble("preamp", 0.0);
-                  double masterGain = call.getDouble("masterGain", 0.0);
-                  double balance = call.getDouble("balance", 0.0);
-                  double masterBoost = call.getDouble("masterBoost", 0.0);
-                  double bassVal = call.getDouble("bass", 0.0);
-                  double midVal = call.getDouble("mid", 0.0);
-                  double trebleVal = call.getDouble("treble", 0.0);
-                  double crossover = call.getDouble("crossover", 0.5);
-                  boolean limiter = call.getBoolean("limiter", true);
+                  try {
+                      boolean enabled = call.getBoolean("enabled", true);
+                      double preamp = safeDouble(call, "preamp", 0.0, -15.0, 15.0);
+                      double masterGain = safeDouble(call, "masterGain", 0.0, -15.0, 15.0);
+                      double balance = safeDouble(call, "balance", 0.0, -1.0, 1.0);
+                      double masterBoost = safeDouble(call, "masterBoost", 0.0, 0.0, 15.0);
+                      double bassVal = safeDouble(call, "bass", 0.0, 0.0, 18.0);
+                      double midVal = safeDouble(call, "mid", 0.0, -15.0, 18.0);
+                      double trebleVal = safeDouble(call, "treble", 0.0, -15.0, 18.0);
+                      double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
+                      boolean limiter = call.getBoolean("limiter", true);
 
-                  double[] gainsArr = new double[0];
-                  JSONArray raw = call.getData().optJSONArray("gains");
-                  if (raw != null && raw.length() > 0) {
-                      gainsArr = new double[raw.length()];
-                      for (int i = 0; i < raw.length(); i++) {
-                          double g = raw.optDouble(i, 0.0);
-                          gainsArr[i] = limiter ? Math.max(-15.0, Math.min(15.0, g)) : Math.max(-18.0, Math.min(18.0, g));
-                      }
-                  }
-
-                  double lowBias = 1.0 - Math.max(0.0, Math.min(1.0, crossover));
-                  double bassTotal = Math.max(0.0, bassVal * (0.8 + lowBias * 0.8) + Math.max(0.0, midVal) * 0.25 + Math.max(0.0, trebleVal) * 0.15);
-                  int totalBass = (int) Math.round(Math.min(limiter ? 850.0 : 1000.0, bassTotal * 75.0));
-                  int boostMb = (int) Math.round(Math.min(limiter ? 1150.0 : 1500.0, Math.max(0.0, masterBoost * 1.4 + Math.max(0.0, masterGain) * 0.9 + Math.max(0.0, preamp) * 0.4) * 125.0));
-
-                  No12EqService.lastBalance = balance;
-
-                  Context ctx = getContext();
-                  if (ctx != null) {
-                      No12EqService.apply(No12SessionReceiver.lastSessionId, enabled, gainsArr, totalBass, boostMb);
-                      Intent it = new Intent(ctx, No12EqService.class);
-                      it.putExtra("enabled", enabled);
-                      it.putExtra("sessionId", No12SessionReceiver.lastSessionId);
-                      it.putExtra("bandGains", gainsArr);
-                      it.putExtra("bassStrength", totalBass);
-                      it.putExtra("boostGainMb", boostMb);
-                      it.putExtra("balance", balance);
+                      double[] gainsArr = new double[0];
                       try {
-                          if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                              ctx.startForegroundService(it);
-                          } else {
-                              ctx.startService(it);
+                          JSONArray raw = call.getData() != null ? call.getData().optJSONArray("gains") : null;
+                          if (raw != null && raw.length() > 0) {
+                              int n = Math.min(32, raw.length());
+                              gainsArr = new double[n];
+                              double lim = limiter ? 15.0 : 18.0;
+                              for (int i = 0; i < n; i++) {
+                                  double g = raw.optDouble(i, 0.0);
+                                  if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
+                                  gainsArr[i] = Math.max(-lim, Math.min(lim, g));
+                              }
                           }
-                      } catch (Exception ignored) {}
-                  }
+                      } catch (Throwable ignored) {
+                          gainsArr = new double[0];
+                      }
+
+                      double lowBias = 1.0 - crossover;
+                      double bassTotal = Math.max(0.0, bassVal * (0.8 + lowBias * 0.8) + Math.max(0.0, midVal) * 0.25 + Math.max(0.0, trebleVal) * 0.15);
+                      int totalBass = (int) Math.round(Math.min(limiter ? 850.0 : 1000.0, bassTotal * 75.0));
+                      int boostMb = (int) Math.round(Math.min(limiter ? 1150.0 : 1500.0, Math.max(0.0, masterBoost * 1.4 + Math.max(0.0, masterGain) * 0.9 + Math.max(0.0, preamp) * 0.4) * 125.0));
+
+                      No12EqService.lastBalance = balance;
+
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          No12EqService.apply(No12SessionReceiver.lastSessionId, enabled, gainsArr, totalBass, boostMb);
+                          Intent it = new Intent(ctx, No12EqService.class);
+                          it.putExtra("enabled", enabled);
+                          it.putExtra("sessionId", No12SessionReceiver.lastSessionId);
+                          it.putExtra("bandGains", gainsArr);
+                          it.putExtra("bassStrength", totalBass);
+                          it.putExtra("boostGainMb", boostMb);
+                          it.putExtra("balance", balance);
+                          try {
+                              if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                  ctx.startForegroundService(it);
+                              } else {
+                                  ctx.startService(it);
+                              }
+                          } catch (Throwable ignored) {}
+                      }
+                  } catch (Throwable ignored) {}
                   call.resolve();
               }
 
@@ -740,16 +880,18 @@ jobs:
 
               @PluginMethod
               public void getDeviceVolume(PluginCall call) {
-                  Context ctx = getContext();
                   int pct = 70;
-                  if (ctx != null) {
-                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                      if (am != null) {
-                          int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-                          int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-                          pct = Math.round((cur * 100.0f) / max);
+                  try {
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                          if (am != null) {
+                              int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                              int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                              pct = Math.max(0, Math.min(100, Math.round((cur * 100.0f) / max)));
+                          }
                       }
-                  }
+                  } catch (Throwable ignored) {}
                   JSObject ret = new JSObject();
                   ret.put("percent", pct);
                   call.resolve(ret);
@@ -757,16 +899,18 @@ jobs:
 
               @PluginMethod
               public void setDeviceVolume(PluginCall call) {
-                  int pct = call.getInt("percent", 70);
-                  Context ctx = getContext();
-                  if (ctx != null) {
-                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                      if (am != null) {
-                          int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                          int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
-                          am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                  try {
+                      int pct = Math.max(0, Math.min(100, call.getInt("percent", 70)));
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                          if (am != null) {
+                              int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                              int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
+                              am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                          }
                       }
-                  }
+                  } catch (Throwable ignored) {}
                   call.resolve();
               }
           }
@@ -786,13 +930,17 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(No12AudioPlugin.class);
+                  try {
+                      registerPlugin(No12AudioPlugin.class);
+                  } catch (Throwable ignored) {}
                   super.onCreate(savedInstanceState);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                          if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                              ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
+                          }
                       }
-                  }
+                  } catch (Throwable ignored) {}
               }
           }
           JAVA_EOF
