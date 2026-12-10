@@ -20,13 +20,72 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Prepare web assets and Capacitor
+      - name: Prepare web assets and auto-inject Native bridge
         run: |
           set -e
           mkdir -p www
-          if [ ! -f "www/index.html" ] && [ -f "index.html" ]; then
+          if [ -f "www/index.html" ]; then
+            cp www/index.html www/index.html.bak
+          elif [ -f "index.html" ]; then
             cp index.html www/index.html
+          else
+            echo "No index.html found"
+            exit 1
           fi
+
+          python3 -c '
+          p = "www/index.html"
+          html = open(p, encoding="utf-8").read()
+          bridge = """
+          <script>
+          (function(){
+            window.pushNo12DspToNative = async function(cfg){
+              try {
+                const cap = window.Capacitor;
+                const plugin = cap && cap.Plugins && cap.Plugins.No12Audio;
+                if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
+                cfg = cfg || {};
+                await plugin.syncGlobalDsp({
+                  enabled: cfg.enabled !== undefined ? Boolean(cfg.enabled) : true,
+                  gains: Array.isArray(cfg.gains) ? cfg.gains.map(Number) : [],
+                  preamp: Number(cfg.preamp) || 0,
+                  masterGain: Number(cfg.masterGain) || 0,
+                  masterBoost: Number(cfg.masterBoost) || 0,
+                  bass: Number(cfg.bass) || 0,
+                  subGain: Number(cfg.subGain) || 0,
+                  subEnabled: Boolean(cfg.subEnabled)
+                });
+              } catch (e) {}
+            };
+            function syncFromDom(ev){
+              const t = ev && ev.target;
+              if (!t || (t.type !== "range" && t.type !== "checkbox")) return;
+              const sliders = Array.from(document.querySelectorAll("input[type=range]"));
+              const gains = sliders.map(el => parseFloat(el.value) || 0);
+              const val = parseFloat(t.value) || 0;
+              window.pushNo12DspToNative({
+                enabled: t.type === "checkbox" ? t.checked : true,
+                gains: gains,
+                bass: val > 0 ? val : 0,
+                masterBoost: val > 0 ? val : 0
+              });
+            }
+            document.addEventListener("input", syncFromDom, true);
+            document.addEventListener("change", syncFromDom, true);
+          })();
+          </script>
+          """
+          if "pushNo12DspToNative" not in html:
+              if "</body>" in html:
+                  html = html.replace("</body>", bridge + "\n</body>", 1)
+              else:
+                  html = html + bridge
+          open(p, "w", encoding="utf-8").write(html)
+          '
+
+      - name: Initialize Capacitor Android project
+        run: |
+          set -e
           [ -f "package.json" ] || npm init -y
           npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "No12 Equalizer",\n  "webDir": "www"\n}\n' > capacitor.config.json
@@ -94,22 +153,24 @@ jobs:
               }
 
               public static void apply(int sessionId, boolean enabled, double[] gains, int bassStr, int boostMb) {
+                  int targetSession = (sessionId > 0) ? sessionId : 0;
                   try {
-                      if (eq == null) eq = new Equalizer(100, sessionId);
+                      if (eq == null) eq = new Equalizer(1000, targetSession);
                       eq.setEnabled(enabled);
                       if (enabled && gains != null && gains.length > 0) {
                           short nBands = eq.getNumberOfBands();
                           short[] range = eq.getBandLevelRange();
                           for (short i = 0; i < nBands; i++) {
                               int idx = Math.min(gains.length - 1, (int) ((double) i / Math.max(1, nBands - 1) * (gains.length - 1)));
-                              short lvl = (short) Math.max(range[0], Math.min(range[1], (int) Math.round(gains[idx] * 100.0)));
+                              int rawMb = (int) Math.round(gains[idx] * 100.0);
+                              short lvl = (short) Math.max(range[0], Math.min(range[1], rawMb));
                               eq.setBandLevel(i, lvl);
                           }
                       }
                   } catch (Exception ignored) {}
 
                   try {
-                      if (bass == null) bass = new BassBoost(100, sessionId);
+                      if (bass == null) bass = new BassBoost(1000, targetSession);
                       bass.setEnabled(enabled && bassStr > 0);
                       if (bass.getStrengthSupported()) {
                           bass.setStrength((short) Math.max(0, Math.min(1000, bassStr)));
@@ -117,7 +178,7 @@ jobs:
                   } catch (Exception ignored) {}
 
                   try {
-                      if (boost == null) boost = new LoudnessEnhancer(sessionId);
+                      if (boost == null) boost = new LoudnessEnhancer(targetSession);
                       boost.setEnabled(enabled && boostMb > 0);
                       boost.setTargetGain(Math.max(0, boostMb));
                   } catch (Exception ignored) {}
@@ -260,13 +321,23 @@ jobs:
           cat << 'JAVA_EOF' > "$PKG/MainActivity.java"
           package com.no12.equalizer;
 
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
           import android.os.Bundle;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
+                      }
+                  }
               }
 
               @Override
@@ -306,7 +377,9 @@ jobs:
           set -e
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          mkdir -p "$HOME/.gradle"
+          printf "org.gradle.daemon=false\norg.gradle.caching=true\n" > "$HOME/.gradle/gradle.properties"
+          ./gradlew assembleDebug --no-daemon || (sleep 10 && ./gradlew assembleDebug --no-daemon)
 
       - uses: actions/upload-artifact@v4
         with:
