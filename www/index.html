@@ -766,7 +766,7 @@
     @keyframes no12AuroraFlow { from{background-position:0% 0%;transform:translate3d(-2%,0,0) scale(1)} to{background-position:100% 100%;transform:translate3d(2%,1%,0) scale(1.04)} }
     @keyframes no12NeonPulse { from{box-shadow:0 8px 24px rgba(0,220,255,.08),0 0 0 rgba(255,0,170,0)} to{box-shadow:0 8px 28px rgba(255,0,170,.16),0 0 18px rgba(0,220,255,.12)} }
     @keyframes no12NeonGlow { from{filter:drop-shadow(0 0 2px rgba(0,220,255,.35))} to{filter:drop-shadow(0 0 9px rgba(255,0,170,.75))} }
-    @media (prefers-reduced-motion:reduce) { body[data-special]::before, body[data-special] .glass-card, body[data-special] .brand-mark, body[data-special] .power-btn, body[data-special] .theme-btn.active { animation:none !important; } }
+    /* Keep user-selected special light effects animated even when system reduced-motion is enabled. */
 
   </style>
 </head>
