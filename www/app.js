@@ -290,47 +290,63 @@
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=34,right=12,top=13,bottom=25;
+    const w=rect.width,h=rect.height,left=34,right=13,top=15,bottom=27;
     const plotW=w-left-right,plotH=h-top-bottom;
     ctx.clearRect(0,0,w,h);
+    const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
+    const toRgba=(color,alpha)=>{
+      const m=color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if(!m)return "rgba(255,106,43,"+alpha+")";
+      let hex=m[1];if(hex.length===3)hex=hex.split("").map(x=>x+x).join("");
+      const n=parseInt(hex,16);
+      return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+alpha+")";
+    };
+    // Subtle graph grid and level scale
     ctx.font="10px system-ui,sans-serif";
     ctx.textBaseline="middle";
     for(let tick=0;tick<=4;tick++){
       const pct=tick/4,y=top+plotH*(1-pct);
       ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);
-      ctx.strokeStyle="rgba(180,195,215,.14)";ctx.lineWidth=1;ctx.stroke();
-      ctx.fillStyle="rgba(190,202,220,.58)";ctx.textAlign="right";
-      ctx.fillText(String(tick*25),left-7,y);
+      ctx.setLineDash(tick===0?[]:[3,5]);
+      ctx.strokeStyle=tick===0?"rgba(210,225,245,.22)":"rgba(180,195,215,.12)";
+      ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle="rgba(190,202,220,.62)";ctx.textAlign="right";
+      ctx.fillText(String(tick*25),left-8,y);
     }
     const points=[];
     for(let i=0;i<7;i++){
       const raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
-      spectrumSmooth[i]=spectrumSmooth[i]*.58+raw*.42;
+      spectrumSmooth[i]=spectrumSmooth[i]*.68+raw*.32;
       const x=left+(i/6)*plotW;
       const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
       points.push({x,y});
       ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+plotH);
-      ctx.strokeStyle="rgba(180,195,215,.08)";ctx.stroke();
+      ctx.strokeStyle="rgba(180,195,215,.075)";ctx.lineWidth=1;ctx.stroke();
     }
-    const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
-    const fill=ctx.createLinearGradient(0,top,0,top+plotH);
-    fill.addColorStop(0,"rgba(255,255,255,.25)");fill.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.beginPath();ctx.moveTo(points[0].x,top+plotH);ctx.lineTo(points[0].x,points[0].y);
-    for(let i=0;i<points.length-1;i++){
-      const mid=(points[i].x+points[i+1].x)/2;
-      ctx.quadraticCurveTo(points[i].x,points[i].y,mid,(points[i].y+points[i+1].y)/2);
-    }
-    const last=points[points.length-1];ctx.lineTo(last.x,last.y);ctx.lineTo(last.x,top+plotH);ctx.closePath();
-    ctx.fillStyle=fill;ctx.fill();
-    ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
-    for(let i=0;i<points.length-1;i++){
-      const mid=(points[i].x+points[i+1].x)/2;
-      ctx.quadraticCurveTo(points[i].x,points[i].y,mid,(points[i].y+points[i+1].y)/2);
-    }
-    ctx.lineTo(last.x,last.y);ctx.strokeStyle=accent;ctx.lineWidth=2.6;ctx.lineJoin="round";ctx.lineCap="round";
-    ctx.shadowColor=accent;ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;
-    points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();});
-    ctx.fillStyle="rgba(190,202,220,.58)";ctx.textAlign="center";
+    const trace=()=>{
+      ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+      for(let i=0;i<points.length-1;i++){
+        const p=points[i],n=points[i+1],mid=(p.x+n.x)/2;
+        ctx.bezierCurveTo(mid,p.y,mid,n.y,n.x,n.y);
+      }
+    };
+    // Soft filled spectrum under the curve
+    const area=ctx.createLinearGradient(0,top,0,top+plotH);
+    area.addColorStop(0,toRgba(accent,.34));
+    area.addColorStop(.55,toRgba(accent,.13));
+    area.addColorStop(1,toRgba(accent,.015));
+    trace();ctx.lineTo(points[6].x,top+plotH);ctx.lineTo(points[0].x,top+plotH);ctx.closePath();
+    ctx.fillStyle=area;ctx.fill();
+    // Outer glow then crisp neon trace
+    trace();ctx.strokeStyle=toRgba(accent,.42);ctx.lineWidth=8;ctx.lineCap="round";ctx.lineJoin="round";ctx.shadowColor=accent;ctx.shadowBlur=18;ctx.stroke();
+    trace();ctx.strokeStyle=accent;ctx.lineWidth=2.7;ctx.shadowBlur=8;ctx.stroke();ctx.shadowBlur=0;
+    // Frequency markers
+    points.forEach((p,i)=>{
+      ctx.beginPath();ctx.arc(p.x,p.y,5.2,0,Math.PI*2);ctx.fillStyle=toRgba(accent,.18);ctx.fill();
+      ctx.beginPath();ctx.arc(p.x,p.y,2.35,0,Math.PI*2);ctx.fillStyle="#f7fbff";ctx.fill();
+      ctx.beginPath();ctx.arc(p.x,p.y,1.25,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();
+    });
+    ctx.fillStyle="rgba(190,202,220,.68)";ctx.textAlign="center";ctx.font="10px system-ui,sans-serif";
     const labels=["60","140","350","700","1.4k","3.5k","8k"];
     points.forEach((p,i)=>ctx.fillText(labels[i],p.x,h-11));
   }
