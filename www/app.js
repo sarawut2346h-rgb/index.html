@@ -278,9 +278,9 @@
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
-  const spectrumSmooth = new Array(24).fill(0);
-  const spectrumPeak = new Array(24).fill(0);
-  let spectrumPeakAt = new Array(24).fill(0);
+  const spectrumSmooth = new Array(48).fill(0);
+  const spectrumPeak = new Array(48).fill(0);
+  const spectrumPeakAt = new Array(48).fill(0);
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -291,24 +291,28 @@
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=8,right=8,top=12,bottom=25;
+    const w=rect.width,h=rect.height,left=9,right=9,top=12,bottom=25;
     const plotW=w-left-right,plotH=h-top-bottom;
     ctx.clearRect(0,0,w,h);
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
-    const now=performance.now();
-    const count=24,segments=16,gap=Math.max(2,Math.min(5,plotW/(count*7)));
-    const barW=(plotW-gap*(count-1))/count;
-    const minHz=30,maxHz=12000;
-    const labels=["30","60","125","250","500","1k","2k","4k","8k","12k"];
-    const labelAt=[0,3,6,9,12,15,18,21,23];
-    // Mixer-style subtle horizontal guides.
-    ctx.lineWidth=1;ctx.setLineDash([2,5]);ctx.strokeStyle="rgba(180,195,215,.13)";
+    const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
+    const now=performance.now(),count=48,minHz=30,maxHz=12000;
+    const source=Array.isArray(values)?values:[];
+    const sampleAt=(p)=>{
+      if(!source.length)return 0;
+      const x=Math.max(0,Math.min(source.length-1,p));
+      const a=Math.floor(x),b=Math.min(source.length-1,a+1),t=x-a;
+      return Math.max(0,Math.min(100,(Number(source[a])||0)*(1-t)+(Number(source[b])||0)*t));
+    };
+    // Fine columns are interpolated from the real FFT bands; no synthetic motion is added.
+    ctx.lineWidth=1;ctx.strokeStyle="rgba(180,195,215,.12)";
     for(let k=1;k<=3;k++){const y=top+plotH*k/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();}
-    ctx.setLineDash([]);
+    const gap=Math.max(1,Math.min(2.2,plotW/(count*9)));
+    const barW=(plotW-gap*(count-1))/count;
     for(let i=0;i<count;i++){
       const hz=minHz*Math.pow(maxHz/minHz,(i+.5)/count);
-      let raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
-      // Show the EQ curve's expected influence on the live spectrum display.
+      const sourcePos=(i/(count-1))*(source.length-1);
+      let raw=hasSignal?sampleAt(sourcePos):0;
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
         const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
         const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
@@ -316,34 +320,31 @@
         const sourceDb=(raw/100)*60-72;
         raw=Math.max(0,Math.min(100,((sourceDb+eqDb+72)/60)*100));
       }
-      const attack=.58,release=.22;
+      const attack=.34,release=.13;
       spectrumSmooth[i]+=(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?attack:release);
       if(spectrumSmooth[i]>=spectrumPeak[i]){spectrumPeak[i]=spectrumSmooth[i];spectrumPeakAt[i]=now;}
-      else if(now-spectrumPeakAt[i]>420){spectrumPeak[i]=Math.max(spectrumSmooth[i],spectrumPeak[i]-1.7);}
-      const x=left+i*(barW+gap);
-      const lit=Math.round(spectrumSmooth[i]/100*segments);
-      const segGap=2,segH=(plotH-(segments-1)*segGap)/segments;
-      for(let j=0;j<segments;j++){
-        const y=top+plotH-(j+1)*segH-j*segGap;
-        const level=(j+1)/segments;
-        const hue=level>.78?"#fb7185":level>.48?"#fbbf24":accent;
-        ctx.fillStyle=j<lit?hue:"rgba(155,170,195,.105)";
-        ctx.globalAlpha=j<lit?(.72+level*.28):1;
-        const radius=Math.min(2,barW/3);
-        ctx.beginPath();
-        if(ctx.roundRect)ctx.roundRect(x,y,barW,segH,radius);
-        else ctx.rect(x,y,barW,segH);
-        ctx.fill();
-      }
-      ctx.globalAlpha=1;
-      // Peak-hold marker, like a hardware mixer meter.
+      else if(now-spectrumPeakAt[i]>520){spectrumPeak[i]=Math.max(spectrumSmooth[i],spectrumPeak[i]-.9);}
+      const barH=Math.max(1.5,(spectrumSmooth[i]/100)*plotH);
+      const x=left+i*(barW+gap),y=top+plotH-barH;
+      const grad=ctx.createLinearGradient(0,y,0,top+plotH);
+      grad.addColorStop(0,"#fb7185");
+      grad.addColorStop(.32,secondary);
+      grad.addColorStop(1,accent);
+      ctx.save();
+      ctx.shadowColor=accent;ctx.shadowBlur=barH>5?7:2;
+      ctx.fillStyle=grad;
+      const radius=Math.min(barW/2,Math.max(1,barW*.48),barH/2);
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(x,y,barW,barH,radius);
+      else ctx.rect(x,y,barW,barH);
+      ctx.fill();ctx.restore();
       const peakY=top+plotH-(spectrumPeak[i]/100)*plotH;
-      ctx.fillStyle="rgba(255,255,255,.9)";
-      ctx.fillRect(x,Math.max(top,peakY-1),barW,2);
+      ctx.fillStyle="rgba(255,255,255,.78)";
+      ctx.fillRect(x,Math.max(top,peakY-1),barW,1.4);
     }
     ctx.fillStyle="rgba(190,202,220,.72)";ctx.textAlign="center";
     ctx.textBaseline="top";ctx.font="9px system-ui,sans-serif";
-    labelAt.forEach((index,n)=>{
+    [0,6,12,18,24,30,36,42,47].forEach(index=>{
       const hz=minHz*Math.pow(maxHz/minHz,(index+.5)/count);
       const label=hz>=1000?(hz/1000).toFixed(hz>=9500?0:1).replace(".0","")+"k":String(Math.round(hz));
       const x=left+index*(barW+gap)+barW/2;
