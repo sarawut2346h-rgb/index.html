@@ -66,6 +66,8 @@ jobs:
               pointer-events: none;
               box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
             }
+            #no12-capture-btn {border:0;border-radius:999px;padding:4px 8px;margin-left:5px;font-size:10px;font-weight:700;color:#fff;background:#2563eb;pointer-events:auto;white-space:nowrap}
+            #no12-beat-status {color:#cbd5e1;font-size:9px;margin-left:3px;white-space:nowrap}
             #no12-beat-pulse .no12-bar {
               width: 4px;
               height: 5px;
@@ -82,6 +84,7 @@ jobs:
             <span class="no12-bar"></span><span class="no12-bar"></span><span class="no12-bar"></span>
             <span class="no12-bar"></span><span class="no12-bar"></span><span class="no12-bar"></span>
             <span class="no12-bar"></span>
+            <button id="no12-capture-btn" type="button">จับเสียงเพลง</button><span id="no12-beat-status">ยังไม่เริ่ม</span>
           </div>
           <script>
           (function(){
@@ -520,9 +523,22 @@ jobs:
             document.addEventListener("change", onEvent, true);
             document.addEventListener("click", onEvent, true);
 
+            function setupCaptureButton(){
+              var btn=document.getElementById("no12-capture-btn"), status=document.getElementById("no12-beat-status");
+              if(!btn||btn.dataset.bound)return;btn.dataset.bound="1";
+              btn.addEventListener("click",async function(){
+                var p=getPlugin();if(!p||!p.startPlaybackCapture){if(status)status.textContent="ติดตั้ง APK รุ่นใหม่";return;}
+                btn.disabled=true;btn.textContent="กำลังขออนุญาต...";
+                try{await p.startPlaybackCapture();btn.textContent="จับเสียงแล้ว";if(status)status.textContent="กำลังวิเคราะห์เสียง";}
+                catch(e){btn.textContent="จับเสียงเพลง";if(status)status.textContent="ไม่ได้รับอนุญาต";}
+                finally{btn.disabled=false;}
+              });
+            }
+
             function init(){
               try {
                 hookMedia();
+                setupCaptureButton();
                 scanRanges();
                 startRamp(true);
                 if (!beatTimer) beatTimer = setInterval(updateBeat, 65);
@@ -829,6 +845,41 @@ jobs:
           }
           JAVA_EOF
 
+          cat << 'JAVA_EOF' > "$PKG/No12PlaybackCaptureService.java"
+          package com.no12.equalizer;
+          import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
+          public class No12PlaybackCaptureService extends Service {
+            private static volatile int[] bins=new int[7]; private static volatile boolean active=false;
+            private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
+            public static int[] spectrum(){return bins.clone();} public static boolean isActive(){return active;}
+            @Override public void onCreate(){super.onCreate(); if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12capture","No12 audio visualizer",NotificationManager.IMPORTANCE_LOW); getSystemService(NotificationManager.class).createNotificationChannel(c);}}
+            @Override public int onStartCommand(Intent i,int flags,int id){
+              if(i!=null&&"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
+              Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12capture"):new Notification.Builder(this);
+              startForeground(1208,b.setContentTitle("No12 Equalizer").setContentText("กำลังวิเคราะห์จังหวะเสียงเพลง").setSmallIcon(android.R.drawable.ic_media_play).build());
+              if(!running&&i!=null) startCapture(i); return START_STICKY;
+            }
+            private void startCapture(Intent i){try{
+              int code=i.getIntExtra("resultCode",0); Intent data=Build.VERSION.SDK_INT>=33?i.getParcelableExtra("projectionData",Intent.class):i.getParcelableExtra("projectionData");
+              if(data==null)throw new Exception("No permission data");
+              MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE); projection=m.getMediaProjection(code,data);
+              AudioPlaybackCaptureConfiguration c=new AudioPlaybackCaptureConfiguration.Builder(projection).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
+              int rate=44100; AudioFormat fmt=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
+              int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
+              recorder=new AudioRecord.Builder().setAudioFormat(fmt).setBufferSizeInBytes(Math.max(8192,min*2)).setAudioPlaybackCaptureConfig(c).build();
+              if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Recorder unavailable");
+              recorder.startRecording(); running=true; active=true; new Thread(()->read(rate),"No12Capture").start();
+            }catch(Throwable t){Log.e("No12Capture","start failed",t);stopCapture();stopForeground(true);stopSelf();}}
+            private void read(int rate){short[] a=new short[1024];double[] hz={60,140,350,700,1400,3500,8000};
+              while(running&&recorder!=null){int n;try{n=recorder.read(a,0,a.length);}catch(Throwable t){break;}if(n<=0)continue;int[] out=new int[7];
+                for(int b=0;b<7;b++){double co=2*Math.cos(2*Math.PI*hz[b]/rate),q1=0,q2=0,q0;for(int x=0;x<n;x++){q0=a[x]/32768.0+co*q1-q2;q2=q1;q1=q0;}double p=q1*q1+q2*q2-co*q1*q2;double v=Math.sqrt(Math.max(0,p))/Math.max(1,n);out[b]=(int)Math.max(0,Math.min(100,Math.round(Math.log10(1+v*1800)/3.25*100)));}bins=out;
+              }active=false;
+            }
+            private void stopCapture(){running=false;active=false;try{if(recorder!=null){recorder.stop();recorder.release();}}catch(Throwable t){}recorder=null;try{if(projection!=null)projection.stop();}catch(Throwable t){}projection=null;bins=new int[7];}
+            @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
+          }
+          JAVA_EOF
+
           cat << 'JAVA_EOF' > "$PKG/No12AudioPlugin.java"
           package com.no12.equalizer;
 
@@ -836,6 +887,9 @@ jobs:
           import android.content.Intent;
           import android.media.AudioManager;
           import android.media.audiofx.Visualizer;
+          import android.media.projection.MediaProjectionManager;
+          import com.getcapacitor.ActivityResult;
+          import com.getcapacitor.annotation.ActivityCallback;
           import android.os.Build;
           import android.util.Log;
           import com.getcapacitor.JSObject;
@@ -862,6 +916,23 @@ jobs:
                       return defVal;
                   }
               }
+
+              @PluginMethod
+              public void startPlaybackCapture(PluginCall call) {
+                  try {
+                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { call.reject("ต้องใช้ Android 10 ขึ้นไป"); return; }
+                      MediaProjectionManager mgr=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                      startActivityForResult(call,mgr.createScreenCaptureIntent(),"playbackCaptureResult");
+                  } catch(Throwable t){call.reject("เปิดหน้าขออนุญาตจับเสียงไม่ได้",t);}
+              }
+              @ActivityCallback
+              private void playbackCaptureResult(PluginCall call, ActivityResult result) {
+                  if(call==null)return;
+                  if(result==null||result.getResultCode()!=android.app.Activity.RESULT_OK||result.getData()==null){call.reject("ไม่ได้รับอนุญาตจับเสียง");return;}
+                  try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.putExtra("resultCode",result.getResultCode());it.putExtra("projectionData",result.getData());if(Build.VERSION.SDK_INT>=26)getContext().startForegroundService(it);else getContext().startService(it);call.resolve(new JSObject());}
+                  catch(Throwable t){call.reject("เริ่มจับเสียงไม่สำเร็จ",t);}
+              }
+              @PluginMethod public void stopPlaybackCapture(PluginCall call){try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.setAction("STOP");getContext().startService(it);}catch(Throwable t){}call.resolve();}
 
               @PluginMethod
               public void syncGlobalDsp(PluginCall call) {
@@ -928,53 +999,9 @@ jobs:
 
               @PluginMethod
               public void getVisualizerData(PluginCall call) {
-                  try {
-                      int sid = No12SessionReceiver.lastSessionId;
-                      if (sid > 0 && sid != visualizerSessionId) {
-                          releaseVisualizer();
-                          Visualizer v = new Visualizer(sid);
-                          int[] range = Visualizer.getCaptureSizeRange();
-                          v.setCaptureSize(range[1]);
-                          v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
-                              @Override public void onWaveFormDataCapture(Visualizer effect, byte[] waveform, int samplingRate) {}
-                              @Override public void onFftDataCapture(Visualizer effect, byte[] fft, int samplingRate) {
-                                  int n = fft == null ? 0 : fft.length;
-                                  int[] out = new int[7];
-                                  for (int band = 0; band < 7; band++) {
-                                      int from = Math.max(1, (int)Math.pow(2, band));
-                                      int to = Math.min(n / 2 - 1, Math.max(from + 1, (int)Math.pow(2, band + 1)));
-                                      double sum = 0;
-                                      for (int k = from; k <= to; k++) {
-                                          int re = fft[2 * k];
-                                          int im = fft[2 * k + 1];
-                                          sum += Math.sqrt((double)re * re + (double)im * im);
-                                      }
-                                      double avg = sum / Math.max(1, to - from + 1);
-                                      out[band] = Math.max(0, Math.min(100, (int)Math.round(avg * 1.8)));
-                                  }
-                                  spectrum = out;
-                              }
-                          }, Math.min(10000, Visualizer.getMaxCaptureRate()), false, true);
-                          v.setEnabled(true);
-                          visualizer = v;
-                          visualizerSessionId = sid;
-                      }
-                      JSObject ret = new JSObject();
-                      JSONArray values = new JSONArray();
-                      for (int value : spectrum) values.put(value);
-                      ret.put("spectrum", values);
-                      ret.put("active", visualizer != null && visualizer.getEnabled());
-                      ret.put("sessionId", visualizerSessionId);
-                      call.resolve(ret);
-                  } catch (Throwable t) {
-                      Log.w(TAG, "Visualizer unavailable for current session", t);
-                      releaseVisualizer();
-                      JSObject ret = new JSObject();
-                      ret.put("spectrum", new JSONArray());
-                      ret.put("active", false);
-                      ret.put("sessionId", No12SessionReceiver.lastSessionId);
-                      call.resolve(ret);
-                  }
+                  JSObject ret=new JSObject(); org.json.JSONArray values=new org.json.JSONArray();
+                  for(int v:No12PlaybackCaptureService.spectrum())values.put(v);
+                  ret.put("spectrum",values);ret.put("active",No12PlaybackCaptureService.isActive());call.resolve(ret);
               }
 
               private void releaseVisualizer() {
@@ -1077,7 +1104,8 @@ jobs:
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS",
-              "android.permission.RECORD_AUDIO"
+              "android.permission.RECORD_AUDIO",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
           ]
           for perm in perms:
               tag = '<uses-permission android:name="' + perm + '" />'
@@ -1085,7 +1113,8 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
-              '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
+              '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />
+              <service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
               '</service>'
               '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">'
