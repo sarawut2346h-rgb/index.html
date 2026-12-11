@@ -197,6 +197,79 @@
     body[data-mode="light"] .theme-btn.active{background:color-mix(in srgb,var(--accent-primary) 10%,white)}
     body[data-mode="light"] .music-spectrum-labels{color:#475569}
 
+    /* iPhone-inspired Liquid Glass surface mode */
+    body[data-surface="liquid"] {
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(115,190,255,.24), transparent 42%),
+        radial-gradient(ellipse at 92% 12%, rgba(210,160,255,.20), transparent 38%),
+        radial-gradient(ellipse at 50% 100%, rgba(80,220,210,.12), transparent 48%),
+        linear-gradient(145deg, #080d19, #111827 52%, #080d18);
+      background-attachment: fixed;
+    }
+    body[data-surface="liquid"][data-mode="light"] {
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(115,190,255,.28), transparent 42%),
+        radial-gradient(ellipse at 92% 12%, rgba(210,160,255,.22), transparent 38%),
+        radial-gradient(ellipse at 50% 100%, rgba(80,190,210,.14), transparent 48%),
+        linear-gradient(145deg, #dce8f5, #eef2fa 52%, #dce8f5);
+      background-attachment: fixed;
+    }
+    body[data-surface="liquid"] .glass-card {
+      background: linear-gradient(135deg, rgba(255,255,255,.15), rgba(255,255,255,.045) 55%, rgba(255,255,255,.085));
+      border: 1px solid rgba(255,255,255,.24);
+      box-shadow: 0 14px 38px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.22);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      backdrop-filter: blur(26px) saturate(165%);
+    }
+    body[data-surface="liquid"] .brand-mark,
+    body[data-surface="liquid"] .seg-group,
+    body[data-surface="liquid"] .theme-btn,
+    body[data-surface="liquid"] .preset-chip,
+    body[data-surface="liquid"] .band-col,
+    body[data-surface="liquid"] .stat-box,
+    body[data-surface="liquid"] .ctrl-item,
+    body[data-surface="liquid"] .curve-box,
+    body[data-surface="liquid"] .music-spectrum-box,
+    body[data-surface="liquid"] .meter-track,
+    body[data-surface="liquid"] .mini-btn,
+    body[data-surface="liquid"] .pill-badge {
+      background-color: rgba(255,255,255,.075);
+      border-color: rgba(255,255,255,.18);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+    body[data-surface="liquid"][data-mode="light"] .glass-card {
+      background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,255,255,.36) 55%, rgba(255,255,255,.58));
+      border-color: rgba(255,255,255,.78);
+      box-shadow: 0 14px 36px rgba(70,95,130,.14), inset 0 1px 0 rgba(255,255,255,.9);
+    }
+    body[data-surface="liquid"][data-mode="light"] .brand-mark,
+    body[data-surface="liquid"][data-mode="light"] .seg-group,
+    body[data-surface="liquid"][data-mode="light"] .theme-btn,
+    body[data-surface="liquid"][data-mode="light"] .preset-chip,
+    body[data-surface="liquid"][data-mode="light"] .band-col,
+    body[data-surface="liquid"][data-mode="light"] .stat-box,
+    body[data-surface="liquid"][data-mode="light"] .ctrl-item,
+    body[data-surface="liquid"][data-mode="light"] .curve-box,
+    body[data-surface="liquid"][data-mode="light"] .music-spectrum-box,
+    body[data-surface="liquid"][data-mode="light"] .meter-track,
+    body[data-surface="liquid"][data-mode="light"] .mini-btn,
+    body[data-surface="liquid"][data-mode="light"] .pill-badge {
+      background-color: rgba(255,255,255,.38);
+      border-color: rgba(255,255,255,.68);
+    }
+    body[data-surface="liquid"] .section-head,
+    body[data-surface="liquid"] .now-playing-row { position: relative; }
+    body[data-surface="liquid"] .power-btn,
+    body[data-surface="liquid"] .seg-btn.active,
+    body[data-surface="liquid"] .theme-btn.active {
+      box-shadow: 0 5px 22px color-mix(in srgb, var(--accent-primary) 28%, transparent), inset 0 1px 0 rgba(255,255,255,.28);
+    }
+    body[data-surface="liquid"] .glass-card,
+    body[data-surface="liquid"] .mini-btn,
+    body[data-surface="liquid"] .preset-chip,
+    body[data-surface="liquid"] .theme-btn { transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -924,6 +997,7 @@
         <div class="section-title">เลือกสีธีม</div>
         <div class="topbar-controls">
           <div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div>
+          <div class="seg-group" role="group" aria-label="รูปแบบพื้นผิว"><button class="seg-btn active" id="normalSurfaceBtn" type="button">ปกติ</button><button class="seg-btn" id="liquidSurfaceBtn" type="button">กระจกใส</button></div>
           <div class="section-note" id="activeThemeLabel">ธีม: No12 Flame</div>
           <button class="mini-btn accent" id="toggleThemeStripBtn" type="button" aria-expanded="false" aria-controls="themeStrip">แสดงสีธีม</button>
         </div>
