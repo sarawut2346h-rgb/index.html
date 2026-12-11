@@ -160,9 +160,9 @@ renderAdjustmentStatus();
   }
   function applyPreset(name) {
     if(!presets[name])return;
-    // Double the authored preset curves so preset character is clearly audible.
-    // Keep within a safe ±12 dB ceiling to reduce clipping risk.
-    gains=presets[name].map(v=>Math.max(-12,Math.min(12,(Number(v)||0)*2)));
+    // Increase preset contrast while retaining the existing ±12 dB band limit.
+    // Extra output headroom is calculated separately in applyAudioSettings().
+    gains=presets[name].map(v=>Math.max(-12,Math.min(12,(Number(v)||0)*2.4)));
     activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
     renderBands();
@@ -223,7 +223,7 @@ renderAdjustmentStatus();
     const mix=audio.createGain();
     const panner=typeof audio.createStereoPanner==="function"?audio.createStereoPanner():null;
     const comp=audio.createDynamicsCompressor(), analyser=audio.createAnalyser();
-    analyser.fftSize=2048;comp.threshold.value=-3;comp.knee.value=6;comp.ratio.value=8;comp.attack.value=.003;comp.release.value=.15;
+    analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
@@ -232,18 +232,48 @@ renderAdjustmentStatus();
     nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
+  function estimateEqPeakBoostDb() {
+    // Estimate the largest combined boost across the audible spectrum.
+    // This is used only for output headroom, not to alter the EQ curve.
+    let peakDb = 0;
+    const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0));
+    const mid = Math.max(0, Number($("midBoostSlider")?.value || 0));
+    const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0));
+    for (let i = 0; i < frequencies.length; i++) {
+      const hz = frequencies[i];
+      let bandDb = 0;
+      for (let j = 0; j < frequencies.length; j++) {
+        const octaveDistance = Math.log2(hz / frequencies[j]);
+        const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
+        bandDb += (Number(gains[j]) || 0) * weight;
+      }
+      // Approximate the three broad tone controls at this frequency.
+      const bassWeight = 1 / (1 + Math.pow(hz / 150, 2));
+      const midWeight = Math.exp(-0.5 * Math.pow(Math.log2(hz / 1000) / 1.15, 2));
+      const trebleWeight = 1 / (1 + Math.pow(3500 / hz, 2));
+      const combined = bandDb + bass * bassWeight + mid * midWeight + treble * trebleWeight;
+      peakDb = Math.max(peakDb, combined);
+    }
+    return peakDb;
+  }
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
-    nodes.pre.gain.setTargetAtTime(on?Math.pow(10,Number($("preampSlider").value)/20):1,now,.03);
-    nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.03);
-    nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.03);
-    nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.03);
-    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?gains[i]:0,now,.03));
-    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,(Number($("masterGainSlider").value)+Number($("masterBoostSlider").value))/20):1,now,.03);
-    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.03);
-    nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.03);
-    nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,Number($("subGainSlider").value)/20):0,now,.03);
+    const manualPreamp = Number($("preampSlider").value) || 0;
+    const masterDb = (Number($("masterGainSlider").value) || 0) + (Number($("masterBoostSlider").value) || 0);
+    // Leave 1.5 dB of safety margin after the strongest combined EQ boost.
+    // The preamp is reduced automatically so stronger EQ settings do not clip.
+    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
+    const safePreampDb = manualPreamp - autoHeadroomDb;
+    nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
+    nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.05);
+    nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.05);
+    nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.05);
+    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?gains[i]:0,now,.05));
+    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
+    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
+    nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
+    nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,Number($("subGainSlider").value)/20):0,now,.05);
   }
   function updateMeter() {
     if(!nodes||!toneOn)return;
