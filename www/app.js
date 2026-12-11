@@ -315,7 +315,18 @@
     }
     const points=[];
     for(let i=0;i<7;i++){
-      const raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
+      // Convert the captured pre-EQ level back to dB, apply the active EQ gain
+      // for this frequency, then map it back to the graph's 0-100 scale.
+      // The native EQ uses logarithmic index mapping from 30 Hz to 16 kHz.
+      let raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
+      if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
+        const hz=spectrumHz[i];
+        const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
+        const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
+        const eqDb=Math.max(-18,Math.min(18,Number(gains[idx])||0));
+        const sourceDb=(raw/100)*60-72;
+        raw=Math.max(0,Math.min(100,((sourceDb+eqDb+72)/60)*100));
+      }
       spectrumSmooth[i]=spectrumSmooth[i]+(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?.52:.24);
       const x=left+(i/6)*plotW;
       const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
