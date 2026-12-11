@@ -265,8 +265,7 @@ renderAdjustmentStatus();
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
-  const spectrumHistory = new Array(120).fill(0);
-  let spectrumDisplayLevel = 0;
+  const spectrumCurve = new Array(48).fill(0);
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -277,35 +276,54 @@ renderAdjustmentStatus();
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=10,right=10,top=12,bottom=23;
+    const w=rect.width,h=rect.height,left=10,right=10,top=12,bottom=24;
     const plotW=w-left-right,plotH=h-top-bottom;
     ctx.clearRect(0,0,w,h);
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
+    const centers=spectrumBandCenters;
     const source=Array.isArray(values)?values:[];
-    // One time-domain trace: each point is the measured level across all captured FFT bands.
-    let sumSquares=0,peak=0;
-    for(const item of source){
-      const v=Math.max(0,Math.min(100,Number(item)||0));
-      sumSquares+=v*v;peak=Math.max(peak,v);
+    // Each horizontal position represents its own logarithmic frequency band.
+    // Do not average all bands: a bass-only tone must lift only the bass end.
+    const points=[];
+    for(let i=0;i<spectrumCurve.length;i++){
+      const hz=20*Math.pow(20000/20,(i+.5)/spectrumCurve.length);
+      let raw=0;
+      if(hasSignal&&source.length){
+        const x=Math.log(hz);
+        if(x<=Math.log(centers[0]))raw=Number(source[0])||0;
+        else if(x>=Math.log(centers[centers.length-1]))raw=Number(source[source.length-1])||0;
+        else{
+          for(let j=0;j<centers.length-1;j++){
+            const lo=Math.log(centers[j]),hi=Math.log(centers[j+1]);
+            if(x>=lo&&x<=hi){
+              const t=(x-lo)/(hi-lo);
+              raw=(Number(source[j])||0)*(1-t)+(Number(source[j+1])||0)*t;
+              break;
+            }
+          }
+        }
+      }
+      raw=Math.max(0,Math.min(100,raw));
+      if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
+        const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
+        const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
+        const eqDb=Math.max(-18,Math.min(18,Number(gains[idx])||0));
+        const sourceDb=(raw/100)*60-72;
+        raw=Math.max(0,Math.min(100,((sourceDb+eqDb+72)/60)*100));
+      }
+      if(hasSignal){
+        const factor=raw>spectrumCurve[i]?0.48:0.2;
+        spectrumCurve[i]+=(raw-spectrumCurve[i])*factor;
+      }
+      const x=left+(i/(spectrumCurve.length-1))*plotW;
+      const y=top+plotH-(spectrumCurve[i]/100)*plotH;
+      points.push({x,y});
     }
-    const rms=source.length?Math.sqrt(sumSquares/source.length):0;
-    const measured=hasSignal?Math.max(0,Math.min(100,rms*1.22+peak*.12)):0;
-    if(hasSignal){
-      const smoothing=measured>spectrumDisplayLevel?.48:.22;
-      spectrumDisplayLevel+=(measured-spectrumDisplayLevel)*smoothing;
-      spectrumHistory.push(Math.max(0,Math.min(100,spectrumDisplayLevel)));
-      if(spectrumHistory.length>120)spectrumHistory.shift();
+    ctx.strokeStyle="rgba(180,195,215,.13)";ctx.lineWidth=1;
+    for(let k=1;k<=3;k++){
+      const y=top+plotH*k/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();
     }
-    // Silence does not add artificial samples: the trace remains still when audio stops.
-    ctx.strokeStyle="rgba(180,195,215,.12)";ctx.lineWidth=1;
-    for(let i=1;i<=3;i++){
-      const y=top+plotH*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();
-    }
-    const points=spectrumHistory.map((v,i)=>({
-      x:left+(i/(spectrumHistory.length-1))*plotW,
-      y:top+plotH-(v/100)*plotH
-    }));
     const trace=()=>{
       ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
       for(let i=1;i<points.length-1;i++){
@@ -316,18 +334,19 @@ renderAdjustmentStatus();
       const last=points[points.length-1];ctx.lineTo(last.x,last.y);
     };
     const fill=ctx.createLinearGradient(0,top,0,top+plotH);
-    fill.addColorStop(0,accent);fill.addColorStop(.55,secondary);fill.addColorStop(1,"rgba(34,211,238,.025)");
+    fill.addColorStop(0,accent);fill.addColorStop(.5,secondary);fill.addColorStop(1,"rgba(34,211,238,.025)");
     trace();ctx.lineTo(left+plotW,top+plotH);ctx.lineTo(left,top+plotH);ctx.closePath();
-    ctx.fillStyle=fill;ctx.globalAlpha=.2;ctx.fill();ctx.globalAlpha=1;
-    trace();ctx.strokeStyle=accent;ctx.lineWidth=2.2;ctx.lineJoin="round";ctx.lineCap="round";
-    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?8:0;ctx.stroke();ctx.shadowBlur=0;
-    const last=points[points.length-1];
-    ctx.beginPath();ctx.arc(last.x,last.y,2.5,0,Math.PI*2);
-    ctx.fillStyle=hasSignal?secondary:"rgba(190,202,220,.55)";ctx.fill();
-    ctx.fillStyle="rgba(190,202,220,.72)";ctx.font="9px system-ui,sans-serif";
-    ctx.textAlign="left";ctx.textBaseline="top";ctx.fillText("20 Hz",left,h-bottom+7);
-    ctx.textAlign="center";ctx.fillText("LIVE LEVEL",w/2,h-bottom+7);
-    ctx.textAlign="right";ctx.fillText("20 kHz",w-right,h-bottom+7);
+    ctx.fillStyle=fill;ctx.globalAlpha=.22;ctx.fill();ctx.globalAlpha=1;
+    trace();ctx.strokeStyle=accent;ctx.lineWidth=2.3;ctx.lineJoin="round";ctx.lineCap="round";
+    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?9:0;ctx.stroke();ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(190,202,220,.75)";ctx.font="9px system-ui,sans-serif";
+    ctx.textBaseline="top";
+    [[0,"20"],[12,"100"],[24,"500"],[32,"1k"],[40,"5k"],[44,"10k"],[47,"20k"]].forEach(([i,label])=>{
+      const x=left+(i/(spectrumCurve.length-1))*plotW;
+      ctx.textAlign=i===0?"left":i===47?"right":"center";
+      ctx.fillText(label,x,h-bottom+7);
+    });
+    ctx.textAlign="right";ctx.fillText("Hz",w-right,h-4);
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
