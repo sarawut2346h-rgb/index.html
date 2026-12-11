@@ -1085,6 +1085,80 @@
       input[type="range"].v-slider { height: 142px; }
     }
 
+
+    /* Unified mixer-style faders: every adjustable range matches the EQ band's tactile control */
+    input[type="range"].h-slider,
+    .spectrum-sensitivity input[type="range"],
+    input[type="range"]:not(.v-slider) {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 30px;
+      margin: 5px 0;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      accent-color: var(--accent-primary);
+      cursor: grab;
+      touch-action: pan-y;
+      outline: none;
+    }
+    input[type="range"].h-slider::-webkit-slider-runnable-track,
+    .spectrum-sensitivity input[type="range"]::-webkit-slider-runnable-track,
+    input[type="range"]:not(.v-slider)::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, rgba(0,0,0,.88), #34414b 48%, #111923);
+      border: 1px solid rgba(190,211,224,.28);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.06);
+    }
+    input[type="range"].h-slider::-webkit-slider-thumb,
+    .spectrum-sensitivity input[type="range"]::-webkit-slider-thumb,
+    input[type="range"]:not(.v-slider)::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 25px;
+      height: 22px;
+      margin-top: -8px;
+      border-radius: 5px;
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 58%, #17212b);
+      background: linear-gradient(180deg, #f3f7fa 0%, #aab8c2 42%, #52616c 52%, #d5e0e7 100%);
+      box-shadow: 0 2px 6px rgba(0,0,0,.72), 0 0 8px color-mix(in srgb, var(--accent-primary) 34%, transparent), inset 0 1px 1px rgba(255,255,255,.9);
+    }
+    input[type="range"].h-slider::-moz-range-track,
+    .spectrum-sensitivity input[type="range"]::-moz-range-track,
+    input[type="range"]:not(.v-slider)::-moz-range-track {
+      height: 8px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, rgba(0,0,0,.88), #34414b 48%, #111923);
+      border: 1px solid rgba(190,211,224,.28);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.75);
+    }
+    input[type="range"].h-slider::-moz-range-thumb,
+    .spectrum-sensitivity input[type="range"]::-moz-range-thumb,
+    input[type="range"]:not(.v-slider)::-moz-range-thumb {
+      width: 23px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 58%, #17212b);
+      background: linear-gradient(180deg, #f3f7fa 0%, #aab8c2 42%, #52616c 52%, #d5e0e7 100%);
+      box-shadow: 0 2px 6px rgba(0,0,0,.72), 0 0 8px color-mix(in srgb, var(--accent-primary) 34%, transparent);
+    }
+    input[type="range"]:not(.v-slider):active { cursor: grabbing; }
+    input[type="range"]:not(.v-slider):focus-visible::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 24%, transparent), 0 2px 6px rgba(0,0,0,.72);
+    }
+    body[data-mode="light"] input[type="range"]:not(.v-slider)::-webkit-slider-runnable-track {
+      background: linear-gradient(180deg, #475569, #94a3b8 50%, #64748b);
+      border-color: rgba(51,65,85,.35);
+    }
+    body[data-mode="light"] input[type="range"]:not(.v-slider)::-moz-range-track {
+      background: linear-gradient(180deg, #475569, #94a3b8 50%, #64748b);
+      border-color: rgba(51,65,85,.35);
+    }
+
   </style>
 </head>
 <body data-theme="flame">
