@@ -922,6 +922,31 @@
     #nowPlayingPermissionBtn[hidden]{display:none!important}
     @media(max-width:420px){.now-playing-row{padding:12px;gap:11px}.now-playing-art{width:62px;height:62px;flex-basis:62px;border-radius:15px}.now-playing-title{font-size:14px}.now-playing-sub{font-size:11px}}
 
+
+    /* Mobile WebView performance: lighter glass compositing on phones */
+    @media (max-width: 700px) {
+      body[data-surface="liquid"] { background-attachment: scroll; }
+      body[data-surface="liquid"] .glass-card {
+        -webkit-backdrop-filter: blur(9px) saturate(125%);
+        backdrop-filter: blur(9px) saturate(125%);
+        box-shadow: 0 6px 18px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.16);
+      }
+      body[data-surface="liquid"] .brand-mark,
+      body[data-surface="liquid"] .seg-group,
+      body[data-surface="liquid"] .theme-btn,
+      body[data-surface="liquid"] .preset-chip,
+      body[data-surface="liquid"] .band-col,
+      body[data-surface="liquid"] .stat-box,
+      body[data-surface="liquid"] .ctrl-item,
+      body[data-surface="liquid"] .curve-box,
+      body[data-surface="liquid"] .music-spectrum-box,
+      body[data-surface="liquid"] .meter-track,
+      body[data-surface="liquid"] .mini-btn,
+      body[data-surface="liquid"] .pill-badge {
+        -webkit-backdrop-filter: blur(5px) saturate(115%);
+        backdrop-filter: blur(5px) saturate(115%);
+      }
+    }
   </style>
 </head>
 <body data-theme="flame">
