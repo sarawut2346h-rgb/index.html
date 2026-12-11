@@ -1176,6 +1176,22 @@
       border-color: rgba(51,65,85,.35);
     }
 
+
+    /* Swipeable function pages */
+    .page-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:7px;position:sticky;top:6px;z-index:20}
+    .page-tab{min-width:0;border:1px solid var(--border-subtle);border-radius:13px;padding:10px 5px;background:rgba(255,255,255,.035);color:var(--text-secondary);font:700 .78rem inherit;cursor:pointer}
+    .page-tab span{display:block;font-size:1.05rem;margin-bottom:3px}
+    .page-tab.active{color:var(--text-primary);border-color:var(--border-strong);background:color-mix(in srgb,var(--accent-primary) 15%,var(--bg-card));box-shadow:var(--shadow-glow)}
+    .page-hint{text-align:center;color:var(--text-muted);font-size:.7rem;margin-top:-7px}
+    .page-viewport{touch-action:pan-y;min-width:0}
+    .app-page{display:none;flex-direction:column;gap:14px;min-width:0;animation:pageFade .18s ease}
+    .app-page.active{display:flex}
+    .page-pagination{display:flex;justify-content:center;align-items:center;gap:9px;padding:2px 0 10px}
+    .page-dot{width:7px;height:7px;border-radius:50%;background:var(--text-muted);opacity:.45;transition:width .15s ease,opacity .15s ease}
+    .page-dot.active{width:22px;border-radius:8px;background:var(--accent-primary);opacity:1}
+    @keyframes pageFade{from{opacity:.72}to{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.app-page{animation:none}.page-dot,.page-tab{transition:none}}
+
   </style>
 </head>
 <body data-theme="flame">
@@ -1206,7 +1222,53 @@
         <button class="power-btn" id="powerToggleBtn" type="button">ปิดใช้งาน EQ</button>
       </div>
     </header>
+    <nav class="page-nav glass-card" aria-label="หน้าฟังก์ชัน">
+      <button class="page-tab active" type="button" data-page-target="0" aria-current="page"><span>🎚️</span> EQ หลัก</button>
+      <button class="page-tab" type="button" data-page-target="1"><span>🎧</span> เครื่องมือเสียง</button>
+      <button class="page-tab" type="button" data-page-target="2"><span>🎨</span> ธีมและตั้งค่า</button>
+    </nav>
+    <div class="page-hint" id="pageHint">ปัดซ้ายหรือขวาเพื่อเปลี่ยนหน้า</div>
+    <div class="page-viewport" id="pageViewport">
+      <div class="app-page active" data-page="0">
+    <!-- Band Mode & Presets -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">โหมดแบนด์ความถี่</div>
+        <div class="seg-group" role="tablist" aria-label="เลือกจำนวนแบนด์ EQ">
+          <button class="seg-btn active" data-bands="31" type="button">31 แบนด์</button>
+          <button class="seg-btn" data-bands="15" type="button">15 แบนด์</button>
+          <button class="seg-btn" data-bands="10" type="button">10 แบนด์</button>
+        </div>
+      </div>
 
+      <div class="section-head" style="margin-bottom: 8px;">
+        <div class="section-title">พรีเซ็ตแนวเพลง (13 แนว)</div>
+        <div class="section-note" id="activePresetLabel">พรีเซ็ตปัจจุบัน: Flat</div>
+      </div>
+
+      <div class="preset-grid" id="presetGrid"></div>
+
+      <div class="action-row">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="mini-btn accent" id="saveCustomBtn" type="button">บันทึกค่ากำหนดเอง</button>
+          <button class="mini-btn" id="resetEqBtn" type="button">รีเซ็ตทุกแบนด์ (0 dB)</button>
+        </div>
+        <div class="status-toast" id="statusToast"></div>
+      </div>
+    </section>
+
+    <!-- EQ Sliders -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">ปรับ EQ ตามย่านความถี่</div>
+        <div class="section-note">ปรับระดับเสียงแต่ละย่านได้โดยตรง</div>
+      </div>
+      <div class="bands-scroll" id="bandsContainer"></div>
+    </section>
+
+
+      </div>
+      <div class="app-page" data-page="1">
     <!-- Real device playback visualizer -->
     <section class="glass-card" id="musicVisualizerCard">
       <div class="section-head">
@@ -1294,70 +1356,6 @@
       </div>
     </section>
 
-    <!-- Theme Selector (collapsed by default) -->
-    <section class="glass-card">
-      <div class="section-head" style="margin-bottom: 10px;">
-        <div class="section-title">เลือกสีธีม</div>
-        <div class="topbar-controls">
-          <div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div>
-          <div class="seg-group" role="group" aria-label="รูปแบบพื้นผิว"><button class="seg-btn active" id="normalSurfaceBtn" type="button">ปกติ</button><button class="seg-btn" id="liquidSurfaceBtn" type="button">กระจกใส</button></div>
-          <div class="section-note" id="activeThemeLabel">ธีม: Thanadon Flame</div>
-          <button class="mini-btn accent" id="toggleThemeStripBtn" type="button" aria-expanded="false" aria-controls="themeStrip">แสดงสีธีม</button>
-        </div>
-      </div>
-      <div class="theme-strip" id="themeStrip" hidden></div>
-    </section>
-
-
-    <!-- Special animated color modes -->
-    <section class="glass-card">
-      <div class="section-head">
-        <div class="section-title">โหมดสีพิเศษ • เอฟเฟกต์เคลื่อนไหว</div>
-        <div class="section-note">เลือกได้ 3 แบบ</div>
-      </div>
-      <div class="theme-strip special-mode-strip" id="specialModeStrip">
-        <button class="theme-btn" type="button" data-special-mode="rainbow"><span class="theme-swatch" style="background:linear-gradient(135deg,red,orange,yellow,lime,cyan,blue,violet)"></span><span>Prism Spectrum</span></button>
-        <button class="theme-btn" type="button" data-special-mode="aurora"><span class="theme-swatch" style="background:linear-gradient(135deg,#00ffc8,#456bff,#e45aff)"></span><span>Aurora Atmosphere</span></button>
-        <button class="theme-btn" type="button" data-special-mode="neon"><span class="theme-swatch" style="background:linear-gradient(135deg,#00e5ff,#ff2a85)"></span><span>Cyberpunk Neon</span></button>
-        <button class="theme-btn" type="button" data-special-mode="off"><span class="theme-swatch" style="background:linear-gradient(135deg,#64748b,#cbd5e1)"></span><span>ปิดเอฟเฟกต์</span></button>
-      </div>
-    </section>
-
-    <!-- Band Mode & Presets -->
-    <section class="glass-card">
-      <div class="section-head">
-        <div class="section-title">โหมดแบนด์ความถี่</div>
-        <div class="seg-group" role="tablist" aria-label="เลือกจำนวนแบนด์ EQ">
-          <button class="seg-btn active" data-bands="31" type="button">31 แบนด์</button>
-          <button class="seg-btn" data-bands="15" type="button">15 แบนด์</button>
-          <button class="seg-btn" data-bands="10" type="button">10 แบนด์</button>
-        </div>
-      </div>
-
-      <div class="section-head" style="margin-bottom: 8px;">
-        <div class="section-title">พรีเซ็ตแนวเพลง (13 แนว)</div>
-        <div class="section-note" id="activePresetLabel">พรีเซ็ตปัจจุบัน: Flat</div>
-      </div>
-
-      <div class="preset-grid" id="presetGrid"></div>
-
-      <div class="action-row">
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="mini-btn accent" id="saveCustomBtn" type="button">บันทึกค่ากำหนดเอง</button>
-          <button class="mini-btn" id="resetEqBtn" type="button">รีเซ็ตทุกแบนด์ (0 dB)</button>
-        </div>
-        <div class="status-toast" id="statusToast"></div>
-      </div>
-    </section>
-
-    <!-- EQ Sliders -->
-    <section class="glass-card">
-      <div class="section-head">
-        <div class="section-title">ปรับ EQ ตามย่านความถี่</div>
-        <div class="section-note">ปรับระดับเสียงแต่ละย่านได้โดยตรง</div>
-      </div>
-      <div class="bands-scroll" id="bandsContainer"></div>
-    </section>
 
     <!-- Clipping Meter + Tone & Volume -->
     <div class="grid-2">
@@ -1551,6 +1549,39 @@
       </div>
     </section>
 
+
+      </div>
+      <div class="app-page" data-page="2">
+    <!-- Theme Selector (collapsed by default) -->
+    <section class="glass-card">
+      <div class="section-head" style="margin-bottom: 10px;">
+        <div class="section-title">เลือกสีธีม</div>
+        <div class="topbar-controls">
+          <div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div>
+          <div class="seg-group" role="group" aria-label="รูปแบบพื้นผิว"><button class="seg-btn active" id="normalSurfaceBtn" type="button">ปกติ</button><button class="seg-btn" id="liquidSurfaceBtn" type="button">กระจกใส</button></div>
+          <div class="section-note" id="activeThemeLabel">ธีม: Thanadon Flame</div>
+          <button class="mini-btn accent" id="toggleThemeStripBtn" type="button" aria-expanded="false" aria-controls="themeStrip">แสดงสีธีม</button>
+        </div>
+      </div>
+      <div class="theme-strip" id="themeStrip" hidden></div>
+    </section>
+
+
+    <!-- Special animated color modes -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">โหมดสีพิเศษ • เอฟเฟกต์เคลื่อนไหว</div>
+        <div class="section-note">เลือกได้ 3 แบบ</div>
+      </div>
+      <div class="theme-strip special-mode-strip" id="specialModeStrip">
+        <button class="theme-btn" type="button" data-special-mode="rainbow"><span class="theme-swatch" style="background:linear-gradient(135deg,red,orange,yellow,lime,cyan,blue,violet)"></span><span>Prism Spectrum</span></button>
+        <button class="theme-btn" type="button" data-special-mode="aurora"><span class="theme-swatch" style="background:linear-gradient(135deg,#00ffc8,#456bff,#e45aff)"></span><span>Aurora Atmosphere</span></button>
+        <button class="theme-btn" type="button" data-special-mode="neon"><span class="theme-swatch" style="background:linear-gradient(135deg,#00e5ff,#ff2a85)"></span><span>Cyberpunk Neon</span></button>
+        <button class="theme-btn" type="button" data-special-mode="off"><span class="theme-swatch" style="background:linear-gradient(135deg,#64748b,#cbd5e1)"></span><span>ปิดเอฟเฟกต์</span></button>
+      </div>
+    </section>
+
+
     <!-- Developer / Admin Contact -->
     <section class="glass-card" aria-label="ผู้พัฒนาและผู้ดูแลระบบ">
       <div class="section-head">
@@ -1575,6 +1606,14 @@
         </a>
       </div>
     </section>
+      </div>
+    </div>
+    <div class="page-pagination" aria-label="ตัวบอกหน้าปัจจุบัน">
+      <span class="page-dot active" data-page-dot="0"></span>
+      <span class="page-dot" data-page-dot="1"></span>
+      <span class="page-dot" data-page-dot="2"></span>
+    </div>
+
   </div>
 
 
@@ -1606,6 +1645,44 @@
     });
   })();
 </script>
+
+<script>
+  (() => {
+    const viewport = document.getElementById("pageViewport");
+    const pages = [...document.querySelectorAll(".app-page")];
+    const tabs = [...document.querySelectorAll("[data-page-target]")];
+    const dots = [...document.querySelectorAll("[data-page-dot]")];
+    if (!viewport || pages.length !== 3) return;
+    let current = 0, startX = 0, startY = 0;
+    function showPage(index) {
+      current = Math.max(0, Math.min(pages.length - 1, index));
+      pages.forEach((page, i) => page.classList.toggle("active", i === current));
+      tabs.forEach((tab, i) => {
+        const active = i === current;
+        tab.classList.toggle("active", active);
+        if (active) tab.setAttribute("aria-current", "page");
+        else tab.removeAttribute("aria-current");
+      });
+      dots.forEach((dot, i) => dot.classList.toggle("active", i === current));
+      const hint = document.getElementById("pageHint");
+      if (hint) hint.textContent = ["หน้า 1 จาก 3 • EQ หลัก","หน้า 2 จาก 3 • เครื่องมือเสียง","หน้า 3 จาก 3 • ธีมและตั้งค่า"][current] + " • ปัดเพื่อเปลี่ยนหน้า";
+    }
+    tabs.forEach(tab => tab.addEventListener("click", () => showPage(Number(tab.dataset.pageTarget))));
+    viewport.addEventListener("touchstart", event => {
+      if (event.touches.length !== 1) return;
+      startX = event.touches[0].clientX;
+      startY = event.touches[0].clientY;
+    }, {passive:true});
+    viewport.addEventListener("touchend", event => {
+      if (!event.changedTouches.length) return;
+      const dx = event.changedTouches[0].clientX - startX;
+      const dy = event.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.25) showPage(current + (dx < 0 ? 1 : -1));
+    }, {passive:true});
+    showPage(0);
+  })();
+</script>
+
 <script src="app.js" defer></script>
 </body>
 </html>
