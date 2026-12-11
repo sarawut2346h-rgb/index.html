@@ -798,6 +798,7 @@ jobs:
           package com.no12.equalizer;
 
           import android.content.BroadcastReceiver;
+          import android.Manifest;
           import android.content.Context;
           import android.content.Intent;
           import android.media.audiofx.AudioEffect;
@@ -965,9 +966,11 @@ jobs:
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
           import org.json.JSONArray;
 
-          @CapacitorPlugin(name = "No12Audio")
+          @CapacitorPlugin(name = "No12Audio", permissions = {@Permission(alias = "audio", strings = {Manifest.permission.RECORD_AUDIO})})
           public class No12AudioPlugin extends Plugin {
               private static final String TAG = "No12Eq";
               private Visualizer visualizer;
@@ -1022,8 +1025,24 @@ jobs:
               @PluginMethod
               public void startPlaybackCapture(PluginCall call) {
                   if(Build.VERSION.SDK_INT<29){call.reject("จับเสียงภายในเครื่องต้องใช้ Android 10 ขึ้นไป");return;}
-                  try{MediaProjectionManager manager=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);startActivityForResult(call,manager.createScreenCaptureIntent(),"playbackCaptureResult");}
-                  catch(Throwable t){Log.e(TAG,"projection consent launch failed",t);call.reject("เปิดหน้าต่างอนุญาตจับเสียงไม่สำเร็จ: "+t.getMessage());}
+                  if (!hasPermission("audio")) { requestPermissionForAlias("audio", call, "audioPermissionResult"); return; }
+                  launchPlaybackProjection(call);
+              }
+              @PermissionCallback
+              private void audioPermissionResult(PluginCall call) {
+                  if (call == null) return;
+                  if (!hasPermission("audio")) { call.reject("ต้องอนุญาตไมโครโฟนเพื่อวิเคราะห์เสียงภายในเครื่อง"); return; }
+                  launchPlaybackProjection(call);
+              }
+              private void launchPlaybackProjection(PluginCall call) {
+                  try {
+                      MediaProjectionManager manager=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                      if (manager == null) { call.reject("อุปกรณ์ไม่รองรับ MediaProjection"); return; }
+                      startActivityForResult(call,manager.createScreenCaptureIntent(),"playbackCaptureResult");
+                  } catch(Throwable t) {
+                      Log.e(TAG,"projection consent launch failed",t);
+                      call.reject("เปิดหน้าต่างอนุญาตจับเสียงไม่สำเร็จ: "+t.getMessage());
+                  }
               }
               @com.getcapacitor.annotation.ActivityCallback
               private void playbackCaptureResult(PluginCall call, ActivityResult result){
@@ -1336,6 +1355,7 @@ jobs:
 
           perms = [
               "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.RECORD_AUDIO",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
