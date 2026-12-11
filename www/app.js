@@ -203,12 +203,30 @@
     strokeSmooth(eqPoints,accent,2.6,8);
     // Captured spectrum is shown independently on a relative-level axis; it is not EQ-compensated.
     if(playbackSpectrumActive&&playbackSpectrumValues.length){
-      const centers=[53,170,370,742,1720,4100,8800];
-      const points=centers.map((hz,i)=>({x:xForHz(hz),y:yForLevel(Number(playbackSpectrumValues[i])||0)}));
+      // Native capture currently supplies seven real frequency-band levels.
+      // Interpolate those measured bands on a logarithmic 20 Hz–20 kHz axis.
+      const centers=[53,153,348,700,1556,3850,8306];
+      const spectrumAtHz=hz=>{
+        const logHz=Math.log(Math.max(20,Math.min(20000,hz)));
+        if(logHz<=Math.log(centers[0]))return Number(playbackSpectrumValues[0])||0;
+        if(logHz>=Math.log(centers[centers.length-1]))return Number(playbackSpectrumValues[centers.length-1])||0;
+        for(let i=0;i<centers.length-1;i++){
+          const a=Math.log(centers[i]),b=Math.log(centers[i+1]);
+          if(logHz>=a&&logHz<=b){
+            const t=(logHz-a)/(b-a),v0=Number(playbackSpectrumValues[i])||0,v1=Number(playbackSpectrumValues[i+1])||0;
+            return v0+(v1-v0)*t;
+          }
+        }
+        return 0;
+      };
+      const points=[];
+      for(let i=0;i<=180;i++){
+        const hz=20*Math.pow(1000,i/180);
+        points.push({x:xForHz(hz),y:yForLevel(spectrumAtHz(hz))});
+      }
       const gradient=ctx.createLinearGradient(0,top,0,top+plotH);
       gradient.addColorStop(0,secondary);gradient.addColorStop(1,"rgba(34,211,238,.75)");
       strokeSmooth(points,gradient,2,5);
-      points.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,2.2,0,Math.PI*2);ctx.fillStyle=secondary;ctx.fill();});
     }
     ctx.textBaseline="alphabetic";ctx.textAlign="left";ctx.font="9px system-ui,sans-serif";
     ctx.fillStyle=accent;ctx.fillText("EQ (dB)",left,10);
@@ -346,13 +364,22 @@
     ctx.clearRect(0,0,w,h);
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
-    const now=performance.now(),count=48,minHz=30,maxHz=12000;
+    const now=performance.now(),count=48,minHz=20,maxHz=20000;
     const source=Array.isArray(values)?values:[];
-    const sampleAt=(p)=>{
+    const bandCenters=[53,153,348,700,1556,3850,8306];
+    const sampleAtHz=(hz)=>{
       if(!source.length)return 0;
-      const x=Math.max(0,Math.min(source.length-1,p));
-      const a=Math.floor(x),b=Math.min(source.length-1,a+1),t=x-a;
-      return Math.max(0,Math.min(100,(Number(source[a])||0)*(1-t)+(Number(source[b])||0)*t));
+      const x=Math.log(Math.max(minHz,Math.min(maxHz,hz)));
+      if(x<=Math.log(bandCenters[0]))return Math.max(0,Math.min(100,Number(source[0])||0));
+      if(x>=Math.log(bandCenters[bandCenters.length-1]))return Math.max(0,Math.min(100,Number(source[source.length-1])||0));
+      for(let j=0;j<bandCenters.length-1;j++){
+        const a=Math.log(bandCenters[j]),b=Math.log(bandCenters[j+1]);
+        if(x>=a&&x<=b){
+          const t=(x-a)/(b-a),v0=Number(source[j])||0,v1=Number(source[j+1])||0;
+          return Math.max(0,Math.min(100,v0*(1-t)+v1*t));
+        }
+      }
+      return 0;
     };
     // Fine columns are interpolated from the real FFT bands; no synthetic motion is added.
     ctx.lineWidth=1;ctx.strokeStyle="rgba(180,195,215,.12)";
@@ -361,8 +388,7 @@
     const barW=(plotW-gap*(count-1))/count;
     for(let i=0;i<count;i++){
       const hz=minHz*Math.pow(maxHz/minHz,(i+.5)/count);
-      const sourcePos=(i/(count-1))*(source.length-1);
-      let raw=hasSignal?sampleAt(sourcePos):0;
+      let raw=hasSignal?sampleAtHz(hz):0;
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
         const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
         const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
