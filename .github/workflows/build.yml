@@ -1064,12 +1064,6 @@ jobs:
                       Log.w("No12Eq", "Notification permission request failed", t);
                   }
               }
-              @Override
-              protected void handleOnDestroy() {
-                  releaseVisualizer();
-                  super.handleOnDestroy();
-              }
-
           }
           JAVA_EOF
 
