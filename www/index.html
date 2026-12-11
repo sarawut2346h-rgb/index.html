@@ -626,6 +626,17 @@
       color: var(--text-secondary);
     }
 
+    .adjustment-row {
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      padding:8px 10px; border-radius:10px; background:rgba(7,9,14,.55);
+      border:1px solid rgba(255,255,255,.05); font-size:.78rem;
+    }
+    .adjustment-row .name { color:var(--text-secondary); }
+    .adjustment-row .value { color:var(--accent-highlight); font-weight:800; font-variant-numeric:tabular-nums; }
+    .adjustment-row.changed { border-color:var(--border-strong); }
+    .adjustment-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    @media(max-width:520px){ .adjustment-grid{grid-template-columns:1fr;} }
+
     .status-toast {
       font-size: 0.75rem;
       color: var(--accent-green);
@@ -853,6 +864,20 @@
         </div>
       </section>
     </div>
+
+    <!-- Live Adjustment Status -->
+    <section class="glass-card" id="adjustmentStatusCard">
+      <div class="section-head">
+        <div class="section-title">สถานะการปรับเสียง (Live Adjustment Status)</div>
+        <div class="section-note" id="adjustmentStatusMode">กำลังแสดงค่าปัจจุบัน</div>
+      </div>
+      <div class="clip-stats" id="adjustmentSummary"></div>
+      <div class="section-title" style="margin:12px 0 8px;">ค่าความถี่ EQ ทุกย่าน</div>
+      <div id="adjustmentBandStatus" class="ctrl-list"></div>
+      <div class="section-title" style="margin:14px 0 8px;">ค่าปรับเสียงอื่น ๆ</div>
+      <div id="adjustmentControlStatus" class="ctrl-list"></div>
+      <div class="section-note" style="margin-top:10px;">แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น</div>
+    </section>
 
     <!-- Signal Monitor / Test Generator -->
     <section class="glass-card test-tone-bar">
