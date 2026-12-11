@@ -380,7 +380,7 @@ renderAdjustmentStatus();
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
-  const spectrumCurve = new Array(48).fill(0);
+  const spectrumCurve = new Array(48).fill(0);\n  let spectrumSensitivity = 1.8;\n  let spectrumVisible = true;\n  function setSpectrumVisible(visible){\n    spectrumVisible=!!visible;\n    const visual=$("musicSpectrumVisual"),button=$("spectrumVisibilityBtn");\n    if(visual)visual.hidden=!spectrumVisible;\n    if(button){button.textContent=spectrumVisible?"ซ่อนคลื่นเสียง":"แสดงคลื่นเสียง";button.setAttribute("aria-pressed",String(spectrumVisible));}\n    try{localStorage.setItem("thanadon-spectrum-visible",spectrumVisible?"1":"0");}catch(_){}\n  }\n  function setSpectrumSensitivity(value){\n    spectrumSensitivity=Math.max(1,Math.min(3,Number(value)||1.8));\n    const slider=$("spectrumSensitivity"),label=$("spectrumSensitivityValue");\n    if(slider)slider.value=String(spectrumSensitivity);\n    if(label)label.textContent=spectrumSensitivity.toFixed(1)+"×";\n    try{localStorage.setItem("thanadon-spectrum-sensitivity",String(spectrumSensitivity));}catch(_){}\n  }
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -420,7 +420,7 @@ renderAdjustmentStatus();
           }
         }
       }
-      raw=Math.max(0,Math.min(100,raw));
+      raw=Math.max(0,Math.min(100,raw));\n      // Visual gain only: increase graph height without changing captured audio or EQ output.\n      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity));
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
         // Model each graphic-EQ slider as a broad, overlapping filter in octave space.
         // Weighted overlap prevents a sharp step (and saw-tooth shape) at adjacent bands.
@@ -693,7 +693,7 @@ renderAdjustmentStatus();
   function init() {
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
-    $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
+    $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);\n    $("spectrumVisibilityBtn")?.addEventListener("click",()=>setSpectrumVisible(!spectrumVisible));\n    $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));\n    try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}\n    try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
     restore();renderThemes();renderPresets();renderBands();
     // Wire the special animated color-mode controls and restore the saved selection.
