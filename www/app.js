@@ -588,7 +588,7 @@ renderAdjustmentStatus();
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);
+    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
