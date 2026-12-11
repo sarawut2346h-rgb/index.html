@@ -872,12 +872,17 @@ jobs:
               recorder=new AudioRecord.Builder().setAudioFormat(fmt).setAudioPlaybackCaptureConfig(config).setBufferSizeInBytes(Math.max(8192,min*2)).build();
               if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Internal audio recorder unavailable");recorder.startRecording();running=true;active=true;AudioRecord r=recorder;new Thread(()->read(r,rate),"No12InternalAudio").start();
             }
-            // True 7-band spectrum: Hann-windowed radix-2 FFT, then integrate energy
-            // across each frequency range (not seven isolated tone detectors).
+            // 24 logarithmically spaced spectrum bands for a smooth mixer-style display.
+            // Each bar integrates FFT energy across its own frequency range.
             private void read(AudioRecord r,int rate){
               final int size=2048;
-              final double[] low={30,95,245,495,990,2450,5750};
-              final double[] high={95,245,495,990,2450,5750,12000};
+              final int bandCount=24;
+              final double minHz=30.0,maxHz=12000.0;
+              final double[] low=new double[bandCount],high=new double[bandCount];
+              for(int b=0;b<bandCount;b++){
+                low[b]=minHz*Math.pow(maxHz/minHz,(double)b/bandCount);
+                high[b]=minHz*Math.pow(maxHz/minHz,(double)(b+1)/bandCount);
+              }
               short[] samples=new short[size];
               double[] re=new double[size],im=new double[size];
               double windowSum=0;
@@ -890,7 +895,7 @@ jobs:
                 double rms=0;
                 for(int i=0;i<n;i++){double v=samples[i]/32768.0;rms+=v*v;}
                 rms=Math.sqrt(rms/n);
-                if(rms<0.00025){bins=new int[7];continue;}
+                if(rms<0.00025){bins=new int[bandCount];continue;}
                 java.util.Arrays.fill(re,0);java.util.Arrays.fill(im,0);
                 for(int i=0;i<size;i++){
                   double v=(i<n?samples[i]/32768.0:0.0);
@@ -916,9 +921,9 @@ jobs:
                     }
                   }
                 }
-                int[] out=new int[7];
+                int[] out=new int[bandCount];
                 double binHz=(double)rate/size;
-                for(int band=0;band<7;band++){
+                for(int band=0;band<bandCount;band++){
                   int first=Math.max(1,(int)Math.ceil(low[band]/binHz));
                   int last=Math.min(size/2,(int)Math.floor(high[band]/binHz));
                   double power=0;
