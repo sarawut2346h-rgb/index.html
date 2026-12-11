@@ -358,10 +358,10 @@ renderAdjustmentStatus();
     const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0));
     const mid = Math.max(0, Number($("midBoostSlider")?.value || 0));
     const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0));
+    const effectiveGains = getEffectiveGains();
     for (let i = 0; i < frequencies.length; i++) {
       const hz = frequencies[i];
       let bandDb = 0;
-      const effectiveGains = getEffectiveGains();
       for (let j = 0; j < frequencies.length; j++) {
         const octaveDistance = Math.log2(hz / frequencies[j]);
         const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
@@ -512,10 +512,11 @@ renderAdjustmentStatus();
         // Weighted overlap prevents a sharp step (and saw-tooth shape) at adjacent bands.
         const sigmaOctaves=0.24;
         let weightedGain=0,weightTotal=0;
-        for(let j=0;j<Math.min(frequencies.length,gains.length);j++){
+        const effectiveGains=getEffectiveGains();
+        for(let j=0;j<Math.min(frequencies.length,effectiveGains.length);j++){
           const distance=Math.log2(hz/frequencies[j]);
           const weight=Math.exp(-0.5*Math.pow(distance/sigmaOctaves,2));
-          weightedGain+=(Number(gains[j])||0)*weight;
+          weightedGain+=(Number(effectiveGains[j])||0)*weight;
           weightTotal+=weight;
         }
         const eqDb=weightTotal?weightedGain/weightTotal:0;
