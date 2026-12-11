@@ -703,6 +703,14 @@
     .adjustment-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
     @media(max-width:520px){ .adjustment-grid{grid-template-columns:1fr;} }
 
+
+    .music-visualizer{display:flex;align-items:center;gap:6px;height:92px;padding:14px 10px;border:1px solid var(--border-subtle);border-radius:14px;background:rgba(7,9,14,.72)}
+    .music-visualizer .wave{flex:1;height:8%;min-height:4px;border-radius:8px;background:linear-gradient(180deg,var(--accent-highlight),var(--accent-primary));box-shadow:0 0 12px var(--glow-1);transition:height .09s linear}
+    .music-status{display:flex;align-items:center;gap:8px;color:var(--text-secondary);font-size:.8rem}
+    .music-status-dot{width:9px;height:9px;border-radius:50%;background:var(--text-muted)}
+    .music-status-dot.live{background:var(--accent-green);box-shadow:0 0 10px var(--accent-green)}
+    .music-actions{display:flex;gap:8px;flex-wrap:wrap}
+
     .status-toast {
       font-size: 0.75rem;
       color: var(--accent-green);
@@ -930,6 +938,28 @@
         </div>
       </section>
     </div>
+
+
+    <!-- Real device playback visualizer -->
+    <section class="glass-card" id="musicVisualizerCard">
+      <div class="section-head">
+        <div>
+          <div class="section-title">คลื่นเสียงเพลงแบบเรียลไทม์</div>
+          <div class="section-note">แสดงคลื่นเมื่อมีเพลงเล่นในมือถือจริง</div>
+        </div>
+        <div class="music-status"><span class="music-status-dot" id="musicStatusDot"></span><span id="musicStatusText">ยังไม่ได้เริ่มจับเสียง</span></div>
+      </div>
+      <div class="music-visualizer" id="musicWave" aria-label="คลื่นเสียงเพลง">
+        <span class="wave" data-wave="0"></span><span class="wave" data-wave="1"></span><span class="wave" data-wave="2"></span><span class="wave" data-wave="3"></span><span class="wave" data-wave="4"></span><span class="wave" data-wave="5"></span><span class="wave" data-wave="6"></span>
+      </div>
+      <div class="action-row">
+        <div class="section-note" id="musicCaptureHint">กดเริ่มจับเสียง แล้วอนุญาตการจับเสียงของอุปกรณ์</div>
+        <div class="music-actions">
+          <button class="mini-btn accent" id="startMusicCaptureBtn" type="button">เริ่มจับเสียงเพลง</button>
+          <button class="mini-btn" id="stopMusicCaptureBtn" type="button" disabled>หยุดจับเสียง</button>
+        </div>
+      </div>
+    </section>
 
     <!-- Live Adjustment Status -->
     <section class="glass-card" id="adjustmentStatusCard">
