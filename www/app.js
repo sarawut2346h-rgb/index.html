@@ -573,6 +573,21 @@ renderAdjustmentStatus();
     card.dataset.sourceApp = pkg || label || "default";
   }
 
+  function setNowPlayingArtwork(dataUrl) {
+    const img = $("nowPlayingArtwork");
+    const fallback = $("nowPlayingArtworkFallback");
+    if (!img) return;
+    const value = typeof dataUrl === "string" && dataUrl.startsWith("data:image/") ? dataUrl : "";
+    if (value) {
+      if (img.src !== value) img.src = value;
+      img.hidden = false;
+      if (fallback) fallback.hidden = true;
+    } else {
+      img.removeAttribute("src");
+      img.hidden = true;
+      if (fallback) fallback.hidden = false;
+    }
+  }
   async function refreshNowPlaying() {
     if (nowPlayingBusy || !$("nowPlayingToggle")?.checked) return;
     const plugin = getPlugin();
@@ -587,6 +602,7 @@ renderAdjustmentStatus();
       if (permissionBtn) permissionBtn.hidden = !!info.permissionGranted;
       if (!info.permissionGranted) {
         setNowPlayingAppTheme("", "");
+        setNowPlayingArtwork("");
         $("nowPlayingTitle").textContent = "ต้องอนุญาตก่อนใช้งาน";
         $("nowPlayingArtist").textContent = "ศิลปิน: —";
         $("nowPlayingAlbum").textContent = "อัลบั้ม: —";
@@ -596,6 +612,7 @@ renderAdjustmentStatus();
         $("nowPlayingState").textContent = "รออนุญาต";
       } else if (info.hasMedia && (info.title || info.appName)) {
         setNowPlayingAppTheme(info.packageName, info.appName);
+        setNowPlayingArtwork(info.artwork || "");
         $("nowPlayingTitle").textContent = info.title || "กำลังเล่นสื่อ";
         $("nowPlayingArtist").textContent = "ศิลปิน: " + (info.artist || "ไม่มีข้อมูล");
         $("nowPlayingAlbum").textContent = "อัลบั้ม: " + (info.album || "ไม่มีข้อมูล");
@@ -605,6 +622,7 @@ renderAdjustmentStatus();
         $("nowPlayingState").textContent = info.playing ? "PLAYING" : "PAUSED";
       } else {
         setNowPlayingAppTheme("", "");
+        setNowPlayingArtwork("");
         $("nowPlayingTitle").textContent = "ยังไม่มีเพลงหรือคลิปที่กำลังเล่น";
         $("nowPlayingArtist").textContent = "ศิลปิน: —";
         $("nowPlayingAlbum").textContent = "อัลบั้ม: —";
