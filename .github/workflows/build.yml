@@ -964,6 +964,11 @@ jobs:
               private Visualizer visualizer;
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
+              private static volatile int[] outputMixBins = new int[24];
+              private static volatile boolean outputMixActive = false;
+              private static volatile String outputMixStatus = "idle", outputMixError = "";
+              private static volatile int outputMixReadCount = 0;
+              private static volatile double outputMixRms = 0.0;
               private static Boolean lastEnabled = null;
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
@@ -1012,34 +1017,131 @@ jobs:
 
               @PluginMethod
               public void startPlaybackCapture(PluginCall call) {
-                  if(Build.VERSION.SDK_INT<29){call.reject("จับเสียงภายในเครื่องต้องใช้ Android 10 ขึ้นไป");return;}
-                  if (!hasPermission("audio")) { requestPermissionForAlias("audio", call, "audioPermissionResult"); return; }
-                  launchPlaybackProjection(call);
+                  // Output-mix Visualizer reads the device's combined playback without selecting
+                  // an app, binding an audio session, or launching the screen-sharing dialog.
+                  if (!hasPermission("audio")) {
+                      requestPermissionForAlias("audio", call, "audioPermissionResult");
+                      return;
+                  }
+                  startOutputMixVisualizer(call);
               }
+
               @PermissionCallback
               private void audioPermissionResult(PluginCall call) {
                   if (call == null) return;
-                  if (!hasPermission("audio")) { call.reject("ต้องอนุญาตไมโครโฟนเพื่อวิเคราะห์เสียงภายในเครื่อง"); return; }
-                  launchPlaybackProjection(call);
+                  if (!hasPermission("audio")) {
+                      call.reject("ต้องอนุญาตสิทธิ์เสียงเพื่อแสดงสเปกตรัม");
+                      return;
+                  }
+                  startOutputMixVisualizer(call);
               }
-              private void launchPlaybackProjection(PluginCall call) {
+
+              private synchronized void startOutputMixVisualizer(PluginCall call) {
                   try {
-                      MediaProjectionManager manager=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-                      if (manager == null) { call.reject("อุปกรณ์ไม่รองรับ MediaProjection"); return; }
-                      startActivityForResult(call,manager.createScreenCaptureIntent(),"playbackCaptureResult");
-                  } catch(Throwable t) {
-                      Log.e(TAG,"projection consent launch failed",t);
-                      call.reject("เปิดหน้าต่างอนุญาตจับเสียงไม่สำเร็จ: "+t.getMessage());
+                      releaseVisualizer();
+                      outputMixStatus = "starting";
+                      outputMixError = "";
+                      outputMixReadCount = 0;
+                      outputMixRms = 0.0;
+                      outputMixBins = new int[24];
+
+                      final Visualizer v = new Visualizer(0); // 0 = device output mix
+                      int[] range = Visualizer.getCaptureSizeRange();
+                      if (range == null || range.length < 2 || range[1] < 128) {
+                          v.release();
+                          throw new IllegalStateException("อุปกรณ์ไม่รองรับ Output Mix Visualizer");
+                      }
+                      int captureSize = range[1];
+                      int sizeResult = v.setCaptureSize(captureSize);
+                      if (sizeResult != Visualizer.SUCCESS) {
+                          v.release();
+                          throw new IllegalStateException("ตั้งค่าขนาด FFT ไม่สำเร็จ (" + sizeResult + ")");
+                      }
+
+                      int captureRate = Math.min(20000, Visualizer.getMaxCaptureRate());
+                      int listenerResult = v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                          @Override public void onWaveFormDataCapture(Visualizer effect, byte[] waveform, int samplingRate) {}
+
+                          @Override public void onFftDataCapture(Visualizer effect, byte[] fft, int samplingRate) {
+                              try {
+                                  final int count = 24;
+                                  final double minHz = 20.0, maxHz = 20000.0;
+                                  final double sampleHz = Math.max(8000.0, samplingRate / 1000.0);
+                                  final double binHz = sampleHz / Math.max(2, fft.length);
+                                  final double ratio = Math.pow(maxHz / minHz, 1.0 / count);
+                                  int[] next = new int[count];
+                                  double sumPower = 0.0;
+                                  int measured = 0;
+
+                                  for (int band = 0; band < count; band++) {
+                                      double low = minHz * Math.pow(ratio, band);
+                                      double high = minHz * Math.pow(ratio, band + 1);
+                                      int first = Math.max(1, (int)Math.ceil(low / binHz));
+                                      int last = Math.min(fft.length / 2 - 1, (int)Math.floor(high / binHz));
+                                      double peak = 0.0;
+                                      for (int k = first; k <= last; k++) {
+                                          int re = fft[2 * k];
+                                          int im = fft[2 * k + 1];
+                                          double magnitude = Math.sqrt(re * re + im * im);
+                                          if (magnitude > peak) peak = magnitude;
+                                          sumPower += magnitude * magnitude;
+                                          measured++;
+                                      }
+                                      double db = 20.0 * Math.log10(Math.max(1.0e-5, peak / 128.0));
+                                      next[band] = (int)Math.max(0, Math.min(100, Math.round((db + 60.0) * (100.0 / 60.0))));
+                                  }
+
+                                  int[] previous = outputMixBins;
+                                  for (int i = 0; i < count; i++) {
+                                      // Smooth release while keeping fast attacks responsive.
+                                      int target = next[i];
+                                      int old = previous != null && previous.length == count ? previous[i] : 0;
+                                      next[i] = target >= old ? (int)Math.round(old * 0.25 + target * 0.75)
+                                                               : (int)Math.round(old * 0.72 + target * 0.28);
+                                  }
+                                  outputMixBins = next;
+                                  outputMixRms = measured > 0 ? Math.sqrt(sumPower / measured) / 128.0 : 0.0;
+                                  outputMixReadCount++;
+                                  outputMixActive = true;
+                                  outputMixStatus = "capturing";
+                              } catch (Throwable t) {
+                                  outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                                  outputMixStatus = "error";
+                                  Log.w(TAG, "Output mix FFT processing failed", t);
+                              }
+                          }
+                      }, captureRate, false, true);
+                      if (listenerResult != Visualizer.SUCCESS) {
+                          v.release();
+                          throw new IllegalStateException("เริ่มอ่าน FFT ไม่สำเร็จ (" + listenerResult + ")");
+                      }
+
+                      int enableResult = v.setEnabled(true);
+                      if (enableResult != Visualizer.SUCCESS) {
+                          v.release();
+                          throw new IllegalStateException("เปิด Output Mix Visualizer ไม่สำเร็จ (" + enableResult + ")");
+                      }
+
+                      visualizer = v;
+                      visualizerSessionId = 0;
+                      outputMixActive = true;
+                      outputMixStatus = "capturing";
+                      call.resolve(new JSObject());
+                  } catch (Throwable t) {
+                      releaseVisualizer();
+                      outputMixStatus = "error";
+                      outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                      Log.e(TAG, "Output Mix Visualizer unavailable", t);
+                      call.reject("เครื่องไม่อนุญาตให้อ่านเสียงรวมโดยไม่จับคู่แอป: " + outputMixError);
                   }
               }
-              @com.getcapacitor.annotation.ActivityCallback
-              private void playbackCaptureResult(PluginCall call, ActivityResult result){
-                  if(call==null)return;
-                  if(result==null||result.getResultCode()!=android.app.Activity.RESULT_OK||result.getData()==null){call.reject("คุณยกเลิกการอนุญาตจับเสียงภายในเครื่อง");return;}
-                  try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.putExtra("resultCode",result.getResultCode());it.putExtra("projectionData",result.getData());if(Build.VERSION.SDK_INT>=26)getContext().startForegroundService(it);else getContext().startService(it);call.resolve(new JSObject());}
-                  catch(Throwable t){Log.e(TAG,"internal playback service failed",t);call.reject("เริ่มจับเสียงภายในเครื่องไม่สำเร็จ: "+t.getMessage());}
+
+              @PluginMethod
+              public synchronized void stopPlaybackCapture(PluginCall call) {
+                  releaseVisualizer();
+                  outputMixStatus = "stopped";
+                  call.resolve();
               }
-              @PluginMethod public void stopPlaybackCapture(PluginCall call){try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.setAction("STOP");getContext().startService(it);}catch(Throwable ignored){}call.resolve();}
               @PluginMethod
               public void syncGlobalDsp(PluginCall call) {
                   try {
@@ -1105,16 +1207,33 @@ jobs:
 
               @PluginMethod
               public void getVisualizerData(PluginCall call) {
-                  JSObject ret=new JSObject(); org.json.JSONArray values=new org.json.JSONArray();
-                  for(int v:No12PlaybackCaptureService.spectrum())values.put(v);
-                  ret.put("spectrum",values);ret.put("active",No12PlaybackCaptureService.isActive());ret.put("captureStatus",No12PlaybackCaptureService.captureStatus());ret.put("captureError",No12PlaybackCaptureService.captureError());ret.put("readCount",No12PlaybackCaptureService.readCount());ret.put("inputRms",No12PlaybackCaptureService.inputRms());call.resolve(ret);
+                  JSObject ret = new JSObject();
+                  org.json.JSONArray values = new org.json.JSONArray();
+                  for (int value : outputMixBins) values.put(value);
+                  ret.put("spectrum", values);
+                  ret.put("active", outputMixActive);
+                  ret.put("captureStatus", outputMixStatus);
+                  ret.put("captureError", outputMixError);
+                  ret.put("readCount", outputMixReadCount);
+                  ret.put("inputRms", outputMixRms);
+                  ret.put("captureMode", "output_mix");
+                  call.resolve(ret);
               }
 
-              private void releaseVisualizer() {
-                  try { if (visualizer != null) { visualizer.setEnabled(false); visualizer.release(); } } catch (Throwable ignored) {}
+              private synchronized void releaseVisualizer() {
+                  try {
+                      if (visualizer != null) {
+                          visualizer.setEnabled(false);
+                          visualizer.setDataCaptureListener(null, 0, false, false);
+                          visualizer.release();
+                      }
+                  } catch (Throwable ignored) {}
                   visualizer = null;
                   visualizerSessionId = -1;
                   spectrum = new int[7];
+                  outputMixActive = false;
+                  outputMixBins = new int[24];
+                  outputMixRms = 0.0;
               }
 
               @PluginMethod
