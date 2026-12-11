@@ -371,23 +371,23 @@
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
     const plugin=getPlugin();
-    if(!plugin?.startMicCapture){setMusicStatus("ต้องติดตั้ง APK ที่รองรับจับเสียงไมโครโฟน");notify("ไม่พบ Native Microphone Capture");return;}
-    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังเปิดไมโครโฟน...");
+    if(!plugin?.startPlaybackCapture){setMusicStatus("ต้องติดตั้ง APK ที่รองรับจับเสียงภายใน");notify("ไม่พบ Native Internal Audio Capture");return;}
+    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังขออนุญาตจับเสียงภายใน...");
     try {
-      await plugin.startMicCapture();
+      await plugin.startPlaybackCapture();
       capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
-      $("musicCaptureHint").textContent="เปิดเพลงผ่านลำโพงมือถือ แล้วไมโครโฟนจะวิเคราะห์เสียงที่ได้ยินจริง";
+      $("musicCaptureHint").textContent="อนุญาตหน้าต่างจับเสียงของ Android แล้วเปิดเพลงจากแอปที่ต้องการ";
       pollPlaybackCapture();
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
-      setMusicStatus("ไม่ได้รับอนุญาตไมโครโฟนหรือเริ่มจับเสียงไม่สำเร็จ");
-      notify(err?.message||"เริ่มจับเสียงไม่สำเร็จ");
+      setMusicStatus("ไม่ได้รับอนุญาตจับเสียงภายในหรือเริ่มไม่สำเร็จ");
+      notify(err?.message||"เริ่มจับเสียงภายในไม่สำเร็จ");
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);
-    try {const plugin=getPlugin();if(plugin?.stopMicCapture)await plugin.stopMicCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
-    drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงไมค์แล้ว");
+    try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
+    drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
 
