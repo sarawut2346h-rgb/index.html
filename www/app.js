@@ -128,7 +128,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,
       bass:$("bassBoostSlider")?.value,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -136,6 +136,7 @@
   function restore() {
     try {
       const s=JSON.parse(localStorage.getItem("no12-eq-state")||"null");if(!s)return;
+      if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
