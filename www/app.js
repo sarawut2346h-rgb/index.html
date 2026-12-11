@@ -283,18 +283,19 @@ renderAdjustmentStatus();
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
     const centers=spectrumBandCenters;
     const source=Array.isArray(values)?values:[];
-    // Each horizontal position represents its own logarithmic frequency band.
-    // Do not average all bands: a bass-only tone must lift only the bass end.
-    const points=[];
+    // Build a frequency-specific target curve first, then smooth it in frequency.
+    // This avoids jagged joins between FFT bins and abrupt EQ slider transitions.
+    const targets=[];
+    const log2=Math.LN2;
     for(let i=0;i<spectrumCurve.length;i++){
       const hz=20*Math.pow(20000/20,(i+.5)/spectrumCurve.length);
       let raw=0;
       if(hasSignal&&source.length){
         const x=Math.log(hz);
         if(x<=Math.log(centers[0]))raw=Number(source[0])||0;
-        else if(x>=Math.log(centers[centers.length-1]))raw=Number(source[source.length-1])||0;
+        else if(x>=Math.log(centers[centers.length-1]))raw=Number(source[Math.min(source.length-1,centers.length-1)])||0;
         else{
-          for(let j=0;j<centers.length-1;j++){
+          for(let j=0;j<Math.min(centers.length,source.length)-1;j++){
             const lo=Math.log(centers[j]),hi=Math.log(centers[j+1]);
             if(x>=lo&&x<=hi){
               const t=(x-lo)/(hi-lo);
@@ -306,30 +307,43 @@ renderAdjustmentStatus();
       }
       raw=Math.max(0,Math.min(100,raw));
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
-        // Interpolate the actual 31-band EQ gain at this frequency in log-frequency space.
-        let eqDb=0;
-        if(hz<=frequencies[0]) eqDb=Number(gains[0])||0;
-        else if(hz>=frequencies[frequencies.length-1]) eqDb=Number(gains[gains.length-1])||0;
-        else {
-          for(let j=0;j<frequencies.length-1;j++){
-            const f0=frequencies[j],f1=frequencies[j+1];
-            if(hz>=f0&&hz<=f1){
-              const t=(Math.log(hz)-Math.log(f0))/(Math.log(f1)-Math.log(f0));
-              eqDb=(Number(gains[j])||0)*(1-t)+(Number(gains[j+1])||0)*t;
-              break;
-            }
-          }
+        // Model each graphic-EQ slider as a broad, overlapping filter in octave space.
+        // Weighted overlap prevents a sharp step (and saw-tooth shape) at adjacent bands.
+        const sigmaOctaves=0.24;
+        let weightedGain=0,weightTotal=0;
+        for(let j=0;j<Math.min(frequencies.length,gains.length);j++){
+          const distance=Math.log2(hz/frequencies[j]);
+          const weight=Math.exp(-0.5*Math.pow(distance/sigmaOctaves,2));
+          weightedGain+=(Number(gains[j])||0)*weight;
+          weightTotal+=weight;
         }
-        // Make EQ changes clearly visible on the spectrum while preserving the measured signal shape.
-        // A 1.6x display sensitivity makes bass/mid/treble boosts and cuts easier to distinguish.
-        const visualEqDb=Math.max(-18,Math.min(18,eqDb))*1.6;
+        const eqDb=weightTotal?weightedGain/weightTotal:0;
+        // Display sensitivity only; this does not change the audio signal itself.
+        const visualEqDb=Math.max(-15,Math.min(15,eqDb))*1.25;
         const inputLevelDb=-60+(raw/100)*60;
         const responseDb=Math.max(-60,Math.min(0,inputLevelDb+visualEqDb));
         raw=((responseDb+60)/60)*100;
       }
+      targets.push(raw);
+    }
+    // Gentle five-point spatial smoothing removes jagged FFT-bin transitions
+    // while retaining separate bass, midrange and treble movement.
+    const smoothWeights=[1,2,3,2,1];
+    const smoothed=targets.map((value,i)=>{
+      let sum=0,weight=0;
+      for(let k=-2;k<=2;k++){
+        const index=Math.max(0,Math.min(targets.length-1,i+k));
+        const wgt=smoothWeights[k+2];
+        sum+=targets[index]*wgt;weight+=wgt;
+      }
+      return sum/weight;
+    });
+    const points=[];
+    for(let i=0;i<spectrumCurve.length;i++){
       if(hasSignal){
-        const factor=raw>spectrumCurve[i]?0.48:0.2;
-        spectrumCurve[i]+=(raw-spectrumCurve[i])*factor;
+        const target=smoothed[i];
+        const factor=target>spectrumCurve[i]?0.42:0.24;
+        spectrumCurve[i]+=(target-spectrumCurve[i])*factor;
       }
       const x=left+(i/(spectrumCurve.length-1))*plotW;
       const y=top+plotH-(spectrumCurve[i]/100)*plotH;
