@@ -395,7 +395,8 @@ renderAdjustmentStatus();
     const slider=$("spectrumSensitivity"),label=$("spectrumSensitivityValue");
     if(slider)slider.value=String(spectrumSensitivity);
     if(label)label.textContent=spectrumSensitivity.toFixed(1)+"×";
-    try{localStorage.setItem("thanadon-spectrum-sensitivity",String(spectrumSensitivity));}catch(_){}\n  }
+    try{localStorage.setItem("thanadon-spectrum-sensitivity",String(spectrumSensitivity));}catch(_){}
+  }
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -435,7 +436,9 @@ renderAdjustmentStatus();
           }
         }
       }
-      raw=Math.max(0,Math.min(100,raw));\n      // Visual gain only: increase graph height without changing captured audio or EQ output.\n      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity));
+      raw=Math.max(0,Math.min(100,raw));
+      // Visual gain only: increase graph height without changing captured audio or EQ output.
+      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity));
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
         // Model each graphic-EQ slider as a broad, overlapping filter in octave space.
         // Weighted overlap prevents a sharp step (and saw-tooth shape) at adjacent bands.
