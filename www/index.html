@@ -944,6 +944,82 @@
       body[data-special]::before { animation:none; }
     }
 
+    /* Special-mode motion and complete color handoff for Android WebView */
+    html:has(body[data-special="rainbow"]) {
+      background:linear-gradient(125deg,#090b1d,#17102d 34%,#071d2a 68%,#180d25);
+      background-size:220% 220%;
+      animation:prismBackdrop 18s ease-in-out infinite alternate !important;
+    }
+    html:has(body[data-special="aurora"]) {
+      background:linear-gradient(145deg,#041a20,#0b1831 42%,#1b1031 76%,#062522);
+      background-size:220% 220%;
+      animation:auroraBackdrop 22s ease-in-out infinite alternate !important;
+    }
+    html:has(body[data-special="neon"]) {
+      background:linear-gradient(135deg,#050b18,#10152c 48%,#200d27);
+      background-size:180% 180%;
+      animation:neonBackdrop 16s ease-in-out infinite alternate !important;
+    }
+    body[data-special] {
+      animation-play-state:running !important;
+      transition:color .45s ease,background-color .45s ease;
+    }
+    body[data-special]::before {
+      animation-play-state:running !important;
+      animation-duration:12s !important;
+      will-change:transform,opacity;
+      opacity:.82;
+    }
+    body[data-special]::after {
+      content:"";
+      position:fixed;
+      inset:-38%;
+      z-index:0;
+      pointer-events:none;
+      opacity:.16;
+      filter:blur(34px);
+      transform:translateZ(0);
+      will-change:transform;
+      animation:specialColorOrbit 26s linear infinite;
+    }
+    body[data-special="rainbow"]::after {
+      background:conic-gradient(from 0deg at 50% 50%,rgba(255,55,190,.0),rgba(255,55,190,.52),rgba(40,225,255,.42),rgba(174,255,70,.36),rgba(140,75,255,.46),rgba(255,55,190,.0));
+    }
+    body[data-special="aurora"]::after {
+      background:conic-gradient(from 30deg at 50% 50%,rgba(0,255,190,0),rgba(0,255,190,.48),rgba(75,115,255,.42),rgba(220,65,255,.36),rgba(0,255,190,0));
+    }
+    body[data-special="neon"]::after {
+      background:conic-gradient(from 70deg at 50% 50%,rgba(0,220,255,0),rgba(0,220,255,.5),rgba(255,0,145,.45),rgba(170,50,255,.4),rgba(0,220,255,0));
+    }
+    body[data-special] .app-shell { position:relative; z-index:1; }
+    body[data-special] .glass-card,
+    body[data-special] .band-col,
+    body[data-special] .ctrl-item,
+    body[data-special] .adjustment-row,
+    body[data-special] .stat-box,
+    body[data-special] .theme-btn,
+    body[data-special] .preset-chip,
+    body[data-special] .seg-btn {
+      transition:background-color .5s ease,border-color .5s ease,box-shadow .5s ease,color .5s ease;
+    }
+    @keyframes specialColorOrbit {
+      0% { transform:translate3d(-2%,1%,0) rotate(0deg) scale(1); }
+      50% { transform:translate3d(2%,-1%,0) rotate(180deg) scale(1.06); }
+      100% { transform:translate3d(-2%,1%,0) rotate(360deg) scale(1); }
+    }
+    /* Special effects are an explicit user choice, so keep them animated even
+       when Android reports the system-wide reduced-motion preference. */
+    @media(prefers-reduced-motion:reduce) {
+      html:has(body[data-special="rainbow"]) { animation:prismBackdrop 18s ease-in-out infinite alternate !important; }
+      html:has(body[data-special="aurora"]) { animation:auroraBackdrop 22s ease-in-out infinite alternate !important; }
+      html:has(body[data-special="neon"]) { animation:neonBackdrop 16s ease-in-out infinite alternate !important; }
+      body[data-special="rainbow"] { animation:prismBackdrop 18s ease-in-out infinite alternate !important; }
+      body[data-special="aurora"] { animation:auroraBackdrop 22s ease-in-out infinite alternate !important; }
+      body[data-special="neon"] { animation:neonBackdrop 16s ease-in-out infinite alternate !important; }
+      body[data-special]::before { animation:prismClouds 14s ease-in-out infinite alternate !important; }
+      body[data-special]::after { animation:specialColorOrbit 26s linear infinite !important; }
+    }
+
     /* Now Playing: polished mini-player; accent follows the source app */
     #nowPlayingCard{--np-accent:var(--accent-primary);--np-accent-2:var(--accent-secondary);position:relative;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--np-accent) 19%,transparent),transparent 58%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--np-accent-2) 13%,transparent),transparent 55%),var(--bg-card);border-color:color-mix(in srgb,var(--np-accent) 42%,var(--border-subtle));transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
     #nowPlayingCard::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--np-accent),var(--np-accent-2));box-shadow:0 0 18px var(--np-accent);pointer-events:none}
