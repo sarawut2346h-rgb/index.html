@@ -161,6 +161,42 @@
       --shadow-glow: 0 0 28px rgba(148, 163, 184, 0.22);
     }
 
+
+    /* Additional themes 13-24 */
+    body[data-theme="ice"]{--accent-primary:#38bdf8;--accent-secondary:#0ea5e9;--accent-highlight:#7dd3fc;--border-strong:rgba(56,189,248,.5);--glow-1:rgba(56,189,248,.19);--glow-2:rgba(14,165,233,.13);--shadow-glow:0 0 28px rgba(56,189,248,.24)}
+    body[data-theme="lime"]{--accent-primary:#84cc16;--accent-secondary:#bef264;--accent-highlight:#a3e635;--border-strong:rgba(132,204,22,.5);--glow-1:rgba(132,204,22,.19);--glow-2:rgba(190,242,100,.13);--shadow-glow:0 0 28px rgba(132,204,22,.24)}
+    body[data-theme="copper"]{--accent-primary:#c08457;--accent-secondary:#f59e0b;--accent-highlight:#fdba74;--border-strong:rgba(192,132,87,.5);--glow-1:rgba(192,132,87,.19);--glow-2:rgba(245,158,11,.13);--shadow-glow:0 0 28px rgba(192,132,87,.24)}
+    body[data-theme="sapphire"]{--accent-primary:#2563eb;--accent-secondary:#60a5fa;--accent-highlight:#93c5fd;--border-strong:rgba(37,99,235,.5);--glow-1:rgba(37,99,235,.19);--glow-2:rgba(96,165,250,.13);--shadow-glow:0 0 28px rgba(37,99,235,.24)}
+    body[data-theme="berry"]{--accent-primary:#be185d;--accent-secondary:#f472b6;--accent-highlight:#f9a8d4;--border-strong:rgba(190,24,93,.5);--glow-1:rgba(190,24,93,.19);--glow-2:rgba(244,114,182,.13);--shadow-glow:0 0 28px rgba(190,24,93,.24)}
+    body[data-theme="teal"]{--accent-primary:#0d9488;--accent-secondary:#2dd4bf;--accent-highlight:#5eead4;--border-strong:rgba(13,148,136,.5);--glow-1:rgba(13,148,136,.19);--glow-2:rgba(45,212,191,.13);--shadow-glow:0 0 28px rgba(13,148,136,.24)}
+    body[data-theme="indigo"]{--accent-primary:#6366f1;--accent-secondary:#818cf8;--accent-highlight:#a5b4fc;--border-strong:rgba(99,102,241,.5);--glow-1:rgba(99,102,241,.19);--glow-2:rgba(129,140,248,.13);--shadow-glow:0 0 28px rgba(99,102,241,.24)}
+    body[data-theme="coral"]{--accent-primary:#fb7185;--accent-secondary:#fdba74;--accent-highlight:#fda4af;--border-strong:rgba(251,113,133,.5);--glow-1:rgba(251,113,133,.19);--glow-2:rgba(253,186,116,.13);--shadow-glow:0 0 28px rgba(251,113,133,.24)}
+    body[data-theme="emerald"]{--accent-primary:#059669;--accent-secondary:#34d399;--accent-highlight:#6ee7b7;--border-strong:rgba(5,150,105,.5);--glow-1:rgba(5,150,105,.19);--glow-2:rgba(52,211,153,.13);--shadow-glow:0 0 28px rgba(5,150,105,.24)}
+    body[data-theme="lavender"]{--accent-primary:#a78bfa;--accent-secondary:#c4b5fd;--accent-highlight:#ddd6fe;--border-strong:rgba(167,139,250,.5);--glow-1:rgba(167,139,250,.19);--glow-2:rgba(196,181,253,.13);--shadow-glow:0 0 28px rgba(167,139,250,.24)}
+    body[data-theme="icefire"]{--accent-primary:#06b6d4;--accent-secondary:#f97316;--accent-highlight:#67e8f9;--border-strong:rgba(6,182,212,.5);--glow-1:rgba(6,182,212,.19);--glow-2:rgba(249,115,22,.13);--shadow-glow:0 0 28px rgba(6,182,212,.24)}
+    body[data-theme="mono"]{--accent-primary:#e5e7eb;--accent-secondary:#9ca3af;--accent-highlight:#f9fafb;--border-strong:rgba(229,231,235,.5);--glow-1:rgba(229,231,235,.13);--glow-2:rgba(156,163,175,.1);--shadow-glow:0 0 28px rgba(229,231,235,.18)}
+
+    /* Light appearance: keep the selected accent while changing the whole interface */
+    body[data-mode="light"]{
+      --bg-base:#f1f5f9;--bg-elevated:#ffffff;--bg-card:rgba(255,255,255,.88);--bg-card-hover:rgba(241,245,249,.98);
+      --border-subtle:rgba(15,23,42,.12);--text-primary:#172033;--text-secondary:#475569;--text-muted:#64748b;
+      --glow-1:color-mix(in srgb,var(--accent-primary) 13%,transparent);--glow-2:color-mix(in srgb,var(--accent-secondary) 10%,transparent);
+      color-scheme:light;
+    }
+    body[data-mode="light"] .glass-card{box-shadow:0 8px 24px rgba(15,23,42,.08)}
+    body[data-mode="light"] .brand-mark{background:linear-gradient(145deg,#fff,#e2e8f0)}
+    body[data-mode="light"] .seg-group{background:#e2e8f0}
+    body[data-mode="light"] .curve-box{background:linear-gradient(180deg,#fff,#f1f5f9)}
+    body[data-mode="light"] .music-spectrum-box{background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 12%,transparent),transparent 66%),linear-gradient(180deg,#fff,#eaf0f7);box-shadow:inset 0 0 20px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06)}
+    body[data-mode="light"] .band-col,body[data-mode="light"] .adjustment-row,body[data-mode="light"] .ctrl-item{background:rgba(15,23,42,.035);border-color:var(--border-subtle)}
+    body[data-mode="light"] .stat-box{background:#e8eef5}
+    body[data-mode="light"] .power-btn{color:#fff}
+    body[data-mode="light"] .power-btn.off{color:var(--text-secondary)}
+    body[data-mode="light"] .seg-btn.active{color:#fff}
+    body[data-mode="light"] .theme-btn{background:rgba(15,23,42,.025)}
+    body[data-mode="light"] .theme-btn.active{background:color-mix(in srgb,var(--accent-primary) 10%,white)}
+    body[data-mode="light"] .music-spectrum-labels{color:#475569}
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -763,11 +799,11 @@
     </section>
 
 
-    <!-- Theme Selector (6 Themes) -->
+    <!-- Theme Selector (24 Themes) -->
     <section class="glass-card">
       <div class="section-head" style="margin-bottom: 10px;">
-        <div class="section-title">เลือกสีธีม (12 แบบ)</div>
-        <div class="section-note" id="activeThemeLabel">ธีม: No12 Flame</div>
+        <div class="section-title">เลือกสีธีม (24 สี)</div>
+        <div class="topbar-controls"><div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div><div class="section-note" id="activeThemeLabel">ธีม: No12 Flame</div></div>
       </div>
       <div class="theme-strip" id="themeStrip"></div>
     </section>
