@@ -986,6 +986,39 @@ jobs:
               }
 
               @PluginMethod
+              public void getNowPlaying(PluginCall call) {
+                  JSObject out = new JSObject();
+                  try {
+                      boolean access = No12MediaListenerService.hasAccess(getContext());
+                      out.put("permissionGranted", access);
+                      out.put("title", No12MediaListenerService.title);
+                      out.put("artist", No12MediaListenerService.artist);
+                      out.put("album", No12MediaListenerService.album);
+                      out.put("packageName", No12MediaListenerService.packageName);
+                      out.put("appName", No12MediaListenerService.appName);
+                      out.put("playing", No12MediaListenerService.playing);
+                      out.put("hasMedia", !No12MediaListenerService.title.isEmpty() || !No12MediaListenerService.packageName.isEmpty());
+                  } catch (Throwable t) {
+                      Log.w(TAG, "getNowPlaying failed", t);
+                      out.put("permissionGranted", false);
+                      out.put("hasMedia", false);
+                  }
+                  call.resolve(out);
+              }
+
+              @PluginMethod
+              public void openNotificationAccessSettings(PluginCall call) {
+                  try {
+                      Intent intent = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      getContext().startActivity(intent);
+                      call.resolve();
+                  } catch (Throwable t) {
+                      call.reject("เปิดหน้าสิทธิ์การแจ้งเตือนไม่สำเร็จ: " + t.getMessage());
+                  }
+              }
+
+              @PluginMethod
               public void startPlaybackCapture(PluginCall call) {
                   if(Build.VERSION.SDK_INT<29){call.reject("จับเสียงภายในเครื่องต้องใช้ Android 10 ขึ้นไป");return;}
                   try{MediaProjectionManager manager=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);startActivityForResult(call,manager.createScreenCaptureIntent(),"playbackCaptureResult");}
@@ -1127,6 +1160,117 @@ jobs:
           }
           JAVA_EOF
 
+          cat << 'JAVA_EOF' > "$PKG/No12MediaListenerService.java"
+          package com.no12.equalizer;
+
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.media.MediaMetadata;
+          import android.media.session.MediaController;
+          import android.media.session.MediaSessionManager;
+          import android.media.session.PlaybackState;
+          import android.service.notification.NotificationListenerService;
+          import android.service.notification.StatusBarNotification;
+          import android.provider.Settings;
+          import android.text.TextUtils;
+          import android.util.Log;
+          import java.util.List;
+
+          public class No12MediaListenerService extends NotificationListenerService {
+              private static final String TAG = "No12NowPlaying";
+              public static volatile String title = "";
+              public static volatile String artist = "";
+              public static volatile String album = "";
+              public static volatile String packageName = "";
+              public static volatile String appName = "";
+              public static volatile boolean playing = false;
+              private MediaSessionManager manager;
+              private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
+              private ComponentName component;
+
+              public static boolean hasAccess(Context context) {
+                  try {
+                      String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
+                      ComponentName cn = new ComponentName(context, No12MediaListenerService.class);
+                      return enabled != null && enabled.contains(cn.flattenToString());
+                  } catch (Throwable t) { return false; }
+              }
+
+              @Override public void onListenerConnected() {
+                  super.onListenerConnected();
+                  try {
+                      component = new ComponentName(this, No12MediaListenerService.class);
+                      manager = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+                      sessionsListener = controllers -> refresh(controllers);
+                      if (manager != null) {
+                          manager.addOnActiveSessionsChangedListener(sessionsListener, component);
+                          refresh(manager.getActiveSessions(component));
+                      }
+                  } catch (Throwable t) { Log.w(TAG, "Could not attach media sessions", t); }
+              }
+
+              @Override public void onNotificationPosted(StatusBarNotification sbn) { refreshSafely(); }
+              @Override public void onNotificationRemoved(StatusBarNotification sbn) { refreshSafely(); }
+
+              private void refreshSafely() {
+                  try { if (manager != null && component != null) refresh(manager.getActiveSessions(component)); }
+                  catch (Throwable t) { Log.w(TAG, "Refresh media sessions failed", t); }
+              }
+
+              private void refresh(List<MediaController> controllers) {
+                  try {
+                      MediaController chosen = null;
+                      MediaController fallback = null;
+                      if (controllers != null) {
+                          for (MediaController c : controllers) {
+                              if (c == null || c.getMetadata() == null) continue;
+                              if (fallback == null) fallback = c;
+                              PlaybackState state = c.getPlaybackState();
+                              if (state != null && state.getState() == PlaybackState.STATE_PLAYING) { chosen = c; break; }
+                          }
+                      }
+                      if (chosen == null) chosen = fallback;
+                      if (chosen == null) { clear(); return; }
+                      MediaMetadata md = chosen.getMetadata();
+                      CharSequence t = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE);
+                      CharSequence ar = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
+                      if (TextUtils.isEmpty(ar) && md != null) ar = md.getText(MediaMetadata.METADATA_KEY_AUTHOR);
+                      CharSequence al = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ALBUM);
+                      String pkg = chosen.getPackageName();
+                      String label = pkg;
+                      try {
+                          label = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+                      } catch (Throwable ignored) {}
+                      PlaybackState state = chosen.getPlaybackState();
+                      title = t == null ? "" : t.toString();
+                      artist = ar == null ? "" : ar.toString();
+                      album = al == null ? "" : al.toString();
+                      packageName = pkg == null ? "" : pkg;
+                      appName = label == null ? packageName : label;
+                      playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
+                  } catch (Throwable t) { Log.w(TAG, "Read metadata failed", t); }
+              }
+
+              private static void clear() {
+                  title = ""; artist = ""; album = ""; packageName = ""; appName = ""; playing = false;
+              }
+
+              @Override public void onListenerDisconnected() {
+                  try { if (manager != null && sessionsListener != null) manager.removeOnActiveSessionsChangedListener(sessionsListener); }
+                  catch (Throwable ignored) {}
+                  clear();
+                  super.onListenerDisconnected();
+              }
+
+              @Override public void onDestroy() {
+                  try { if (manager != null && sessionsListener != null) manager.removeOnActiveSessionsChangedListener(sessionsListener); }
+                  catch (Throwable ignored) {}
+                  clear();
+                  super.onDestroy();
+              }
+          }
+          JAVA_EOF
+
           cat << 'JAVA_EOF' > "$PKG/MainActivity.java"
           package com.no12.equalizer;
 
@@ -1174,6 +1318,7 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
+              '<service android:name="com.no12.equalizer.No12MediaListenerService" android:label="No12 Equalizer • Now Playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>'
               '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
               '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
