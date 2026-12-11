@@ -160,7 +160,10 @@ renderAdjustmentStatus();
   }
   function applyPreset(name) {
     if(!presets[name])return;
-    gains=presets[name].slice();activePreset=name;
+    // Double the authored preset curves so preset character is clearly audible.
+    // Keep within a safe ±12 dB ceiling to reduce clipping risk.
+    gains=presets[name].map(v=>Math.max(-12,Math.min(12,(Number(v)||0)*2)));
+    activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
     renderBands();
     renderPresets();
