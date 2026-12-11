@@ -868,15 +868,20 @@
     <!-- Live Adjustment Status -->
     <section class="glass-card" id="adjustmentStatusCard">
       <div class="section-head">
-        <div class="section-title">สถานะการปรับเสียง (Live Adjustment Status)</div>
-        <div class="section-note" id="adjustmentStatusMode">กำลังแสดงค่าปัจจุบัน</div>
+        <div>
+          <div class="section-title">สถานะการปรับเสียง (Live Adjustment Status)</div>
+          <div class="section-note" id="adjustmentStatusMode">กดเพื่อแสดงสถานะ</div>
+        </div>
+        <button class="mini-btn accent" id="toggleAdjustmentStatusBtn" type="button" aria-expanded="false">กดเพื่อแสดงสถานะ</button>
       </div>
-      <div class="clip-stats" id="adjustmentSummary"></div>
-      <div class="section-title" style="margin:12px 0 8px;">ค่าความถี่ EQ ทุกย่าน</div>
-      <div id="adjustmentBandStatus" class="ctrl-list"></div>
-      <div class="section-title" style="margin:14px 0 8px;">ค่าปรับเสียงอื่น ๆ</div>
-      <div id="adjustmentControlStatus" class="ctrl-list"></div>
-      <div class="section-note" style="margin-top:10px;">แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น</div>
+      <div id="adjustmentStatusContent" hidden>
+        <div class="clip-stats" id="adjustmentSummary"></div>
+        <div class="section-title" style="margin:12px 0 8px;">ค่าความถี่ EQ ทุกย่าน</div>
+        <div id="adjustmentBandStatus" class="ctrl-list"></div>
+        <div class="section-title" style="margin:14px 0 8px;">ค่าปรับเสียงอื่น ๆ</div>
+        <div id="adjustmentControlStatus" class="ctrl-list"></div>
+        <div class="section-note" style="margin-top:10px;">แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น</div>
+      </div>
     </section>
 
     <!-- Signal Monitor / Test Generator -->
@@ -906,6 +911,21 @@
   </div>
 
 
+<script>
+  (() => {
+    const button = document.getElementById("toggleAdjustmentStatusBtn");
+    const content = document.getElementById("adjustmentStatusContent");
+    const mode = document.getElementById("adjustmentStatusMode");
+    if (!button || !content) return;
+    button.addEventListener("click", () => {
+      const show = content.hidden;
+      content.hidden = !show;
+      button.textContent = show ? "ซ่อนสถานะ" : "กดเพื่อแสดงสถานะ";
+      button.setAttribute("aria-expanded", String(show));
+      if (mode) mode.textContent = show ? "กำลังแสดงค่าปัจจุบัน" : "กดเพื่อแสดงสถานะ";
+    });
+  })();
+</script>
 <script src="app.js" defer></script>
 </body>
 </html>
