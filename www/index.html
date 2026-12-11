@@ -1153,6 +1153,24 @@
             <input class="h-slider" id="bassBoostSlider" type="range" min="0" max="12" step="0.5" value="0" />
           </div>
 
+          <div class="ctrl-item" style="border-color:var(--border-strong);">
+            <div class="ctrl-top">
+              <span class="ctrl-name">โหมดเบสแยก (Bass Character)</span>
+              <span class="ctrl-val" id="bassProfileValue">ปิด</span>
+            </div>
+            <select id="bassProfileSelect" class="h-slider" aria-label="เลือกโหมดเบส" style="height:40px;border-radius:10px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);padding:0 10px;">
+              <option value="off">ปิดโหมดเบส</option>
+              <option value="deep">เบสลึก</option>
+              <option value="soft">เบสนิ่ม</option>
+            </select>
+            <div class="ctrl-top" style="margin-top:10px;">
+              <span class="section-note">ความเข้มของเบส</span>
+              <span class="ctrl-val" id="bassProfileAmountValue">50%</span>
+            </div>
+            <input class="h-slider" id="bassProfileAmount" type="range" min="0" max="100" step="1" value="50" />
+            <div class="section-note" id="bassProfileDescription">เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก</div>
+          </div>
+
           <div class="ctrl-item">
             <div class="ctrl-top">
               <span class="ctrl-name">เพิ่มเสียงกลาง (Mid Boost)</span>
