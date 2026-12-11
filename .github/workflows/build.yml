@@ -960,7 +960,10 @@ jobs:
           import com.getcapacitor.annotation.PermissionCallback;
           import org.json.JSONArray;
 
-          @CapacitorPlugin(name = "No12Audio", permissions = {@Permission(alias = "audio", strings = {Manifest.permission.RECORD_AUDIO})})
+          @CapacitorPlugin(name = "No12Audio", permissions = {
+              @Permission(alias = "audio", strings = {Manifest.permission.RECORD_AUDIO}),
+              @Permission(alias = "bluetooth", strings = {"android.permission.BLUETOOTH_CONNECT"})
+          })
           public class No12AudioPlugin extends Plugin {
               private static final String TAG = "No12Eq";
               private Visualizer visualizer;
@@ -1330,6 +1333,94 @@ jobs:
                   call.resolve(ret);
               }
 
+
+              @PluginMethod
+              public void getBluetoothBatteryLevel(PluginCall call) {
+                  if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(getContext(), "android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissionForAlias("bluetooth", call, "bluetoothBatteryPermissionResult");
+                      return;
+                  }
+                  readBluetoothBattery(call);
+              }
+
+              @PermissionCallback
+              private void bluetoothBatteryPermissionResult(PluginCall call) {
+                  if (call == null) return;
+                  if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(getContext(), "android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) {
+                      JSObject denied = new JSObject();
+                      denied.put("permissionRequired", true);
+                      denied.put("detail", "ยังไม่ได้รับอนุญาตสิทธิ์ Bluetooth");
+                      call.resolve(denied);
+                      return;
+                  }
+                  readBluetoothBattery(call);
+              }
+
+              private void readBluetoothBattery(PluginCall call) {
+                  JSObject ret = new JSObject();
+                  try {
+                      if (Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(getContext(), "android.permission.BLUETOOTH_CONNECT") == PackageManager.PERMISSION_GRANTED) {
+                          android.bluetooth.BluetoothAdapter adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                          if (adapter == null || !adapter.isEnabled()) {
+                              ret.put("connected", false);
+                              ret.put("detail", "Bluetooth ปิดอยู่หรืออุปกรณ์ไม่รองรับ");
+                              call.resolve(ret);
+                              return;
+                          }
+                          AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+                          android.media.AudioDeviceInfo[] outputs = am == null ? new android.media.AudioDeviceInfo[0] : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                          java.util.HashSet<String> activeAddresses = new java.util.HashSet<>();
+                          java.util.ArrayList<String> activeNames = new java.util.ArrayList<>();
+                          for (android.media.AudioDeviceInfo output : outputs) {
+                              int type = output.getType();
+                              if (type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                                  || type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER) {
+                                  String address = output.getAddress();
+                                  if (address != null && !address.isEmpty()) activeAddresses.add(address.toUpperCase(java.util.Locale.US));
+                                  String product = output.getProductName() == null ? "" : output.getProductName().toString();
+                                  if (!product.isEmpty()) activeNames.add(product);
+                              }
+                          }
+                          java.util.Set<android.bluetooth.BluetoothDevice> paired = adapter.getBondedDevices();
+                          for (android.bluetooth.BluetoothDevice device : paired) {
+                              String address = device.getAddress();
+                              boolean active = address != null && activeAddresses.contains(address.toUpperCase(java.util.Locale.US));
+                              String deviceName = "อุปกรณ์ Bluetooth";
+                              try { if (device.getName() != null && !device.getName().trim().isEmpty()) deviceName = device.getName().trim(); } catch (Throwable ignored) {}
+                              if (!active && !activeNames.contains(deviceName)) continue;
+                              ret.put("connected", true);
+                              ret.put("name", deviceName);
+                              try {
+                                  java.lang.reflect.Method method = device.getClass().getMethod("getBatteryLevel");
+                                  Object level = method.invoke(device);
+                                  int percent = level instanceof Integer ? ((Integer) level).intValue() : -1;
+                                  if (percent >= 0 && percent <= 100) {
+                                      ret.put("percent", percent);
+                                      ret.put("supported", true);
+                                      ret.put("detail", "อ่านระดับแบตเตอรี่จากอุปกรณ์ที่เชื่อมต่อ");
+                                      call.resolve(ret);
+                                      return;
+                                  }
+                              } catch (Throwable ignored) {}
+                              ret.put("supported", false);
+                              ret.put("detail", "อุปกรณ์เชื่อมต่อแล้ว แต่ไม่รายงานเปอร์เซ็นต์แบตเตอรี่ผ่าน Android");
+                              call.resolve(ret);
+                              return;
+                          }
+                          ret.put("connected", !activeNames.isEmpty());
+                          if (!activeNames.isEmpty()) ret.put("name", activeNames.get(0));
+                          ret.put("detail", activeNames.isEmpty() ? "ยังไม่พบหูฟังหรือลำโพง Bluetooth ที่เชื่อมต่อ" : "Android ไม่สามารถจับคู่ข้อมูลแบตเตอรี่กับอุปกรณ์นี้ได้");
+                      }
+                  } catch (SecurityException e) {
+                      ret.put("permissionRequired", true);
+                      ret.put("detail", "ต้องอนุญาตสิทธิ์อุปกรณ์ใกล้เคียง");
+                  } catch (Throwable t) {
+                      Log.w(TAG, "getBluetoothBatteryLevel failed", t);
+                      ret.put("detail", "อ่านข้อมูลแบตเตอรี่ Bluetooth ไม่สำเร็จ");
+                  }
+                  call.resolve(ret);
+              }
+
               @PluginMethod
               public void getDeviceVolume(PluginCall call) {
                   int pct = 70;
@@ -1552,6 +1643,7 @@ jobs:
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
               "android.permission.POST_NOTIFICATIONS",
+              "android.permission.BLUETOOTH_CONNECT",
           ]
           for perm in perms:
               tag = '<uses-permission android:name="' + perm + '" />'
