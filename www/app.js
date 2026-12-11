@@ -493,14 +493,24 @@ renderAdjustmentStatus();
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
       const signal=active&&values.some(v=>Number(v)>=2);
+      const nativeError=String(result?.captureError||"").trim();
+      const nativeFailed=result?.captureStatus==="error";
       drawMusicSpectrum(values,signal);
-      setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
-      if(!active && Date.now()-captureStartedAt < 8000){
-        setMusicStatus("กำลังเริ่มระบบจับเสียง...");
-      } else if(!active){
+      if(nativeFailed){
         capturePolling=false;clearTimeout(captureTimer);
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
-        setMusicStatus("เริ่มจับเสียงไม่สำเร็จ ลองกดเริ่มอีกครั้ง");
+        setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
+      } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
+        setMusicStatus("ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง");
+      } else {
+        setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
+        if(!active && Date.now()-captureStartedAt < 8000){
+          setMusicStatus("กำลังเริ่มระบบจับเสียง...");
+        } else if(!active){
+          capturePolling=false;clearTimeout(captureTimer);
+          $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+          setMusicStatus("ระบบจับเสียงหยุดทำงาน • ลองเริ่มใหม่");
+        }
       }
     } catch(err) {
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
