@@ -410,6 +410,9 @@
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
       const signal=active&&values.some(v=>Number(v)>=2);
+      playbackSpectrumValues=values.slice(0,7);
+      playbackSpectrumActive=signal;
+      drawCurve();
       drawMusicSpectrum(values,signal);
       setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
       if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
@@ -438,6 +441,7 @@
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
+    playbackSpectrumValues=[];playbackSpectrumActive=false;drawCurve();
     drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
