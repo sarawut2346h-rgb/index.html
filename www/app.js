@@ -526,6 +526,90 @@ renderAdjustmentStatus();
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
 
+  let nowPlayingTimer = null, nowPlayingBusy = false;
+  function setNowPlayingVisible(visible) {
+    const enabled = !!visible;
+    const toggle = $("nowPlayingToggle");
+    if (toggle) toggle.checked = enabled;
+    const row = document.querySelector("#nowPlayingCard .now-playing-row");
+    const status = $("nowPlayingStatus");
+    const state = $("nowPlayingState");
+    if (row) row.hidden = !enabled;
+    if (status && !enabled) status.textContent = "ปิดการแสดงข้อมูลเพลงแล้ว";
+    if (state && !enabled) state.textContent = "ปิดอยู่";
+    try { localStorage.setItem("no12-now-playing-enabled", enabled ? "1" : "0"); } catch (_) {}
+    if (enabled) {
+      if (nowPlayingTimer) clearInterval(nowPlayingTimer);
+      refreshNowPlaying();
+      nowPlayingTimer = setInterval(refreshNowPlaying, 1800);
+    } else if (nowPlayingTimer) {
+      clearInterval(nowPlayingTimer);
+      nowPlayingTimer = null;
+    }
+  }
+
+  async function refreshNowPlaying() {
+    if (nowPlayingBusy || !$("nowPlayingToggle")?.checked) return;
+    const plugin = getPlugin();
+    if (!plugin?.getNowPlaying) {
+      if ($("nowPlayingStatus")) $("nowPlayingStatus").textContent = "ฟังก์ชันนี้ใช้งานผ่าน APK Android";
+      return;
+    }
+    nowPlayingBusy = true;
+    try {
+      const info = await plugin.getNowPlaying();
+      const permissionBtn = $("nowPlayingPermissionBtn");
+      if (permissionBtn) permissionBtn.hidden = !!info.permissionGranted;
+      if (!info.permissionGranted) {
+        $("nowPlayingTitle").textContent = "ต้องอนุญาตก่อนใช้งาน";
+        $("nowPlayingArtist").textContent = "เปิดสิทธิ์การเข้าถึงการแจ้งเตือนของ No12";
+        $("nowPlayingApp").textContent = "ไม่บันทึกเสียงหรืออ่านข้อความแชต";
+        $("nowPlayingStatus").textContent = "ยังไม่ได้รับอนุญาตจาก Android";
+        $("nowPlayingState").textContent = "รออนุญาต";
+      } else if (info.hasMedia && (info.title || info.appName)) {
+        $("nowPlayingTitle").textContent = info.title || "กำลังเล่นสื่อ";
+        $("nowPlayingArtist").textContent = [info.artist, info.album].filter(Boolean).join(" • ") || "ไม่มีข้อมูลศิลปิน";
+        $("nowPlayingApp").textContent = info.appName || info.packageName || "แอปที่กำลังเล่น";
+        $("nowPlayingStatus").textContent = info.playing ? "กำลังเล่นสื่ออยู่" : "พบสื่อในเครื่อง";
+        $("nowPlayingState").textContent = info.playing ? "PLAYING" : "PAUSED";
+      } else {
+        $("nowPlayingTitle").textContent = "ยังไม่มีเพลงหรือคลิปที่กำลังเล่น";
+        $("nowPlayingArtist").textContent = "เปิดเพลงหรือวิดีโอในแอปที่รองรับ";
+        $("nowPlayingApp").textContent = "ชื่อแอปจะแสดงเมื่อมี Media Session";
+        $("nowPlayingStatus").textContent = "กำลังรอข้อมูลจาก Android";
+        $("nowPlayingState").textContent = "ว่าง";
+      }
+    } catch (err) {
+      console.warn("[No12] Now Playing refresh failed", err);
+      if ($("nowPlayingStatus")) $("nowPlayingStatus").textContent = "อ่านข้อมูล Media Session ไม่สำเร็จ";
+    } finally {
+      nowPlayingBusy = false;
+    }
+  }
+
+  function setupNowPlaying() {
+    const toggle = $("nowPlayingToggle");
+    const permissionBtn = $("nowPlayingPermissionBtn");
+    if (!toggle || !permissionBtn) return;
+    let saved = "1";
+    try { saved = localStorage.getItem("no12-now-playing-enabled") ?? "1"; } catch (_) {}
+    toggle.checked = saved !== "0";
+    toggle.addEventListener("change", () => setNowPlayingVisible(toggle.checked));
+    permissionBtn.addEventListener("click", async () => {
+      const plugin = getPlugin();
+      if (!plugin?.openNotificationAccessSettings) {
+        notify("ต้องติดตั้ง APK Android รุ่นที่รองรับ");
+        return;
+      }
+      try { await plugin.openNotificationAccessSettings(); }
+      catch (err) { console.warn("[No12] Notification access settings failed", err); }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && toggle.checked) refreshNowPlaying();
+    });
+    setNowPlayingVisible(toggle.checked);
+  }
+
   function init() {
     restore();renderThemes();renderPresets();renderBands();
     // Wire the special animated color-mode controls and restore the saved selection.
@@ -573,6 +657,7 @@ renderAdjustmentStatus();
       }).catch(err=>console.warn("[No12] Could not read device volume",err));
     }
 
+    setupNowPlaying();
     updatePower();applyAudioSettings();renderAdjustmentStatus();
     if(!getPlugin()) $("sessionStatusText").textContent="No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
   }
