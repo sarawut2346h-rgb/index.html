@@ -75,7 +75,9 @@
       b.querySelector("span:last-child").textContent = name;
       b.addEventListener("click", () => setTheme(id)); host.appendChild(b);
     });
-    const savedTheme = localStorage.getItem("no12-theme") || "flame";\n    setTheme(themes.some(t => t[0] === savedTheme) ? savedTheme : "flame");\n    setAppearance(localStorage.getItem("no12-mode") || "dark");
+    const savedTheme = localStorage.getItem("no12-theme") || "flame";
+    setTheme(themes.some(t => t[0] === savedTheme) ? savedTheme : "flame");
+    setAppearance(localStorage.getItem("no12-mode") || "dark");
   }
 
   function renderBands() {
@@ -473,7 +475,9 @@ renderAdjustmentStatus();
   }
 
   function init() {
-    restore();renderThemes();renderPresets();renderBands();\n    $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));\n    $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
+    restore();renderThemes();renderPresets();renderBands();
+    $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));
+    $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
     $("powerToggleBtn").addEventListener("click",()=>{enabled=!enabled;updatePower();applyAudioSettings();});
     $("resetEqBtn").addEventListener("click",()=>applyPreset("Flat"));
