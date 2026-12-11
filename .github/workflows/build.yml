@@ -665,11 +665,18 @@ jobs:
 
               private static short bandLevel(Equalizer eq, short band, double[] gains, short[] range) {
                   if (gains == null || gains.length == 0) return 0;
-                  double hz = eq.getCenterFreq(band) / 1000.0;
-                  double pos = Math.log(Math.max(hz, 30.0) / 30.0) / Math.log(16000.0 / 30.0);
+                  // Match the app's 31-band logarithmic axis (20 Hz–20 kHz).
+                  // Interpolate between adjacent EQ points instead of rounding to a possibly wrong band.
+                  double hz = Math.max(20.0, Math.min(20000.0, eq.getCenterFreq(band) / 1000.0));
+                  double pos = Math.log(hz / 20.0) / Math.log(20000.0 / 20.0);
                   pos = Math.max(0.0, Math.min(1.0, pos));
-                  int idx = (int) Math.round(pos * (gains.length - 1));
-                  double g = gains[Math.max(0, Math.min(gains.length - 1, idx))];
+                  double index = pos * (gains.length - 1);
+                  int lo = (int) Math.floor(index);
+                  int hi = Math.min(gains.length - 1, lo + 1);
+                  double t = index - lo;
+                  double a = gains[Math.max(0, Math.min(gains.length - 1, lo))];
+                  double b = gains[Math.max(0, Math.min(gains.length - 1, hi))];
+                  double g = a * (1.0 - t) + b * t;
                   if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
                   int mb = (int) Math.round(g * 100.0);
                   return (short) Math.max(range[0], Math.min(range[1], mb));
