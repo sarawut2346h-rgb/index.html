@@ -552,7 +552,7 @@ jobs:
           set -e
           [ -f "package.json" ] || npm init -y
           npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "No12 Equalizer",\n  "webDir": "www"\n}\n' > capacitor.config.json
+          printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "Thanadon Eq Pro",\n  "webDir": "www"\n}\n' > capacitor.config.json
           [ -d "android" ] || npx cap add android
           npx cap sync android
 
