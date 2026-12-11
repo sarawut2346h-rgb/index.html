@@ -316,7 +316,7 @@
     const points=[];
     for(let i=0;i<7;i++){
       const raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
-      spectrumSmooth[i]=spectrumSmooth[i]*.68+raw*.32;
+      spectrumSmooth[i]=spectrumSmooth[i]+(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?.52:.24);
       const x=left+(i/6)*plotW;
       const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
       points.push({x,y});
@@ -358,7 +358,7 @@
       const result=await plugin.getVisualizerData();
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
-      const signal=active&&values.some(v=>Number(v)>=5);
+      const signal=active&&values.some(v=>Number(v)>=2);
       drawMusicSpectrum(values,signal);
       setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
       if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
