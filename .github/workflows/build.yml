@@ -883,7 +883,6 @@ jobs:
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
-          JAVA_EOF
 
           cat << 'JAVA_EOF' > "$PKG/No12AudioPlugin.java"
           package com.no12.equalizer;
