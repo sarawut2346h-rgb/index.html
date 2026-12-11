@@ -849,7 +849,7 @@ jobs:
           package com.no12.equalizer;
           import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
           public class No12PlaybackCaptureService extends Service {
-            private static volatile int[] bins=new int[7]; private static volatile boolean active=false; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
+            private static volatile int[] bins=new int[24]; private static volatile boolean active=false; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
             public static int[] spectrum(){return bins.clone();} public static boolean isActive(){return active;}
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","No12 Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
@@ -936,7 +936,7 @@ jobs:
               }
               if(recorder==r){active=false;running=false;try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[7];}
+            private void stopCapture(){running=false;active=false;AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
