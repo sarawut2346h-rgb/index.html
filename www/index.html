@@ -1446,55 +1446,18 @@
 
   
 
-    /* Standalone audio sliders reuse the same vertical mixer fader geometry as EQ bands */
-    .app-page[data-page="1"] #micGainSlider,
-    .app-page[data-page="1"] #subCutoffSlider,
-    .app-page[data-page="1"] #subGainSlider {
-      -webkit-appearance:none !important; appearance:none !important;
-      writing-mode:vertical-lr !important; direction:rtl !important;
-      display:block !important; box-sizing:border-box !important;
-      width:38px !important; min-width:38px !important;
-      height:142px !important; min-height:142px !important;
-      margin:2px auto 4px !important; padding:0 !important;
-      border:0 !important; border-radius:0 !important;
-      background:transparent !important;
-      accent-color:var(--accent-primary); cursor:grab; touch-action:pan-x;
-    }
-    .app-page[data-page="1"] #micGainSlider::-webkit-slider-runnable-track,
-    .app-page[data-page="1"] #subCutoffSlider::-webkit-slider-runnable-track,
-    .app-page[data-page="1"] #subGainSlider::-webkit-slider-runnable-track {
-      width:5px !important; border-radius:5px !important;
-      background:linear-gradient(90deg,#080d13,#34414b,#080d13) !important;
-      border:1px solid rgba(255,255,255,.13) !important;
-    }
-    .app-page[data-page="1"] #micGainSlider::-webkit-slider-thumb,
-    .app-page[data-page="1"] #subCutoffSlider::-webkit-slider-thumb,
-    .app-page[data-page="1"] #subGainSlider::-webkit-slider-thumb {
-      -webkit-appearance:none !important; appearance:none !important;
-      width:29px !important; height:19px !important; margin:0 !important;
-      transform:translateX(-14px) !important; border-radius:4px !important;
-      background:linear-gradient(180deg,#d8e1e6,#687782 48%,#26333c 52%,#9aa9b2) !important;
-      border:1px solid #101820 !important;
-      box-shadow:0 2px 5px rgba(0,0,0,.85),inset 0 1px 1px rgba(255,255,255,.8) !important;
-    }
-    .app-page[data-page="1"] #micGainSlider::-moz-range-track,
-    .app-page[data-page="1"] #subCutoffSlider::-moz-range-track,
-    .app-page[data-page="1"] #subGainSlider::-moz-range-track {
-      width:5px !important; border-radius:5px !important;
-      background:linear-gradient(90deg,#080d13,#34414b,#080d13) !important;
-      border:1px solid rgba(255,255,255,.13) !important;
-    }
-    .app-page[data-page="1"] #micGainSlider::-moz-range-thumb,
-    .app-page[data-page="1"] #subCutoffSlider::-moz-range-thumb,
-    .app-page[data-page="1"] #subGainSlider::-moz-range-thumb {
-      width:27px !important; height:17px !important;
-      transform:translateX(-14px) !important; border-radius:4px !important;
-      background:linear-gradient(180deg,#d8e1e6,#687782 48%,#26333c 52%,#9aa9b2) !important;
-      border:1px solid #101820 !important; box-shadow:0 2px 5px rgba(0,0,0,.85) !important;
-    }
-    .app-page[data-page="1"] #micGainSlider:active,
-    .app-page[data-page="1"] #subCutoffSlider:active,
-    .app-page[data-page="1"] #subGainSlider:active { cursor:grabbing; }
+
+    /* Audio tool faders reuse the actual EQ band-card structure */
+    .tool-fader-stage { display:flex; justify-content:center; align-items:center; width:100%; padding:10px 0 8px; }
+    .tool-fader-row { display:flex; justify-content:center; align-items:stretch; gap:12px; width:100%; padding:10px 0 4px; }
+    .tool-band-col { flex:0 0 72px; min-height:230px; }
+    .tool-band-col .v-slider-wrap { width:100%; height:154px; }
+    .tool-band-col input[type="range"].v-slider { width:38px; height:142px; }
+    .tool-fader-compact { width:auto; padding:0; }
+    .tool-fader-compact .tool-band-col { flex-basis:66px; min-height:210px; }
+    .tool-fader-compact .v-slider-wrap { height:138px; }
+    .tool-fader-compact input[type="range"].v-slider { height:126px; }
+    .tool-band-col .band-freq { font-size:.65rem; }
 
 </style>
 </head>
@@ -1595,7 +1558,15 @@
           <span class="ctrl-name">MIC LEVEL • ปรับเสียงไมโครโฟน</span>
           <span class="ctrl-val" id="micGainValue">100%</span>
         </div>
-        <input class="h-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+        <div class="tool-fader-stage">
+          <div class="band-col tool-band-col">
+            <div class="band-val" id="micGainCardValue">100%</div>
+            <div class="v-slider-wrap">
+              <input class="v-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+            </div>
+            <div class="band-freq">MIC</div>
+          </div>
+        </div>
         <div class="section-note">ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด</div>
         <div class="music-actions" style="margin-top:10px;">
           <button class="mini-btn accent" id="startMicMonitorBtn" type="button">เปิดไมโครโฟน</button>
@@ -1619,7 +1590,15 @@
       </div>
       <div class="spectrum-tools">
         <button class="mini-btn" id="spectrumVisibilityBtn" type="button" aria-pressed="true">ซ่อนคลื่นเสียง</button>
-        <label class="spectrum-sensitivity" for="spectrumSensitivity"><span>ความแรงคลื่น</span><input id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8"><strong id="spectrumSensitivityValue">1.8×</strong></label>
+        <div class="tool-fader-stage tool-fader-compact">
+          <div class="band-col tool-band-col">
+            <div class="band-val" id="spectrumSensitivityValue">1.8×</div>
+            <div class="v-slider-wrap">
+              <input class="v-slider" id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความแรงคลื่นเสียง">
+            </div>
+            <div class="band-freq">SENS</div>
+          </div>
+        </div>
       </div>
       <div class="action-row">
         <div class="section-note" id="musicCaptureHint">กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ</div>
@@ -1803,20 +1782,21 @@
             </label>
           </div>
 
-          <div style="margin-bottom: 8px;">
-            <div class="ctrl-top" style="margin-bottom: 2px;">
-              <span class="section-note">จุดตัดความถี่ (Cutoff Hz)</span>
-              <span class="ctrl-val" id="subCutoffVal">80 Hz</span>
+          <div class="tool-fader-row">
+            <div class="band-col tool-band-col">
+              <div class="band-val" id="subCutoffVal">80 Hz</div>
+              <div class="v-slider-wrap">
+                <input class="v-slider" id="subCutoffSlider" type="range" min="40" max="120" step="5" value="80" aria-label="จุดตัดความถี่ซับวูฟเฟอร์">
+              </div>
+              <div class="band-freq">CUTOFF</div>
             </div>
-            <input class="h-slider" id="subCutoffSlider" type="range" min="40" max="120" step="5" value="80" />
-          </div>
-
-          <div>
-            <div class="ctrl-top" style="margin-bottom: 2px;">
-              <span class="section-note">ระดับแรงขับซับวูฟเฟอร์</span>
-              <span class="ctrl-val" id="subGainVal">+0.0 dB</span>
+            <div class="band-col tool-band-col">
+              <div class="band-val" id="subGainVal">+0.0 dB</div>
+              <div class="v-slider-wrap">
+                <input class="v-slider" id="subGainSlider" type="range" min="0" max="12" step="0.5" value="0" aria-label="ระดับแรงขับซับวูฟเฟอร์">
+              </div>
+              <div class="band-freq">SUB GAIN</div>
             </div>
-            <input class="h-slider" id="subGainSlider" type="range" min="0" max="12" step="0.5" value="0" />
           </div>
         </div>
       </section>
