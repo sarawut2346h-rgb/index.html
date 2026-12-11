@@ -837,72 +837,113 @@
       min-height: 18px;
     }
 
-    /* Soft, diffused club LED glow: no hard rectangular outline */
-    @property --no12-edge-angle {
-      syntax: "<angle>";
-      inherits: false;
-      initial-value: 0deg;
+    /* Special color modes: full-interface cinematic palettes, not just a moving border */
+    body[data-special="rainbow"] {
+      --accent-primary:#ff4fd8; --accent-secondary:#38e8ff; --accent-highlight:#b8ff5a;
+      --border-strong:rgba(255,79,216,.55);
+      --glow-1:rgba(255,55,190,.22); --glow-2:rgba(35,220,255,.18);
+      --shadow-glow:0 0 30px rgba(255,65,210,.28);
+      background:linear-gradient(125deg,#090b1d,#17102d 34%,#071d2a 68%,#180d25);
+      background-size:220% 220%;
+      animation:prismBackdrop 18s ease-in-out infinite alternate;
     }
-    body::after {
-      content:"";
-      position:fixed;
-      inset:-7px;
-      z-index:10000;
-      pointer-events:none;
-      padding:11px;
-      opacity:0;
-      background:conic-gradient(from var(--no12-edge-angle),
-        #ff1744 0deg,#ff9100 42deg,#ffee00 82deg,#00e676 124deg,
-        #00e5ff 166deg,#2979ff 208deg,#d500f9 250deg,#ff1744 300deg,#ff1744 360deg);
-      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-      -webkit-mask-composite:xor;
-      mask-composite:exclude;
-      filter:blur(9px);
+    body[data-special="aurora"] {
+      --accent-primary:#48f5c5; --accent-secondary:#8c78ff; --accent-highlight:#b6fff0;
+      --border-strong:rgba(72,245,197,.48);
+      --glow-1:rgba(35,240,190,.2); --glow-2:rgba(125,90,255,.2);
+      --shadow-glow:0 0 30px rgba(50,235,190,.24);
+      background:linear-gradient(145deg,#041a20,#0b1831 42%,#1b1031 76%,#062522);
+      background-size:220% 220%;
+      animation:auroraBackdrop 22s ease-in-out infinite alternate;
     }
-    body[data-special="rainbow"]::after {
-      opacity:.72;
-      animation:no12EdgeChase 2.4s linear infinite,no12EdgeFlash 1.1s ease-in-out infinite;
-      filter:blur(9px) drop-shadow(0 0 10px #ff35c8) drop-shadow(0 0 20px #00e5ff);
+    body[data-special="neon"] {
+      --accent-primary:#00eaff; --accent-secondary:#ff3ca6; --accent-highlight:#d7ff35;
+      --border-strong:rgba(0,234,255,.56);
+      --glow-1:rgba(0,210,255,.2); --glow-2:rgba(255,35,160,.18);
+      --shadow-glow:0 0 32px rgba(0,220,255,.3);
+      background:linear-gradient(135deg,#050b18,#10152c 48%,#200d27);
+      background-size:180% 180%;
+      animation:neonBackdrop 16s ease-in-out infinite alternate;
     }
-    body[data-special="aurora"]::after {
-      opacity:.62;
-      background:conic-gradient(from var(--no12-edge-angle),
-        #00ffc8,#3978ff,#a855f7,#ff55c8,#00ffc8);
-      animation:no12EdgeChase 7s linear infinite,no12AuroraEdge 3.5s ease-in-out infinite alternate;
-      filter:blur(11px) drop-shadow(0 0 12px #00ffc8) drop-shadow(0 0 24px #635bff);
+    body[data-special] { background-attachment:fixed; }
+    body[data-special] .app-shell { position:relative; z-index:1; }
+    body[data-special]::before {
+      content:""; position:fixed; inset:-18%; z-index:0; pointer-events:none;
+      opacity:.7; filter:blur(48px); transform:translateZ(0);
     }
-    body[data-special="neon"]::after {
-      opacity:.72;
-      background:conic-gradient(from var(--no12-edge-angle),
-        #00e5ff 0deg,#00e5ff 55deg,#ff00a8 95deg,#ff00a8 155deg,
-        #b6ff00 205deg,#b6ff00 255deg,#00e5ff 315deg,#00e5ff 360deg);
-      animation:no12EdgeChase 1.7s linear infinite,no12EdgeFlash .9s ease-in-out infinite;
-      filter:blur(9px) drop-shadow(0 0 10px #00e5ff) drop-shadow(0 0 22px #ff00a8);
-    }
-    @keyframes no12EdgeChase { to { --no12-edge-angle:360deg; } }
-    @keyframes no12EdgeFlash { 0%,100%{opacity:.48} 50%{opacity:.82} }
-    @keyframes no12AuroraEdge { from{filter:blur(11px) drop-shadow(0 0 8px #00ffc8)} to{filter:blur(11px) drop-shadow(0 0 17px #8b5cf6)} }
-    /* Special animated color modes */
-    body::before, body::after { content:""; position:fixed; inset:0; pointer-events:none; opacity:0; z-index:9998; }
     body[data-special="rainbow"]::before {
-      opacity:.20;
-      background:linear-gradient(112deg,transparent 0%,rgba(255,0,90,0) 25%,rgba(255,0,90,.65) 35%,rgba(255,190,0,.65) 42%,rgba(0,255,140,.65) 49%,rgba(0,170,255,.65) 56%,rgba(160,70,255,.65) 63%,transparent 74%);
-      background-size:220% 100%; mix-blend-mode:screen; animation:no12RainbowRun 5s linear infinite;
+      background:
+        radial-gradient(ellipse at 12% 18%,rgba(255,55,180,.34),transparent 34%),
+        radial-gradient(ellipse at 82% 24%,rgba(30,210,255,.3),transparent 36%),
+        radial-gradient(ellipse at 55% 88%,rgba(160,85,255,.3),transparent 38%),
+        radial-gradient(ellipse at 20% 78%,rgba(180,255,70,.18),transparent 30%);
+      animation:prismClouds 16s ease-in-out infinite alternate;
     }
     body[data-special="aurora"]::before {
-      opacity:.26;
-      background:radial-gradient(ellipse at 10% 15%,rgba(0,255,190,.34),transparent 38%),radial-gradient(ellipse at 85% 70%,rgba(80,80,255,.34),transparent 42%),radial-gradient(ellipse at 55% 5%,rgba(255,50,170,.24),transparent 35%);
-      filter:blur(24px); background-size:140% 140%; animation:no12AuroraFlow 8s ease-in-out infinite alternate;
+      background:
+        radial-gradient(ellipse at 8% 25%,rgba(0,255,190,.34),transparent 38%),
+        radial-gradient(ellipse at 78% 18%,rgba(80,105,255,.34),transparent 42%),
+        radial-gradient(ellipse at 62% 82%,rgba(220,65,255,.24),transparent 38%);
+      animation:auroraClouds 19s ease-in-out infinite alternate;
     }
-    body[data-special="neon"] .glass-card { animation:no12NeonPulse 3.2s ease-in-out infinite alternate; }
-    body[data-special="neon"] .brand-mark, body[data-special="neon"] .power-btn, body[data-special="neon"] .theme-btn.active { animation:no12NeonGlow 2s ease-in-out infinite alternate; }
-    @keyframes no12RainbowRun { from{background-position:100% 0} to{background-position:-120% 0} }
-    @keyframes no12AuroraFlow { from{background-position:0% 0%;transform:translate3d(-2%,0,0) scale(1)} to{background-position:100% 100%;transform:translate3d(2%,1%,0) scale(1.04)} }
-    @keyframes no12NeonPulse { from{box-shadow:0 8px 24px rgba(0,220,255,.08),0 0 0 rgba(255,0,170,0)} to{box-shadow:0 8px 28px rgba(255,0,170,.16),0 0 18px rgba(0,220,255,.12)} }
-    @keyframes no12NeonGlow { from{filter:drop-shadow(0 0 2px rgba(0,220,255,.35))} to{filter:drop-shadow(0 0 9px rgba(255,0,170,.75))} }
-    /* Keep user-selected special light effects animated even when system reduced-motion is enabled. */
+    body[data-special="neon"]::before {
+      background:
+        radial-gradient(ellipse at 0% 30%,rgba(0,220,255,.25),transparent 32%),
+        radial-gradient(ellipse at 100% 20%,rgba(255,0,145,.27),transparent 34%),
+        radial-gradient(ellipse at 55% 100%,rgba(160,50,255,.22),transparent 38%);
+      animation:neonClouds 13s ease-in-out infinite alternate;
+    }
+    body[data-special] .glass-card {
+      backdrop-filter:blur(24px) saturate(155%);
+      -webkit-backdrop-filter:blur(24px) saturate(155%);
+      border-color:color-mix(in srgb,var(--accent-primary) 30%,var(--border-subtle));
+      box-shadow:0 12px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.075),0 0 22px color-mix(in srgb,var(--accent-primary) 9%,transparent);
+      transition:border-color .35s ease,box-shadow .35s ease,background .35s ease;
+    }
+    body[data-special] .brand-mark,
+    body[data-special] .power-btn,
+    body[data-special] .seg-btn.active,
+    body[data-special] .preset-chip.active,
+    body[data-special] .theme-btn.active {
+      box-shadow:0 0 0 1px color-mix(in srgb,var(--accent-primary) 25%,transparent),0 0 22px color-mix(in srgb,var(--accent-primary) 28%,transparent),inset 0 1px 0 rgba(255,255,255,.22);
+    }
+    body[data-special] .band-col,
+    body[data-special] .ctrl-item,
+    body[data-special] .adjustment-row,
+    body[data-special] .stat-box {
+      border-color:color-mix(in srgb,var(--accent-primary) 22%,var(--border-subtle));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 5px 18px rgba(0,0,0,.12);
+    }
+    body[data-special] .v-slider-wrap {
+      border-color:color-mix(in srgb,var(--accent-primary) 35%,rgba(190,211,224,.13));
+      box-shadow:inset 0 2px 9px rgba(0,0,0,.75),0 0 12px color-mix(in srgb,var(--accent-primary) 14%,transparent);
+    }
+    body[data-special] input[type="range"]:not(.v-slider)::-webkit-slider-thumb {
+      border-color:var(--accent-primary);
+      box-shadow:0 2px 7px rgba(0,0,0,.7),0 0 13px color-mix(in srgb,var(--accent-primary) 55%,transparent),inset 0 1px 1px rgba(255,255,255,.9);
+    }
+    body[data-special] input[type="range"].v-slider::-webkit-slider-thumb {
+      border-color:var(--accent-primary);
+      box-shadow:0 2px 6px rgba(0,0,0,.85),0 0 13px color-mix(in srgb,var(--accent-primary) 48%,transparent),inset 0 1px 1px rgba(255,255,255,.8);
+    }
+    body[data-special] .music-spectrum-box {
+      border-color:color-mix(in srgb,var(--accent-primary) 52%,var(--border-subtle));
+      box-shadow:inset 0 0 30px color-mix(in srgb,var(--accent-primary) 12%,transparent),0 0 24px color-mix(in srgb,var(--accent-primary) 15%,transparent);
+    }
+    body[data-special="rainbow"] .section-title { text-shadow:0 0 16px rgba(255,80,210,.38); }
+    body[data-special="aurora"] .section-title { text-shadow:0 0 16px rgba(70,245,195,.32); }
+    body[data-special="neon"] .section-title { text-shadow:0 0 16px rgba(0,230,255,.42); }
+    @keyframes prismBackdrop { 0%{background-position:0% 0%} 100%{background-position:100% 100%} }
+    @keyframes auroraBackdrop { 0%{background-position:0% 20%} 100%{background-position:100% 80%} }
+    @keyframes neonBackdrop { 0%{background-position:0% 50%} 100%{background-position:100% 50%} }
+    @keyframes prismClouds { from{transform:translate3d(-2%,-1%,0) rotate(-3deg) scale(1)} to{transform:translate3d(2%,2%,0) rotate(4deg) scale(1.08)} }
+    @keyframes auroraClouds { from{transform:translate3d(-3%,1%,0) skewY(-3deg) scale(1)} to{transform:translate3d(3%,-2%,0) skewY(3deg) scale(1.1)} }
+    @keyframes neonClouds { from{transform:translate3d(-2%,0,0) scale(.98)} to{transform:translate3d(2%,1%,0) scale(1.08)} }
+    @media(prefers-reduced-motion:reduce) {
+      body[data-special] { animation:none; }
+      body[data-special]::before { animation:none; }
+    }
 
-  
     /* Now Playing: polished mini-player; accent follows the source app */
     #nowPlayingCard{--np-accent:var(--accent-primary);--np-accent-2:var(--accent-secondary);position:relative;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--np-accent) 19%,transparent),transparent 58%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--np-accent-2) 13%,transparent),transparent 55%),var(--bg-card);border-color:color-mix(in srgb,var(--np-accent) 42%,var(--border-subtle));transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
     #nowPlayingCard::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--np-accent),var(--np-accent-2));box-shadow:0 0 18px var(--np-accent);pointer-events:none}
@@ -1299,9 +1340,9 @@
         <div class="section-note">เลือกได้ 3 แบบ</div>
       </div>
       <div class="theme-strip special-mode-strip" id="specialModeStrip">
-        <button class="theme-btn" type="button" data-special-mode="rainbow"><span class="theme-swatch" style="background:linear-gradient(135deg,red,orange,yellow,lime,cyan,blue,violet)"></span><span>Rainbow Run</span></button>
-        <button class="theme-btn" type="button" data-special-mode="aurora"><span class="theme-swatch" style="background:linear-gradient(135deg,#00ffc8,#456bff,#e45aff)"></span><span>Aurora Flow</span></button>
-        <button class="theme-btn" type="button" data-special-mode="neon"><span class="theme-swatch" style="background:linear-gradient(135deg,#00e5ff,#ff2a85)"></span><span>Neon Pulse</span></button>
+        <button class="theme-btn" type="button" data-special-mode="rainbow"><span class="theme-swatch" style="background:linear-gradient(135deg,red,orange,yellow,lime,cyan,blue,violet)"></span><span>Prism Spectrum</span></button>
+        <button class="theme-btn" type="button" data-special-mode="aurora"><span class="theme-swatch" style="background:linear-gradient(135deg,#00ffc8,#456bff,#e45aff)"></span><span>Aurora Atmosphere</span></button>
+        <button class="theme-btn" type="button" data-special-mode="neon"><span class="theme-swatch" style="background:linear-gradient(135deg,#00e5ff,#ff2a85)"></span><span>Cyberpunk Neon</span></button>
         <button class="theme-btn" type="button" data-special-mode="off"><span class="theme-swatch" style="background:linear-gradient(135deg,#64748b,#cbd5e1)"></span><span>ปิดเอฟเฟกต์</span></button>
       </div>
     </section>
