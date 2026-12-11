@@ -809,6 +809,118 @@ renderAdjustmentStatus();
     window.addEventListener("pageshow", refreshAudioOutputStatus);
   }
 
+
+  // Microphone monitor: microphone audio is routed only through this app's gain stage.
+  let micStream = null, micContext = null, micSource = null, micGainNode = null;
+  let micGainPercent = 100;
+  function updateMicGainUI() {
+    const slider = $("micGainSlider"), value = $("micGainValue");
+    if (slider) slider.value = String(micGainPercent);
+    if (value) value.textContent = micGainPercent + "%";
+    if (micGainNode && micContext) micGainNode.gain.setTargetAtTime(micGainPercent / 100, micContext.currentTime, 0.035);
+  }
+  async function startMicMonitor() {
+    const status = $("micMonitorStatus"), start = $("startMicMonitorBtn"), stop = $("stopMicMonitorBtn");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (status) status.textContent = "อุปกรณ์นี้ไม่รองรับการรับเสียงไมค์ใน WebView";
+      return;
+    }
+    try {
+      if (micStream) return;
+      if (status) status.textContent = "กำลังขออนุญาตไมโครโฟน…";
+      micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      micContext = new AudioCtx();
+      if (micContext.state === "suspended") await micContext.resume();
+      micSource = micContext.createMediaStreamSource(micStream);
+      micGainNode = micContext.createGain();
+      micGainNode.gain.value = micGainPercent / 100;
+      micSource.connect(micGainNode);
+      micGainNode.connect(micContext.destination);
+      if (status) status.textContent = "กำลังส่งเสียงไมค์ผ่านแอป";
+      if (start) start.disabled = true;
+      if (stop) stop.disabled = false;
+      notify("เปิดไมโครโฟนแล้ว • ควรใช้หูฟังเพื่อป้องกันเสียงหวีด");
+    } catch (err) {
+      console.warn("[Thanadon] Microphone monitor failed", err);
+      if (micStream) micStream.getTracks().forEach(track => track.stop());
+      micStream = null; micSource = null; micGainNode = null;
+      if (status) status.textContent = err?.name === "NotAllowedError" ? "ไม่ได้รับอนุญาตใช้ไมโครโฟน" : "เปิดไมโครโฟนไม่สำเร็จ";
+    }
+  }
+  async function stopMicMonitor() {
+    if (micSource) { try { micSource.disconnect(); } catch (_) {} }
+    if (micGainNode) { try { micGainNode.disconnect(); } catch (_) {} }
+    if (micStream) micStream.getTracks().forEach(track => track.stop());
+    micStream = null; micSource = null; micGainNode = null;
+    if (micContext) { try { await micContext.close(); } catch (_) {} }
+    micContext = null;
+    if ($("micMonitorStatus")) $("micMonitorStatus").textContent = "ปิดอยู่";
+    if ($("startMicMonitorBtn")) $("startMicMonitorBtn").disabled = false;
+    if ($("stopMicMonitorBtn")) $("stopMicMonitorBtn").disabled = true;
+  }
+  function setupMicMonitor() {
+    try { micGainPercent = Math.max(0, Math.min(200, Number(localStorage.getItem("thanadon-mic-gain") ?? 100))); } catch (_) { micGainPercent = 100; }
+    updateMicGainUI();
+    $("micGainSlider")?.addEventListener("input", event => {
+      micGainPercent = Math.max(0, Math.min(200, Number(event.target.value) || 0));
+      updateMicGainUI();
+      try { localStorage.setItem("thanadon-mic-gain", String(micGainPercent)); } catch (_) {}
+    });
+    $("startMicMonitorBtn")?.addEventListener("click", startMicMonitor);
+    $("stopMicMonitorBtn")?.addEventListener("click", stopMicMonitor);
+    document.addEventListener("visibilitychange", () => { if (document.hidden && micStream) stopMicMonitor(); });
+  }
+
+  let bluetoothBatteryTimer = null, bluetoothBatteryBusy = false;
+  async function refreshBluetoothBattery() {
+    const name = $("bluetoothBatteryName"), value = $("bluetoothBatteryValue");
+    const detail = $("bluetoothBatteryDetail"), bar = $("bluetoothBatteryBar");
+    const plugin = getPlugin();
+    if (!name || !value || !detail || !bar) return;
+    if (!plugin?.getBluetoothBatteryLevel) {
+      name.textContent = "ต้องใช้ APK Android รุ่นใหม่";
+      value.textContent = "—%";
+      detail.textContent = "ฟังก์ชันอ่านแบตเตอรี่ Bluetooth ยังไม่พร้อมใช้งานในรุ่นนี้";
+      return;
+    }
+    if (bluetoothBatteryBusy) return;
+    bluetoothBatteryBusy = true;
+    try {
+      const result = await plugin.getBluetoothBatteryLevel();
+      if (result?.permissionRequired) {
+        name.textContent = "ต้องอนุญาตสิทธิ์อุปกรณ์ใกล้เคียง";
+        value.textContent = "—%";
+        detail.textContent = "กดตรวจแบตเตอรี่อีกครั้งและอนุญาต Bluetooth";
+        bar.style.width = "0%";
+      } else if (Number.isFinite(Number(result?.percent)) && Number(result.percent) >= 0) {
+        const pct = Math.max(0, Math.min(100, Number(result.percent)));
+        name.textContent = result.name || "อุปกรณ์ Bluetooth";
+        value.textContent = pct + "%";
+        detail.textContent = result.supported ? "ระดับแบตเตอรี่ที่อุปกรณ์รายงาน" : "ไม่สามารถยืนยันระดับแบตเตอรี่ได้";
+        bar.style.width = pct + "%";
+      } else {
+        name.textContent = result?.connected ? (result.name || "เชื่อมต่อ Bluetooth") : "ยังไม่พบอุปกรณ์ Bluetooth";
+        value.textContent = "—%";
+        detail.textContent = result?.detail || "อุปกรณ์นี้อาจไม่รองรับการรายงานเปอร์เซ็นต์แบตเตอรี่";
+        bar.style.width = "0%";
+      }
+    } catch (err) {
+      console.warn("[Thanadon] Bluetooth battery read failed", err);
+      name.textContent = "อ่านแบตเตอรี่ไม่สำเร็จ";
+      value.textContent = "—%";
+      detail.textContent = "ตรวจสอบสิทธิ์อุปกรณ์ใกล้เคียงหรือเชื่อมต่อ Bluetooth ใหม่";
+      bar.style.width = "0%";
+    } finally { bluetoothBatteryBusy = false; }
+  }
+  function setupBluetoothBatteryMonitor() {
+    $("refreshBluetoothBatteryBtn")?.addEventListener("click", refreshBluetoothBattery);
+    refreshBluetoothBattery();
+    if (bluetoothBatteryTimer) clearInterval(bluetoothBatteryTimer);
+    bluetoothBatteryTimer = setInterval(() => { if (!document.hidden) refreshBluetoothBattery(); }, 15000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshBluetoothBattery(); });
+  }
+
   function setupNowPlaying() {
     const toggle = $("nowPlayingToggle");
     const permissionBtn = $("nowPlayingPermissionBtn");
@@ -841,6 +953,8 @@ renderAdjustmentStatus();
     try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}
     try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
+    setupMicMonitor();
+    setupBluetoothBatteryMonitor();
     restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
