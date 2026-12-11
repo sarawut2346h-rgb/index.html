@@ -153,6 +153,7 @@
 
   let playbackSpectrumValues = [];
   let playbackSpectrumActive = false;
+  const spectrumBandCenters = Array.from({length:24},(_,i)=>20*Math.pow(20000/20,(i+0.5)/24));
   function drawCurve() {
     const canvas = $("eqCurveCanvas"); if (!canvas) return;
     const rect = canvas.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1);
@@ -205,7 +206,7 @@
     if(playbackSpectrumActive&&playbackSpectrumValues.length){
       // Native capture currently supplies seven real frequency-band levels.
       // Interpolate those measured bands on a logarithmic 20 Hz–20 kHz axis.
-      const centers=[53,153,348,700,1556,3850,8306];
+      const centers=spectrumBandCenters;
       const spectrumAtHz=hz=>{
         const logHz=Math.log(Math.max(20,Math.min(20000,hz)));
         if(logHz<=Math.log(centers[0]))return Number(playbackSpectrumValues[0])||0;
@@ -366,7 +367,7 @@
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
     const now=performance.now(),count=48,minHz=20,maxHz=20000;
     const source=Array.isArray(values)?values:[];
-    const bandCenters=[53,153,348,700,1556,3850,8306];
+    const bandCenters=spectrumBandCenters;
     const sampleAtHz=(hz)=>{
       if(!source.length)return 0;
       const x=Math.log(Math.max(minHz,Math.min(maxHz,hz)));
@@ -436,7 +437,7 @@
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
       const signal=active&&values.some(v=>Number(v)>=2);
-      playbackSpectrumValues=values.slice(0,7);
+      playbackSpectrumValues=values.slice(0,24);
       playbackSpectrumActive=signal;
       drawCurve();
       drawMusicSpectrum(values,signal);
