@@ -875,9 +875,9 @@ jobs:
             // 24 logarithmically spaced spectrum bands for a smooth mixer-style display.
             // Each bar integrates FFT energy across its own frequency range.
             private void read(AudioRecord r,int rate){
-              final int size=2048;
+              final int size=4096;
               final int bandCount=24;
-              final double minHz=30.0,maxHz=12000.0;
+              final double minHz=20.0,maxHz=20000.0;
               final double[] low=new double[bandCount],high=new double[bandCount];
               for(int b=0;b<bandCount;b++){
                 low[b]=minHz*Math.pow(maxHz/minHz,(double)b/bandCount);
