@@ -461,7 +461,7 @@
 
     .curve-box {
       width: 100%;
-      height: 150px;
+      height: 190px;
       border-radius: var(--radius-lg);
       background: linear-gradient(180deg, rgba(10, 14, 22, 0.9), rgba(7, 9, 14, 0.96));
       border: 1px solid var(--border-subtle);
@@ -474,6 +474,10 @@
       height: 100%;
       display: block;
     }
+    .curve-legend{display:flex;gap:16px;flex-wrap:wrap;margin:-3px 0 12px;color:var(--text-secondary);font-size:.72rem}
+    .curve-legend span{display:inline-flex;align-items:center;gap:6px}
+    .curve-legend i{display:inline-block;width:18px;height:3px;border-radius:9px;background:var(--accent-primary)}
+    .curve-legend .spectrum-key{background:var(--accent-secondary)}
 
     .bands-scroll {
       display: flex;
@@ -809,12 +813,16 @@
     <!-- Frequency Curve & Sliders -->
     <section class="glass-card">
       <div class="section-head">
-        <div class="section-title">กราฟการตอบสนองความถี่ &amp; แถบปรับเกน (-12 dB ถึง +12 dB)</div>
-        <div class="section-note">เลื่อนซ้าย-ขวาเพื่อดูทุกความถี่</div>
+        <div class="section-title">กราฟ EQ Response + Live Spectrum</div>
+        <div class="section-note">EQ เปลี่ยนตามค่าที่ปรับ • Spectrum อิงสัญญาณที่จับได้</div>
       </div>
 
       <div class="curve-box">
-        <canvas id="eqCurveCanvas"></canvas>
+        <canvas id="eqCurveCanvas" role="img" aria-label="เส้นตอบสนอง EQ และสเปกตรัมเสียงสด"></canvas>
+      </div>
+      <div class="curve-legend">
+        <span><i></i> EQ Response • dB</span>
+        <span><i class="spectrum-key"></i> Live Spectrum • ระดับสัมพัทธ์</span>
       </div>
 
       <div class="bands-scroll" id="bandsContainer"></div>
