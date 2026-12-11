@@ -865,13 +865,17 @@
     </section>
 
 
-    <!-- Theme Selector (24 Themes) -->
+    <!-- Theme Selector (collapsed by default) -->
     <section class="glass-card">
       <div class="section-head" style="margin-bottom: 10px;">
-        <div class="section-title">เลือกสีธีม (24 สี)</div>
-        <div class="topbar-controls"><div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div><div class="section-note" id="activeThemeLabel">ธีม: No12 Flame</div></div>
+        <div class="section-title">เลือกสีธีม</div>
+        <div class="topbar-controls">
+          <div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div>
+          <div class="section-note" id="activeThemeLabel">ธีม: No12 Flame</div>
+          <button class="mini-btn accent" id="toggleThemeStripBtn" type="button" aria-expanded="false" aria-controls="themeStrip">แสดงสีธีม</button>
+        </div>
       </div>
-      <div class="theme-strip" id="themeStrip"></div>
+      <div class="theme-strip" id="themeStrip" hidden></div>
     </section>
 
 
@@ -1126,6 +1130,19 @@
       button.textContent = show ? "ซ่อนสถานะ" : "กดเพื่อแสดงสถานะ";
       button.setAttribute("aria-expanded", String(show));
       if (mode) mode.textContent = show ? "กำลังแสดงค่าปัจจุบัน" : "กดเพื่อแสดงสถานะ";
+    });
+  })();
+</script>
+<script>
+  (() => {
+    const button = document.getElementById("toggleThemeStripBtn");
+    const themes = document.getElementById("themeStrip");
+    if (!button || !themes) return;
+    button.addEventListener("click", () => {
+      const show = themes.hidden;
+      themes.hidden = !show;
+      button.textContent = show ? "ซ่อนสีธีม" : "แสดงสีธีม";
+      button.setAttribute("aria-expanded", String(show));
     });
   })();
 </script>
