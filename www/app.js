@@ -37,15 +37,22 @@
   let subEnabled = false;
 
   let bassProfile = "off", bassProfileAmount = 50;
-  const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม"};
+  const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม",sub:"ซับนุ่มลึก"};
   function bassProfileGainAtHz(hz) {
     if (bassProfile === "off" || bassProfileAmount <= 0) return 0;
     const amount = bassProfileAmount / 100;
     const octave = Math.log2(hz);
     if (bassProfile === "deep") {
-      // Deep sub-bass shelf: strongest below 60 Hz, gently tapering into upper bass.
+      // Deep bass: broad, controlled emphasis centered at 42 Hz.
       const d = (octave - Math.log2(42)) / 0.78;
       return 8 * amount * Math.exp(-0.5 * d * d);
+    }
+    if (bassProfile === "sub") {
+      // Soft subwoofer contour: warm 20–120 Hz band, centered at 48 Hz.
+      // Gently restrain infrasonic content below 24 Hz and avoid muddy upper bass.
+      const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(48)) / 0.68, 2));
+      const infra = Math.exp(-0.5 * Math.pow((octave - Math.log2(20)) / 0.42, 2));
+      return amount * (5.5 * body - 2.0 * infra);
     }
     // Soft bass: rounded mid-bass emphasis with a small sub-rumble restraint.
     const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(92)) / 0.82, 2));
@@ -66,10 +73,11 @@
     if($("bassProfileDescription"))$("bassProfileDescription").textContent=
       bassProfile==="deep"?"เน้นแรงปะทะและย่านต่ำลึก ประมาณ 20–100 Hz":
       bassProfile==="soft"?"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":
+      bassProfile==="sub"?"ซับนุ่มลึก 20–120 Hz • อิ่มนุ่มที่ 48 Hz ลดแรงสั่นต่ำกว่า 24 Hz และคุมย่านบวม":
       "เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก";
   }
   function setBassProfile(mode) {
-    bassProfile=["deep","soft"].includes(mode)?mode:"off";
+    bassProfile=["deep","soft","sub"].includes(mode)?mode:"off";
     updateBassProfileUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
   }
   function setBassProfileAmount(value) {
@@ -310,7 +318,7 @@ renderAdjustmentStatus();
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
-      bassProfile=["deep","soft"].includes(s.bassProfile)?s.bassProfile:"off";
+      bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
