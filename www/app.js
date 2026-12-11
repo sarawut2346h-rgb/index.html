@@ -52,7 +52,7 @@
     const item = themes.find(t => t[0] === name);
     $("activeThemeLabel").textContent = "ธีม: " + (item?.[1] || "No12 Flame");
     localStorage.setItem("no12-theme", name);
-    drawCurve();
+
   }
   function renderThemes() {
     const host = $("themeStrip"); host.innerHTML = "";
@@ -154,85 +154,6 @@
   let playbackSpectrumValues = [];
   let playbackSpectrumActive = false;
   const spectrumBandCenters = Array.from({length:24},(_,i)=>20*Math.pow(20000/20,(i+0.5)/24));
-  function drawCurve() {
-    const canvas = $("eqCurveCanvas"); if (!canvas) return;
-    const rect = canvas.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1);
-    if (rect.width < 2 || rect.height < 2) return;
-    canvas.width = Math.max(1, Math.floor(rect.width*dpr)); canvas.height = Math.max(1, Math.floor(rect.height*dpr));
-    const ctx = canvas.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=34,right=30,top=15,bottom=25;
-    const plotW=w-left-right,plotH=h-top-bottom;
-    ctx.clearRect(0,0,w,h);
-    const xForHz=hz=>left+(Math.log10(Math.max(20,Math.min(20000,hz))/20)/3)*plotW;
-    const yForDb=db=>top+(12-Math.max(-12,Math.min(12,db)))/24*plotH;
-    const yForLevel=v=>top+(1-Math.max(0,Math.min(100,v))/100)*plotH;
-    ctx.font="9px system-ui,sans-serif";ctx.textBaseline="middle";
-    [-12,-6,0,6,12].forEach(db=>{
-      const y=yForDb(db);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);
-      ctx.strokeStyle=db===0?"rgba(255,255,255,.34)":"rgba(180,195,215,.12)";ctx.lineWidth=db===0?1.3:1;ctx.stroke();
-      ctx.fillStyle="rgba(190,202,220,.72)";ctx.textAlign="right";ctx.fillText((db>0?"+":"")+db,left-7,y);
-    });
-    [20,100,1000,10000,20000].forEach(hz=>{
-      const x=xForHz(hz);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+plotH);
-      ctx.strokeStyle="rgba(180,195,215,.09)";ctx.lineWidth=1;ctx.stroke();
-      ctx.fillStyle="rgba(190,202,220,.72)";ctx.textAlign="center";ctx.textBaseline="top";
-      ctx.fillText(hz>=1000?(hz/1000)+"k":String(hz),x,top+plotH+6);
-    });
-    const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
-    const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
-    const eqPoints=[];
-    for(let i=0;i<=180;i++){
-      const hz=20*Math.pow(1000,i/180);
-      const gain=interpolateGain(hz);
-      eqPoints.push({x:xForHz(hz),y:yForDb(enabled?gain:0)});
-    }
-    const strokeSmooth=(points,color,width,glow)=>{
-      if(points.length<2)return;
-      ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
-      for(let i=1;i<points.length-1;i++){
-        const midX=(points[i].x+points[i+1].x)/2,midY=(points[i].y+points[i+1].y)/2;
-        ctx.quadraticCurveTo(points[i].x,points[i].y,midX,midY);
-      }
-      const last=points[points.length-1];ctx.lineTo(last.x,last.y);
-      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";
-      ctx.shadowColor=color;ctx.shadowBlur=glow;ctx.stroke();ctx.shadowBlur=0;
-    };
-    const fillPoints=eqPoints.concat([{x:left+plotW,y:yForDb(0)},{x:left,y:yForDb(0)}]);
-    ctx.beginPath();ctx.moveTo(fillPoints[0].x,fillPoints[0].y);
-    for(let i=1;i<fillPoints.length;i++)ctx.lineTo(fillPoints[i].x,fillPoints[i].y);
-    ctx.closePath();ctx.fillStyle="rgba(255,255,255,.035)";ctx.fill();
-    strokeSmooth(eqPoints,accent,2.6,8);
-    // Captured spectrum is shown independently on a relative-level axis; it is not EQ-compensated.
-    if(playbackSpectrumActive&&playbackSpectrumValues.length){
-      // Native capture currently supplies seven real frequency-band levels.
-      // Interpolate those measured bands on a logarithmic 20 Hz–20 kHz axis.
-      const centers=spectrumBandCenters;
-      const spectrumAtHz=hz=>{
-        const logHz=Math.log(Math.max(20,Math.min(20000,hz)));
-        if(logHz<=Math.log(centers[0]))return Number(playbackSpectrumValues[0])||0;
-        if(logHz>=Math.log(centers[centers.length-1]))return Number(playbackSpectrumValues[centers.length-1])||0;
-        for(let i=0;i<centers.length-1;i++){
-          const a=Math.log(centers[i]),b=Math.log(centers[i+1]);
-          if(logHz>=a&&logHz<=b){
-            const t=(logHz-a)/(b-a),v0=Number(playbackSpectrumValues[i])||0,v1=Number(playbackSpectrumValues[i+1])||0;
-            return v0+(v1-v0)*t;
-          }
-        }
-        return 0;
-      };
-      const points=[];
-      for(let i=0;i<=180;i++){
-        const hz=20*Math.pow(1000,i/180);
-        points.push({x:xForHz(hz),y:yForLevel(spectrumAtHz(hz))});
-      }
-      const gradient=ctx.createLinearGradient(0,top,0,top+plotH);
-      gradient.addColorStop(0,secondary);gradient.addColorStop(1,"rgba(34,211,238,.75)");
-      strokeSmooth(points,gradient,2,5);
-    }
-    ctx.textBaseline="alphabetic";ctx.textAlign="left";ctx.font="9px system-ui,sans-serif";
-    ctx.fillStyle=accent;ctx.fillText("EQ (dB)",left,10);
-    ctx.fillStyle=secondary;ctx.textAlign="right";ctx.fillText(playbackSpectrumActive?"Spectrum • ระดับสัมพัทธ์":"Spectrum • รอจับเสียง",w-right,10);
-  }
   function renderPresets() {
     const host=$("presetGrid");host.innerHTML="";
     Object.keys(presets).forEach(name=>{
@@ -439,7 +360,7 @@
       const signal=active&&values.some(v=>Number(v)>=2);
       playbackSpectrumValues=values.slice(0,24);
       playbackSpectrumActive=signal;
-      drawCurve();
+
       drawMusicSpectrum(values,signal);
       setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
       if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
@@ -468,7 +389,7 @@
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
-    playbackSpectrumValues=[];playbackSpectrumActive=false;drawCurve();
+
     drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
@@ -510,7 +431,7 @@
         if(Number.isFinite(pct)){$("deviceVolSlider").value=String(pct);$("deviceVolVal").textContent=pct+"%";persist();}
       }).catch(err=>console.warn("[No12] Could not read device volume",err));
     }
-    window.addEventListener("resize",drawCurve);
+
     updatePower();applyAudioSettings();renderAdjustmentStatus();
     if(!getPlugin()) $("sessionStatusText").textContent="No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
   }
