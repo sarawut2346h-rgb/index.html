@@ -747,6 +747,27 @@
       color: var(--accent-green);
       min-height: 18px;
     }
+
+    /* Special animated color modes */
+    body::before, body::after { content:""; position:fixed; inset:0; pointer-events:none; opacity:0; z-index:9998; }
+    body[data-special="rainbow"]::before {
+      opacity:.20;
+      background:linear-gradient(112deg,transparent 0%,rgba(255,0,90,0) 25%,rgba(255,0,90,.65) 35%,rgba(255,190,0,.65) 42%,rgba(0,255,140,.65) 49%,rgba(0,170,255,.65) 56%,rgba(160,70,255,.65) 63%,transparent 74%);
+      background-size:220% 100%; mix-blend-mode:screen; animation:no12RainbowRun 5s linear infinite;
+    }
+    body[data-special="aurora"]::before {
+      opacity:.26;
+      background:radial-gradient(ellipse at 10% 15%,rgba(0,255,190,.34),transparent 38%),radial-gradient(ellipse at 85% 70%,rgba(80,80,255,.34),transparent 42%),radial-gradient(ellipse at 55% 5%,rgba(255,50,170,.24),transparent 35%);
+      filter:blur(24px); background-size:140% 140%; animation:no12AuroraFlow 8s ease-in-out infinite alternate;
+    }
+    body[data-special="neon"] .glass-card { animation:no12NeonPulse 3.2s ease-in-out infinite alternate; }
+    body[data-special="neon"] .brand-mark, body[data-special="neon"] .power-btn, body[data-special="neon"] .theme-btn.active { animation:no12NeonGlow 2s ease-in-out infinite alternate; }
+    @keyframes no12RainbowRun { from{background-position:100% 0} to{background-position:-120% 0} }
+    @keyframes no12AuroraFlow { from{background-position:0% 0%;transform:translate3d(-2%,0,0) scale(1)} to{background-position:100% 100%;transform:translate3d(2%,1%,0) scale(1.04)} }
+    @keyframes no12NeonPulse { from{box-shadow:0 8px 24px rgba(0,220,255,.08),0 0 0 rgba(255,0,170,0)} to{box-shadow:0 8px 28px rgba(255,0,170,.16),0 0 18px rgba(0,220,255,.12)} }
+    @keyframes no12NeonGlow { from{filter:drop-shadow(0 0 2px rgba(0,220,255,.35))} to{filter:drop-shadow(0 0 9px rgba(255,0,170,.75))} }
+    @media (prefers-reduced-motion:reduce) { body[data-special]::before, body[data-special] .glass-card, body[data-special] .brand-mark, body[data-special] .power-btn, body[data-special] .theme-btn.active { animation:none !important; } }
+
   </style>
 </head>
 <body data-theme="flame">
@@ -806,6 +827,21 @@
         <div class="topbar-controls"><div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div><div class="section-note" id="activeThemeLabel">ธีม: No12 Flame</div></div>
       </div>
       <div class="theme-strip" id="themeStrip"></div>
+    </section>
+
+
+    <!-- Special animated color modes -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">โหมดสีพิเศษ • เอฟเฟกต์เคลื่อนไหว</div>
+        <div class="section-note">เลือกได้ 3 แบบ</div>
+      </div>
+      <div class="theme-strip special-mode-strip" id="specialModeStrip">
+        <button class="theme-btn" type="button" data-special-mode="rainbow"><span class="theme-swatch" style="background:linear-gradient(135deg,red,orange,yellow,lime,cyan,blue,violet)"></span><span>Rainbow Run</span></button>
+        <button class="theme-btn" type="button" data-special-mode="aurora"><span class="theme-swatch" style="background:linear-gradient(135deg,#00ffc8,#456bff,#e45aff)"></span><span>Aurora Flow</span></button>
+        <button class="theme-btn" type="button" data-special-mode="neon"><span class="theme-swatch" style="background:linear-gradient(135deg,#00e5ff,#ff2a85)"></span><span>Neon Pulse</span></button>
+        <button class="theme-btn" type="button" data-special-mode="off"><span class="theme-swatch" style="background:linear-gradient(135deg,#64748b,#cbd5e1)"></span><span>ปิดเอฟเฟกต์</span></button>
+      </div>
     </section>
 
     <!-- Band Mode & Presets -->
