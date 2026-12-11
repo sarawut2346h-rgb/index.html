@@ -87,13 +87,13 @@
           gains[frequencies.indexOf(nearest)] = v;
         }
         activePreset = "กำหนดเอง"; $("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
-        drawCurve(); syncNative(); persist(); renderAdjustmentStatus();
+syncNative(); persist(); renderAdjustmentStatus();
       });
       wrap.appendChild(slider);
       const label = document.createElement("div"); label.className = "band-freq"; label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
       col.append(val,wrap,label); host.appendChild(col);
     });
-    drawCurve(); renderAdjustmentStatus();
+renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
     let best = 0, dist = Infinity;
@@ -150,9 +150,6 @@
     });
     $("adjustmentStatusMode").textContent=enabled?"ค่าที่ตั้งอยู่ • EQ เปิด":"ค่าที่ตั้งอยู่ • EQ ปิด";
   }
-
-  let playbackSpectrumValues = [];
-  let playbackSpectrumActive = false;
   const spectrumBandCenters = Array.from({length:24},(_,i)=>20*Math.pow(20000/20,(i+0.5)/24));
   function renderPresets() {
     const host=$("presetGrid");host.innerHTML="";
@@ -358,9 +355,6 @@
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
       const signal=active&&values.some(v=>Number(v)>=2);
-      playbackSpectrumValues=values.slice(0,24);
-      playbackSpectrumActive=signal;
-
       drawMusicSpectrum(values,signal);
       setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
       if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
