@@ -66,6 +66,18 @@
     localStorage.setItem("no12-theme", name);
 
   }
+
+  function setSpecialMode(mode) {
+    const allowed = ["rainbow","aurora","neon"];
+    const selected = allowed.includes(mode) ? mode : "off";
+    if (selected === "off") delete document.body.dataset.special;
+    else document.body.dataset.special = selected;
+    document.querySelectorAll("[data-special-mode]").forEach(button => {
+      button.classList.toggle("active", button.dataset.specialMode === selected);
+    });
+    try { localStorage.setItem("no12-special-mode", selected); } catch (_) {}
+  }
+
   function renderThemes() {
     const host = $("themeStrip"); host.innerHTML = "";
     themes.forEach(([id,name,color]) => {
