@@ -382,6 +382,26 @@ renderAdjustmentStatus();
   }
   // Spectrum display controls: visibility and visual gain are saved locally.
   const spectrumCurve = new Array(48).fill(0);
+  let spectrumLatestValues = [];
+  let spectrumLatestSignal = false;
+  let spectrumRenderFrame = 0;
+  let spectrumLastFrameAt = 0;
+  function runSpectrumRenderFrame(timestamp) {
+    spectrumRenderFrame = 0;
+    if (!capturePolling || document.hidden || !spectrumVisible) return;
+    if (timestamp - spectrumLastFrameAt >= 33) {
+      spectrumLastFrameAt = timestamp;
+      drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
+    }
+    spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
+  }
+  function startSpectrumRender() {
+    if (!spectrumRenderFrame) spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
+  }
+  function stopSpectrumRender() {
+    if (spectrumRenderFrame) cancelAnimationFrame(spectrumRenderFrame);
+    spectrumRenderFrame = 0;
+  }
   let spectrumSensitivity = 1.8;
   let spectrumVisible = true;
   function setSpectrumVisible(visible){
@@ -522,9 +542,11 @@ renderAdjustmentStatus();
       const signal=active&&values.some(v=>Number(v)>=2);
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
-      drawMusicSpectrum(values,signal);
+      spectrumLatestValues = values;
+      spectrumLatestSignal = signal;
+      startSpectrumRender();
       if(nativeFailed){
-        capturePolling=false;clearTimeout(captureTimer);
+        capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
@@ -534,7 +556,7 @@ renderAdjustmentStatus();
         if(!active && Date.now()-captureStartedAt < 8000){
           setMusicStatus("กำลังเริ่มระบบจับเสียง...");
         } else if(!active){
-          capturePolling=false;clearTimeout(captureTimer);
+          capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
           $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
           setMusicStatus("ระบบจับเสียงหยุดทำงาน • ลองเริ่มใหม่");
         }
@@ -543,7 +565,7 @@ renderAdjustmentStatus();
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,100);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
