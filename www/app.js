@@ -320,8 +320,12 @@ renderAdjustmentStatus();
             }
           }
         }
-        // Apply the EQ's dB gain to the measured band level for the displayed response.
-        raw=Math.max(0,Math.min(100,raw*Math.pow(10,Math.max(-18,Math.min(18,eqDb))/20)));
+        // Make EQ changes clearly visible on the spectrum while preserving the measured signal shape.
+        // A 1.6x display sensitivity makes bass/mid/treble boosts and cuts easier to distinguish.
+        const visualEqDb=Math.max(-18,Math.min(18,eqDb))*1.6;
+        const inputLevelDb=-60+(raw/100)*60;
+        const responseDb=Math.max(-60,Math.min(0,inputLevelDb+visualEqDb));
+        raw=((responseDb+60)/60)*100;
       }
       if(hasSignal){
         const factor=raw>spectrumCurve[i]?0.48:0.2;
