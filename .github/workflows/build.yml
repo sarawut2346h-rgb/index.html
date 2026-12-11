@@ -888,7 +888,7 @@ jobs:
           import android.media.AudioManager;
           import android.media.audiofx.Visualizer;
           import android.media.projection.MediaProjectionManager;
-          import com.getcapacitor.ActivityResult;
+          import androidx.activity.result.ActivityResult;
           import com.getcapacitor.annotation.ActivityCallback;
           import android.os.Build;
           import android.util.Log;
@@ -923,14 +923,14 @@ jobs:
                       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { call.reject("ต้องใช้ Android 10 ขึ้นไป"); return; }
                       MediaProjectionManager mgr=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                       startActivityForResult(call,mgr.createScreenCaptureIntent(),"playbackCaptureResult");
-                  } catch(Throwable t){call.reject("เปิดหน้าขออนุญาตจับเสียงไม่ได้",t);}
+                  } catch(Throwable t){call.reject("เปิดหน้าขออนุญาตจับเสียงไม่ได้: "+t.getMessage());}
               }
               @ActivityCallback
               private void playbackCaptureResult(PluginCall call, ActivityResult result) {
                   if(call==null)return;
                   if(result==null||result.getResultCode()!=android.app.Activity.RESULT_OK||result.getData()==null){call.reject("ไม่ได้รับอนุญาตจับเสียง");return;}
                   try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.putExtra("resultCode",result.getResultCode());it.putExtra("projectionData",result.getData());if(Build.VERSION.SDK_INT>=26)getContext().startForegroundService(it);else getContext().startService(it);call.resolve(new JSObject());}
-                  catch(Throwable t){call.reject("เริ่มจับเสียงไม่สำเร็จ",t);}
+                  catch(Throwable t){call.reject("เริ่มจับเสียงไม่สำเร็จ: "+t.getMessage());}
               }
               @PluginMethod public void stopPlaybackCapture(PluginCall call){try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.setAction("STOP");getContext().startService(it);}catch(Throwable t){}call.resolve();}
 
