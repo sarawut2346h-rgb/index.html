@@ -90,13 +90,64 @@
       const label = document.createElement("div"); label.className = "band-freq"; label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
       col.append(val,wrap,label); host.appendChild(col);
     });
-    drawCurve();
+    drawCurve(); renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
     let best = 0, dist = Infinity;
     frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
     return gains[best] || 0;
   }
+  function renderAdjustmentStatus() {
+    const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
+    if(!summary||!bands||!controls)return;
+    const changed=gains.filter(v=>Math.abs(Number(v))>.001).length;
+    summary.innerHTML="";
+    [
+      ["EQ",enabled?"เปิด":"ปิด"],
+      ["พรีเซ็ต",activePreset],
+      ["แบนด์",bandCount+" ย่าน"],
+      ["ค่าที่เปลี่ยน",changed+" / 31"]
+    ].forEach(([label,value])=>{
+      const box=document.createElement("div");box.className="stat-box";
+      const l=document.createElement("div");l.className="stat-label";l.textContent=label;
+      const v=document.createElement("div");v.className="stat-num";v.textContent=value;
+      box.append(l,v);summary.appendChild(box);
+    });
+    bands.innerHTML="";
+    const grid=document.createElement("div");grid.className="adjustment-grid";
+    frequencies.forEach((freq,i)=>{
+      const value=Number(gains[i])||0, row=document.createElement("div");
+      row.className="adjustment-row"+(Math.abs(value)>.001?" changed":"");
+      const name=document.createElement("span");name.className="name";name.textContent=freq+" Hz";
+      const val=document.createElement("span");val.className="value";val.textContent=dbText(value);
+      row.append(name,val);grid.appendChild(row);
+    });
+    bands.appendChild(grid);
+    controls.innerHTML="";
+    const balance=Number($("balanceSlider").value);
+    const rows=[
+      ["Bass Boost",dbText($("bassBoostSlider").value)],
+      ["Mid Boost",dbText($("midBoostSlider").value)],
+      ["Treble Boost",dbText($("trebleBoostSlider").value)],
+      ["Preamp",dbText($("preampSlider").value)],
+      ["Master Gain",dbText($("masterGainSlider").value)],
+      ["Master Boost",dbText($("masterBoostSlider").value)],
+      ["Master รวม",dbText(Number($("masterGainSlider").value)+Number($("masterBoostSlider").value))],
+      ["Balance",balance===0?"กลาง (0%)":(balance<0?"ซ้าย ":"ขว ")+Math.abs(balance)+"%"],
+      ["Device Volume",$("deviceVolSlider").value+"%"],
+      ["Low-pass Blend",subEnabled?"เปิด":"ปิด"],
+      ["Sub Cutoff",$("subCutoffSlider").value+" Hz"],
+      ["Sub Gain",dbText($("subGainSlider").value)]
+    ];
+    rows.forEach(([label,value])=>{
+      const row=document.createElement("div");row.className="adjustment-row";
+      const name=document.createElement("span");name.className="name";name.textContent=label;
+      const val=document.createElement("span");val.className="value";val.textContent=value;
+      row.append(name,val);controls.appendChild(row);
+    });
+    $("adjustmentStatusMode").textContent=enabled?"ค่าที่ตั้งอยู่ • EQ เปิด":"ค่าที่ตั้งอยู่ • EQ ปิด";
+  }
+
   function drawCurve() {
     const canvas = $("eqCurveCanvas"); if (!canvas) return;
     const rect = canvas.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1);
@@ -120,7 +171,7 @@
   function applyPreset(name) {
     gains=presets[name].slice();activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
-    renderBands();renderPresets();syncNative();persist();notify("ใช้พรีเซ็ต "+name+" แล้ว");
+    renderBands();renderPresets();syncNative();persist();renderAdjustmentStatus();notify("ใช้พรีเซ็ต "+name+" แล้ว");
   }
   function setMode(n) {
     bandCount=Number(n);
@@ -150,12 +201,12 @@
     const b=$("powerToggleBtn");b.classList.toggle("off",!enabled);b.textContent=enabled?"ปิดใช้งาน EQ":"เปิดใช้งาน EQ";
     $("engineDot").classList.toggle("off",!enabled);
     $("engineModeLabel").textContent=enabled?"In-app EQ • ทดสอบในแอป":"EQ Bypassed";
-    syncNative();persist();
+    syncNative();persist();renderAdjustmentStatus();
   }
   function wireSlider(id,out,format) {
     const el=$(id);if(!el)return;
     const update=()=>{if($(out))$(out).textContent=format(Number(el.value));};
-    el.addEventListener("input",()=>{update();syncNative();persist();});
+    el.addEventListener("input",()=>{update();syncNative();persist();renderAdjustmentStatus();});
     update();
   }
 
@@ -225,7 +276,7 @@
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
-    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();});
+    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();renderAdjustmentStatus();});
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
     wireSlider("preampSlider","preampVal",dbText);wireSlider("masterGainSlider","masterGainVal",dbText);wireSlider("masterBoostSlider","masterBoostVal",dbText);
     wireSlider("balanceSlider","balanceVal",v=>v===0?"กลาง (0%)":(v<0?"ซ้าย ":"ขว ")+Math.abs(v)+"%");
@@ -253,7 +304,7 @@
       }).catch(err=>console.warn("[No12] Could not read device volume",err));
     }
     window.addEventListener("resize",drawCurve);
-    updatePower();applyAudioSettings();
+    updatePower();applyAudioSettings();renderAdjustmentStatus();
     if(!getPlugin()) $("sessionStatusText").textContent="No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
