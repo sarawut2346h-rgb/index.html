@@ -527,10 +527,10 @@ jobs:
               var btn=document.getElementById("no12-capture-btn"), status=document.getElementById("no12-beat-status");
               if(!btn||btn.dataset.bound)return;btn.dataset.bound="1";
               btn.addEventListener("click",async function(){
-                var p=getPlugin();if(!p||!p.startPlaybackCapture){if(status)status.textContent="ติดตั้ง APK รุ่นใหม่";return;}
-                btn.disabled=true;btn.textContent="กำลังขออนุญาต...";
-                try{await p.startPlaybackCapture();btn.textContent="จับเสียงแล้ว";if(status)status.textContent="กำลังวิเคราะห์เสียง";}
-                catch(e){btn.textContent="จับเสียงเพลง";if(status)status.textContent="ไม่ได้รับอนุญาต";}
+                var p=getPlugin();if(!p||!p.startMicCapture){if(status)status.textContent="ติดตั้ง APK รุ่นใหม่";return;}
+                btn.disabled=true;btn.textContent="กำลังเปิดไมค์...";
+                try{await p.startPlaybackCapture();btn.textContent="จับเสียงแล้ว";if(status)status.textContent="กำลังวิเคราะห์เสียงจากไมค์";}
+                catch(e){btn.textContent="จับเสียงผ่านไมค์";if(status)status.textContent="ไม่ได้รับอนุญาต";}
                 finally{btn.disabled=false;}
               });
             }
