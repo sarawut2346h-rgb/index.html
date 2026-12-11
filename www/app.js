@@ -686,6 +686,59 @@ renderAdjustmentStatus();
     }
   }
 
+  let audioOutputTimer = null, audioOutputBusy = false;
+  async function refreshAudioOutputStatus() {
+    const plugin = getPlugin();
+    const title = $("audioOutputTitle"), detail = $("audioOutputDetail");
+    const icon = $("audioOutputIcon"), indicator = $("audioOutputIndicator");
+    if (!title || !detail || !icon || !indicator) return;
+    if (!plugin?.getAudioOutputRoute) {
+      title.textContent = "ตรวจสอบได้ใน APK Android เท่านั้น";
+      detail.textContent = "ต้องใช้รุ่นที่ติดตั้งบน Android เพื่ออ่านอุปกรณ์เสียงจากระบบ";
+      icon.textContent = "📱"; indicator.classList.add("off");
+      return;
+    }
+    if (audioOutputBusy) return;
+    audioOutputBusy = true;
+    try {
+      const route = await plugin.getAudioOutputRoute();
+      const views = {
+        bluetooth: ["🎧", "เชื่อมต่อ Bluetooth"],
+        usb: ["🎛️", "ใช้อุปกรณ์ USB Audio"],
+        wired: ["🎧", "เชื่อมต่อหูฟัง / อุปกรณ์แบบสาย"],
+        hdmi: ["🔊", "เชื่อมต่อเอาต์พุต HDMI"],
+        speaker: ["📱", "ใช้ลำโพงมือถือ"],
+        unknown: ["❔", "ไม่สามารถตรวจสอบอุปกรณ์เสียงได้"]
+      };
+      const view = views[route?.kind] || views.unknown;
+      icon.textContent = view[0];
+      title.textContent = route?.label || view[1];
+      detail.textContent = route?.detail || (route?.connected ? "ตรวจพบอุปกรณ์เสียงภายนอก" : "ไม่พบอุปกรณ์เสียงภายนอก");
+      indicator.classList.toggle("off", route?.kind === "unknown");
+      const panel = $("audioOutputStatus");
+      if (panel) panel.dataset.outputKind = route?.kind || "unknown";
+    } catch (err) {
+      console.warn("[Thanadon] Audio output status failed", err);
+      title.textContent = "อ่านสถานะอุปกรณ์เสียงไม่สำเร็จ";
+      detail.textContent = "กำลังลองตรวจสอบใหม่อัตโนมัติ";
+      icon.textContent = "⚠️"; indicator.classList.add("off");
+    } finally {
+      audioOutputBusy = false;
+    }
+  }
+
+  function setupAudioOutputMonitor() {
+    refreshAudioOutputStatus();
+    if (audioOutputTimer) clearInterval(audioOutputTimer);
+    audioOutputTimer = setInterval(() => {
+      if (!document.hidden) refreshAudioOutputStatus();
+    }, 2500);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshAudioOutputStatus();
+    });
+    window.addEventListener("pageshow", refreshAudioOutputStatus);
+  }
+
   function setupNowPlaying() {
     const toggle = $("nowPlayingToggle");
     const permissionBtn = $("nowPlayingPermissionBtn");
@@ -767,6 +820,7 @@ renderAdjustmentStatus();
       }).catch(err=>console.warn("[No12] Could not read device volume",err));
     }
 
+    setupAudioOutputMonitor();
     setupNowPlaying();
     updatePower();applyAudioSettings();renderAdjustmentStatus();
     if(!getPlugin()) $("sessionStatusText").textContent="Thanadon DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
