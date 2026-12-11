@@ -84,7 +84,7 @@ jobs:
             <span class="no12-bar"></span><span class="no12-bar"></span><span class="no12-bar"></span>
             <span class="no12-bar"></span><span class="no12-bar"></span><span class="no12-bar"></span>
             <span class="no12-bar"></span>
-            <button id="no12-capture-btn" type="button">จับเสียงเพลง</button><span id="no12-beat-status">ยังไม่เริ่ม</span>
+            <button id="no12-capture-btn" type="button">จับเสียงผ่านไมค์</button><span id="no12-beat-status">ไมค์ยังไม่เริ่ม</span>
           </div>
           <script>
           (function(){
