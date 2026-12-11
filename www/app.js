@@ -98,6 +98,14 @@
     try { localStorage.setItem("no12-mode", safeMode); } catch (_) {}
   }
 
+  function setSurfaceMode(mode) {
+    const safeMode = mode === "liquid" ? "liquid" : "normal";
+    document.body.dataset.surface = safeMode;
+    $("normalSurfaceBtn")?.classList.toggle("active", safeMode === "normal");
+    $("liquidSurfaceBtn")?.classList.toggle("active", safeMode === "liquid");
+    try { localStorage.setItem("no12-surface", safeMode); } catch (_) {}
+  }
+
   function setTheme(name) {
     document.body.dataset.theme = name;
     document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === name));
@@ -695,6 +703,11 @@ renderAdjustmentStatus();
     let savedSpecialMode = "off";
     try { savedSpecialMode = localStorage.getItem("no12-special-mode") || "off"; } catch (_) {}
     setSpecialMode(savedSpecialMode);
+    $("normalSurfaceBtn")?.addEventListener("click", () => setSurfaceMode("normal"));
+    $("liquidSurfaceBtn")?.addEventListener("click", () => setSurfaceMode("liquid"));
+    let savedSurface = "normal";
+    try { savedSurface = localStorage.getItem("no12-surface") || "normal"; } catch (_) {}
+    setSurfaceMode(savedSurface);
     $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));
     $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
