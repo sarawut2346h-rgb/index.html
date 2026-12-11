@@ -10,7 +10,11 @@
     ["violet","Violet Synth","#a855f7"],["solar","Solar Gold","#facc15"],
     ["ocean","Ocean Blue","#3b82f6"],["mint","Mint Fresh","#34d399"],
     ["rose","Rose Pink","#fb7185"],["amethyst","Amethyst","#8b5cf6"],
-    ["ruby","Ruby Fire","#dc2626"],["arctic","Arctic Silver","#94a3b8"]
+    ["ruby","Ruby Fire","#dc2626"],["arctic","Arctic Silver","#94a3b8"],
+    ["ice","Glacier Ice","#38bdf8"],["lime","Electric Lime","#84cc16"],["copper","Copper Glow","#c08457"],
+    ["sapphire","Sapphire","#2563eb"],["berry","Wild Berry","#be185d"],["teal","Deep Teal","#0d9488"],
+    ["indigo","Indigo Night","#6366f1"],["coral","Coral Sunset","#fb7185"],["emerald","Emerald","#059669"],
+    ["lavender","Lavender Mist","#a78bfa"],["icefire","Ice & Fire","#06b6d4"],["mono","Monochrome","#e5e7eb"]
   ];
   const presets = {
     "Flat": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
@@ -46,6 +50,14 @@
     Promise.resolve(plugin.syncGlobalDsp(payload)).catch(err => console.warn("[No12] Native DSP unavailable", err));
   }
 
+  function setAppearance(mode) {
+    const safeMode = mode === "light" ? "light" : "dark";
+    document.body.dataset.mode = safeMode;
+    $("darkModeBtn")?.classList.toggle("active", safeMode === "dark");
+    $("lightModeBtn")?.classList.toggle("active", safeMode === "light");
+    try { localStorage.setItem("no12-mode", safeMode); } catch (_) {}
+  }
+
   function setTheme(name) {
     document.body.dataset.theme = name;
     document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === name));
@@ -63,7 +75,7 @@
       b.querySelector("span:last-child").textContent = name;
       b.addEventListener("click", () => setTheme(id)); host.appendChild(b);
     });
-    setTheme(localStorage.getItem("no12-theme") || "flame");
+    const savedTheme = localStorage.getItem("no12-theme") || "flame";\n    setTheme(themes.some(t => t[0] === savedTheme) ? savedTheme : "flame");\n    setAppearance(localStorage.getItem("no12-mode") || "dark");
   }
 
   function renderBands() {
@@ -461,7 +473,7 @@ renderAdjustmentStatus();
   }
 
   function init() {
-    restore();renderThemes();renderPresets();renderBands();
+    restore();renderThemes();renderPresets();renderBands();\n    $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));\n    $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
     $("powerToggleBtn").addEventListener("click",()=>{enabled=!enabled;updatePower();applyAudioSettings();});
     $("resetEqBtn").addEventListener("click",()=>applyPreset("Flat"));
