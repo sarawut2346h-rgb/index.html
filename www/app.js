@@ -266,8 +266,10 @@ renderAdjustmentStatus();
     if(dot)dot.classList.toggle("live",!!live);
   }
   const spectrumSmooth = new Array(48).fill(0);
-  const spectrumPeak = new Array(48).fill(0);
-  const spectrumPeakAt = new Array(48).fill(0);
+  const pulseHistory = new Array(112).fill(0);
+  let previousBassEnergy = 0;
+  let lastPulseAt = 0;
+  let pulseEnergy = 0;
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -278,87 +280,87 @@ renderAdjustmentStatus();
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=9,right=9,top=12,bottom=25;
-    const plotW=w-left-right,plotH=h-top-bottom;
+    const w=rect.width,h=rect.height,left=10,right=10,top=12,bottom=22;
+    const plotW=w-left-right,plotH=h-top-bottom,midY=top+plotH*.56;
     ctx.clearRect(0,0,w,h);
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
-    const now=performance.now(),count=48,minHz=20,maxHz=20000;
-    const source=Array.isArray(values)?values:[];
-    const bandCenters=spectrumBandCenters;
+    const now=performance.now(),source=Array.isArray(values)?values:[];
+    const centers=spectrumBandCenters;
     const sampleAtHz=(hz)=>{
       if(!source.length)return 0;
-      const x=Math.log(Math.max(minHz,Math.min(maxHz,hz)));
-      if(x<=Math.log(bandCenters[0]))return Math.max(0,Math.min(100,Number(source[0])||0));
-      if(x>=Math.log(bandCenters[bandCenters.length-1]))return Math.max(0,Math.min(100,Number(source[source.length-1])||0));
-      for(let j=0;j<bandCenters.length-1;j++){
-        const a=Math.log(bandCenters[j]),b=Math.log(bandCenters[j+1]);
-        if(x>=a&&x<=b){
-          const t=(x-a)/(b-a),v0=Number(source[j])||0,v1=Number(source[j+1])||0;
-          return Math.max(0,Math.min(100,v0*(1-t)+v1*t));
+      const x=Math.log(Math.max(20,Math.min(20000,hz)));
+      if(x<=Math.log(centers[0]))return Math.max(0,Math.min(100,Number(source[0])||0));
+      if(x>=Math.log(centers[centers.length-1]))return Math.max(0,Math.min(100,Number(source[source.length-1])||0));
+      for(let j=0;j<centers.length-1;j++){
+        const lo=Math.log(centers[j]),hi=Math.log(centers[j+1]);
+        if(x>=lo&&x<=hi){
+          const t=(x-lo)/(hi-lo);
+          return Math.max(0,Math.min(100,(Number(source[j])||0)*(1-t)+(Number(source[j+1])||0)*t));
         }
       }
       return 0;
     };
-    // Fine columns are interpolated from the real FFT bands; no synthetic motion is added.
-    ctx.lineWidth=1;ctx.strokeStyle="rgba(180,195,215,.12)";
-    for(let k=1;k<=3;k++){const y=top+plotH*k/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();}
-    const points=[];
-    for(let i=0;i<count;i++){
-      const hz=minHz*Math.pow(maxHz/minHz,(i+.5)/count);
-      let raw=hasSignal?sampleAtHz(hz):0;
-      if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
-        const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
-        const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
-        const eqDb=Math.max(-18,Math.min(18,Number(gains[idx])||0));
-        const sourceDb=(raw/100)*60-72;
-        raw=Math.max(0,Math.min(100,((sourceDb+eqDb+72)/60)*100));
-      }
-      const attack=.34,release=.13;
-      spectrumSmooth[i]+=(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?attack:release);
-      if(spectrumSmooth[i]>=spectrumPeak[i]){spectrumPeak[i]=spectrumSmooth[i];spectrumPeakAt[i]=now;}
-      else if(now-spectrumPeakAt[i]>520){spectrumPeak[i]=Math.max(spectrumSmooth[i],spectrumPeak[i]-.9);}
-      const x=left+(i/(count-1))*plotW;
-      const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
-      const peakY=top+plotH-(spectrumPeak[i]/100)*plotH;
-      points.push({x,y,peakY});
+    // Analyse the full captured spectrum; bass transients drive the heartbeat pulse.
+    let bass=0,lowMid=0,overall=0;
+    for(let i=0;i<source.length;i++){
+      const v=Math.max(0,Math.min(100,Number(source[i])||0));
+      const hz=centers[i]||20;
+      overall+=v;
+      if(hz>=35&&hz<=150)bass+=v;
+      else if(hz>150&&hz<=500)lowMid+=v;
     }
-    const smoothPath=(items)=>{
-      ctx.beginPath();ctx.moveTo(items[0].x,items[0].y);
-      for(let i=1;i<items.length-1;i++){
-        const mx=(items[i].x+items[i+1].x)/2;
-        const my=(items[i].y+items[i+1].y)/2;
-        ctx.quadraticCurveTo(items[i].x,items[i].y,mx,my);
+    bass/=Math.max(1,source.filter((_,i)=>centers[i]>=35&&centers[i]<=150).length);
+    lowMid/=Math.max(1,source.filter((_,i)=>centers[i]>150&&centers[i]<=500).length);
+    overall/=Math.max(1,source.length);
+    const bassLevel=hasSignal?Math.min(1,bass/62):0;
+    const rise=bassLevel-previousBassEnergy;
+    const kickThreshold=Math.max(.075,previousBassEnergy*.28);
+    const beatDetected=hasSignal&&bassLevel>.09&&rise>kickThreshold&&now-lastPulseAt>230;
+    if(beatDetected){lastPulseAt=now;pulseEnergy=Math.min(1,.48+bassLevel*.62+Math.max(0,rise)*.9);}
+    previousBassEnergy+=(bassLevel-previousBassEnergy)*.34;
+    pulseEnergy*=hasSignal?.91:.82;
+    const ambient=hasSignal?Math.min(.13,(overall+lowMid*.25)/650):0;
+    const pulse= Math.max(ambient,pulseEnergy);
+    pulseHistory.push(pulse);
+    if(pulseHistory.length>112)pulseHistory.shift();
+    ctx.lineWidth=1;ctx.strokeStyle="rgba(180,195,215,.13)";
+    ctx.setLineDash([3,6]);
+    ctx.beginPath();ctx.moveTo(left,midY);ctx.lineTo(w-right,midY);ctx.stroke();
+    ctx.setLineDash([]);
+    const points=[];
+    const beatShape=[0,.015,.025,.02,.035,.08,.22,.66,-.34,.12,.035,-.02,.11,.035,0];
+    for(let i=0;i<pulseHistory.length;i++){
+      let impulse=0;
+      for(let j=0;j<beatShape.length;j++){
+        const at=i-j;
+        if(at>=0)impulse=Math.max(impulse,pulseHistory[at]*beatShape[j]);
       }
-      const last=items[items.length-1];ctx.lineTo(last.x,last.y);
+      const activity=pulseHistory[i];
+      const x=left+(i/(pulseHistory.length-1))*plotW;
+      const y=midY-(activity*.10+impulse)*plotH*.78;
+      points.push({x,y});
+    }
+    const path=()=>{
+      ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+      for(let i=1;i<points.length-1;i++){
+        const mx=(points[i].x+points[i+1].x)/2;
+        const my=(points[i].y+points[i+1].y)/2;
+        ctx.quadraticCurveTo(points[i].x,points[i].y,mx,my);
+      }
+      const last=points[points.length-1];ctx.lineTo(last.x,last.y);
     };
-    const fillGradient=ctx.createLinearGradient(0,top,0,top+plotH);
-    fillGradient.addColorStop(0,accent);
-    fillGradient.addColorStop(.42,secondary);
-    fillGradient.addColorStop(1,"rgba(34,211,238,.025)");
-    smoothPath(points);
-    ctx.lineTo(left+plotW,top+plotH);ctx.lineTo(left,top+plotH);ctx.closePath();
-    ctx.fillStyle=fillGradient;ctx.globalAlpha=.32;ctx.fill();ctx.globalAlpha=1;
-    smoothPath(points);
-    ctx.strokeStyle=accent;ctx.lineWidth=2.2;ctx.lineJoin="round";ctx.lineCap="round";
-    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?12:3;ctx.stroke();ctx.shadowBlur=0;
-    // Peak-hold markers keep the analyzer readable without chunky bars.
-    points.forEach((p,i)=>{
-      if(spectrumPeak[i]>1){
-        ctx.beginPath();ctx.arc(p.x,p.peakY,1.15,0,Math.PI*2);
-        ctx.fillStyle=secondary;ctx.globalAlpha=.72;ctx.fill();ctx.globalAlpha=1;
-      }
-    });
-    ctx.beginPath();ctx.moveTo(left,top+plotH);ctx.lineTo(left+plotW,top+plotH);
-    ctx.strokeStyle="rgba(255,255,255,.22)";ctx.lineWidth=1;ctx.stroke();
-    ctx.fillStyle="rgba(190,202,220,.72)";ctx.textAlign="center";
-    ctx.textBaseline="top";ctx.font="9px system-ui,sans-serif";
-    [0,6,12,18,24,30,36,42,47].forEach(index=>{
-      const hz=minHz*Math.pow(maxHz/minHz,(index+.5)/count);
-      const label=hz>=1000?(hz/1000).toFixed(hz>=9500?0:1).replace(".0","")+"k":String(Math.round(hz));
-      const x=left+index*(barW+gap)+barW/2;
-      ctx.fillText(label,x,h-top+plotH+7);
-    });
+    const gradient=ctx.createLinearGradient(0,top,0,top+plotH);
+    gradient.addColorStop(0,accent);gradient.addColorStop(.55,secondary);gradient.addColorStop(1,"rgba(34,211,238,.2)");
+    path();ctx.strokeStyle=gradient;ctx.lineWidth=2.4;ctx.lineJoin="round";ctx.lineCap="round";
+    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?10:2;ctx.stroke();ctx.shadowBlur=0;
+    const last=points[points.length-1];
+    ctx.beginPath();ctx.arc(last.x,last.y,3,0,Math.PI*2);
+    ctx.fillStyle=hasSignal?secondary:"rgba(180,195,215,.45)";ctx.fill();
+    ctx.fillStyle="rgba(190,202,220,.72)";ctx.font="9px system-ui,sans-serif";
+    ctx.textAlign="left";ctx.textBaseline="bottom";
+    ctx.fillText("20 Hz — 20 kHz",left,h-4);
+    ctx.textAlign="right";ctx.fillText(beatDetected?"BEAT":"LIVE AUDIO",w-right,h-4);
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
