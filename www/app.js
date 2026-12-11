@@ -7,7 +7,10 @@
   const themes = [
     ["flame","No12 Flame","#ff6a2b"],["cyber","Cyber Neon","#00e5ff"],
     ["aurora","Aurora Pulse","#10b981"],["crimson","Crimson Drift","#f43f5e"],
-    ["violet","Violet Synth","#a855f7"],["solar","Solar Gold","#facc15"]
+    ["violet","Violet Synth","#a855f7"],["solar","Solar Gold","#facc15"],
+    ["ocean","Ocean Blue","#3b82f6"],["mint","Mint Fresh","#34d399"],
+    ["rose","Rose Pink","#fb7185"],["amethyst","Amethyst","#8b5cf6"],
+    ["ruby","Ruby Fire","#dc2626"],["arctic","Arctic Silver","#94a3b8"]
   ];
   const presets = {
     "Flat": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
