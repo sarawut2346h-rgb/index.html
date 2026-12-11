@@ -1258,6 +1258,79 @@ jobs:
               }
 
               @PluginMethod
+              public void getAudioOutputRoute(PluginCall call) {
+                  JSObject ret = new JSObject();
+                  org.json.JSONArray names = new org.json.JSONArray();
+                  String kind = "speaker";
+                  String label = "ลำโพงมือถือ";
+                  String detail = "ไม่พบอุปกรณ์เสียงภายนอก";
+                  boolean connected = false;
+                  try {
+                      Context ctx = getContext();
+                      AudioManager am = ctx == null ? null : (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am != null) {
+                          android.media.AudioDeviceInfo[] outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                          boolean bluetooth = false, usb = false, wired = false, hdmi = false;
+                          java.util.ArrayList<String> btNames = new java.util.ArrayList<>();
+                          java.util.ArrayList<String> usbNames = new java.util.ArrayList<>();
+                          java.util.ArrayList<String> wiredNames = new java.util.ArrayList<>();
+                          java.util.ArrayList<String> hdmiNames = new java.util.ArrayList<>();
+                          for (android.media.AudioDeviceInfo device : outputs) {
+                              int type = device.getType();
+                              String name = device.getProductName() == null ? "" : device.getProductName().toString().trim();
+                              if (name.isEmpty()) {
+                                  if (type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                                      || type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER) name = "อุปกรณ์ Bluetooth";
+                                  else if (type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE || type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET || type == android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY) name = "อุปกรณ์ USB";
+                                  else if (type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES || type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET) name = "หูฟังแบบสาย";
+                                  else if (type == android.media.AudioDeviceInfo.TYPE_HDMI || type == android.media.AudioDeviceInfo.TYPE_HDMI_ARC) name = "HDMI";
+                              }
+                              if (type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                                  || type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER) {
+                                  bluetooth = true; if (!name.isEmpty() && !btNames.contains(name)) btNames.add(name);
+                              } else if (type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE || type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+                                  || type == android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY) {
+                                  usb = true; if (!name.isEmpty() && !usbNames.contains(name)) usbNames.add(name);
+                              } else if (type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES || type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET
+                                  || type == android.media.AudioDeviceInfo.TYPE_LINE_ANALOG || type == android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL
+                                  || type == android.media.AudioDeviceInfo.TYPE_AUX_LINE) {
+                                  wired = true; if (!name.isEmpty() && !wiredNames.contains(name)) wiredNames.add(name);
+                              } else if (type == android.media.AudioDeviceInfo.TYPE_HDMI || type == android.media.AudioDeviceInfo.TYPE_HDMI_ARC) {
+                                  hdmi = true; if (!name.isEmpty() && !hdmiNames.contains(name)) hdmiNames.add(name);
+                              }
+                          }
+                          if (bluetooth) {
+                              kind = "bluetooth"; label = "เชื่อมต่อ Bluetooth"; connected = true;
+                              for (String n : btNames) names.put(n);
+                              detail = btNames.isEmpty() ? "ตรวจพบเอาต์พุต Bluetooth" : android.text.TextUtils.join(" • ", btNames);
+                          } else if (usb) {
+                              kind = "usb"; label = "อุปกรณ์ USB Audio"; connected = true;
+                              for (String n : usbNames) names.put(n);
+                              detail = usbNames.isEmpty() ? "ตรวจพบเอาต์พุต USB" : android.text.TextUtils.join(" • ", usbNames);
+                          } else if (wired) {
+                              kind = "wired"; label = "หูฟัง / เอาต์พุตแบบสาย"; connected = true;
+                              for (String n : wiredNames) names.put(n);
+                              detail = wiredNames.isEmpty() ? "ตรวจพบเอาต์พุตแบบสาย" : android.text.TextUtils.join(" • ", wiredNames);
+                          } else if (hdmi) {
+                              kind = "hdmi"; label = "เอาต์พุต HDMI"; connected = true;
+                              for (String n : hdmiNames) names.put(n);
+                              detail = hdmiNames.isEmpty() ? "ตรวจพบเอาต์พุต HDMI" : android.text.TextUtils.join(" • ", hdmiNames);
+                          }
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "getAudioOutputRoute failed", t);
+                      kind = "unknown"; label = "อ่านสถานะอุปกรณ์เสียงไม่ได้"; detail = "ลองเปิดแอปใหม่";
+                  }
+                  ret.put("kind", kind);
+                  ret.put("label", label);
+                  ret.put("detail", detail);
+                  ret.put("connected", connected);
+                  ret.put("devices", names);
+                  ret.put("checkedAt", System.currentTimeMillis());
+                  call.resolve(ret);
+              }
+
+              @PluginMethod
               public void getDeviceVolume(PluginCall call) {
                   int pct = 70;
                   try {
