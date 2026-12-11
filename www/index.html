@@ -818,6 +818,13 @@
     .music-status-dot{width:9px;height:9px;border-radius:50%;background:var(--text-muted)}
     .music-status-dot.live{background:var(--accent-green);box-shadow:0 0 10px var(--accent-green)}
     .music-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .audio-output-status{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:0 0 12px;border:1px solid var(--border-subtle);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary) 10%,transparent),rgba(255,255,255,.025))}
+    .audio-output-icon{width:38px;height:38px;display:grid;place-items:center;flex:0 0 38px;border-radius:12px;background:color-mix(in srgb,var(--accent-primary) 16%,transparent);font-size:20px}
+    .audio-output-copy{min-width:0;flex:1}
+    .audio-output-title{font-size:.82rem;font-weight:800;color:var(--text-primary)}
+    .audio-output-detail{font-size:.72rem;color:var(--text-secondary);margin-top:3px;overflow-wrap:anywhere}
+    .audio-output-indicator{width:9px;height:9px;border-radius:50%;background:var(--accent-green);box-shadow:0 0 9px var(--accent-green);flex:0 0 9px}
+    .audio-output-indicator.off{background:var(--text-muted);box-shadow:none}
     .spectrum-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:13px;background:color-mix(in srgb,var(--surface-card) 72%,transparent)}
     .spectrum-tools .mini-btn{min-width:108px}
     .spectrum-sensitivity{display:flex;align-items:center;gap:9px;flex:1;min-width:180px;color:var(--text-secondary);font-size:.76rem}
@@ -954,6 +961,14 @@
           <div class="section-note">วิเคราะห์เสียงดิจิทัลจากแอปที่อนุญาตให้แชร์เสียงภายในเครื่อง</div>
         </div>
         <div class="music-status"><span class="music-status-dot" id="musicStatusDot"></span><span id="musicStatusText">ยังไม่ได้เริ่มจับเสียง</span></div>
+      </div>
+      <div class="audio-output-status" id="audioOutputStatus" role="status" aria-live="polite">
+        <div class="audio-output-icon" id="audioOutputIcon" aria-hidden="true">📱</div>
+        <div class="audio-output-copy">
+          <div class="audio-output-title" id="audioOutputTitle">กำลังตรวจสอบอุปกรณ์เสียง…</div>
+          <div class="audio-output-detail" id="audioOutputDetail">ตรวจสอบลำโพงมือถือ, Bluetooth และอุปกรณ์ภายนอก</div>
+        </div>
+        <span class="audio-output-indicator off" id="audioOutputIndicator" aria-hidden="true"></span>
       </div>
       <div id="musicSpectrumVisual">
         <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
