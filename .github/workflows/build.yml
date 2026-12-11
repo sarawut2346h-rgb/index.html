@@ -966,6 +966,8 @@ jobs:
           })
           public class No12AudioPlugin extends Plugin {
               private static final String TAG = "No12Eq";
+              private final java.util.concurrent.ConcurrentHashMap<String, Integer> reportedBluetoothBattery = new java.util.concurrent.ConcurrentHashMap<>();
+              private android.content.BroadcastReceiver bluetoothBatteryReceiver;
               private Visualizer visualizer;
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
@@ -975,6 +977,30 @@ jobs:
               private static volatile int outputMixReadCount = 0;
               private static volatile double outputMixRms = 0.0;
               private static Boolean lastEnabled = null;
+
+              @Override
+              public void load() {
+                  super.load();
+                  try {
+                      android.content.IntentFilter filter = new android.content.IntentFilter("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED");
+                      bluetoothBatteryReceiver = new android.content.BroadcastReceiver() {
+                          @Override public void onReceive(Context context, Intent intent) {
+                              if (intent == null) return;
+                              try {
+                                  android.bluetooth.BluetoothDevice device = (android.bluetooth.BluetoothDevice) intent.getParcelableExtra("android.bluetooth.device.extra.DEVICE");
+                                  int level = intent.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1);
+                                  if (device != null && level >= 0 && level <= 100) {
+                                      reportedBluetoothBattery.put(device.getAddress().toUpperCase(java.util.Locale.US), level);
+                                  }
+                              } catch (Throwable t) { Log.w(TAG, "Bluetooth battery broadcast parse failed", t); }
+                          }
+                      };
+                      if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(bluetoothBatteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                      else getContext().registerReceiver(bluetoothBatteryReceiver, filter);
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Bluetooth battery receiver unavailable", t);
+                  }
+              }
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
                   try {
@@ -1391,13 +1417,17 @@ jobs:
                               ret.put("connected", true);
                               ret.put("name", deviceName);
                               try {
-                                  java.lang.reflect.Method method = device.getClass().getMethod("getBatteryLevel");
-                                  Object level = method.invoke(device);
-                                  int percent = level instanceof Integer ? ((Integer) level).intValue() : -1;
+                                  Integer broadcastLevel = address == null ? null : reportedBluetoothBattery.get(address.toUpperCase(java.util.Locale.US));
+                                  int percent = broadcastLevel == null ? -1 : broadcastLevel.intValue();
+                                  if (percent < 0 && Build.VERSION.SDK_INT >= 33) {
+                                      java.lang.reflect.Method method = android.bluetooth.BluetoothDevice.class.getMethod("getBatteryLevel");
+                                      Object level = method.invoke(device);
+                                      percent = level instanceof Integer ? ((Integer) level).intValue() : -1;
+                                  }
                                   if (percent >= 0 && percent <= 100) {
                                       ret.put("percent", percent);
                                       ret.put("supported", true);
-                                      ret.put("detail", "อ่านระดับแบตเตอรี่จากอุปกรณ์ที่เชื่อมต่อ");
+                                      ret.put("detail", broadcastLevel != null ? "อ่านจากข้อมูลแบตเตอรี่ที่ Bluetooth รายงาน" : "อ่านระดับแบตเตอรี่จาก Android Bluetooth API");
                                       call.resolve(ret);
                                       return;
                                   }
