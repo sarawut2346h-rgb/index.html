@@ -526,12 +526,12 @@ renderAdjustmentStatus();
     try {
       await plugin.startPlaybackCapture();
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
-      $("musicCaptureHint").textContent="อนุญาตหน้าต่างจับเสียงของ Android แล้วเปิดเพลงจากแอปที่ต้องการ";
+      $("musicCaptureHint").textContent="ไม่ต้องเลือกแอปหรือแชร์หน้าจอ • เปิดเพลงจากแอปใดก็ได้ที่เครื่องอนุญาตให้ Visualizer อ่านเสียงรวม";
       pollPlaybackCapture();
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
-      setMusicStatus("ไม่ได้รับอนุญาตจับเสียงภายในหรือเริ่มไม่สำเร็จ");
-      notify(err?.message||"เริ่มจับเสียงภายในไม่สำเร็จ");
+      setMusicStatus("เริ่มอ่านเสียงรวมไม่สำเร็จ: "+(err?.message||"ไม่ทราบสาเหตุ"));
+      notify(err?.message||"เริ่มอ่านเสียงรวมไม่สำเร็จ");
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
