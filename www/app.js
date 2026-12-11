@@ -134,6 +134,7 @@
   function setAppearance(mode) {
     const safeMode = mode === "light" ? "light" : "dark";
     document.body.dataset.mode = safeMode;
+    document.documentElement.dataset.mode = safeMode;
     $("darkModeBtn")?.classList.toggle("active", safeMode === "dark");
     $("lightModeBtn")?.classList.toggle("active", safeMode === "light");
     try { localStorage.setItem("no12-mode", safeMode); } catch (_) {}
