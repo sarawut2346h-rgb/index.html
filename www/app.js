@@ -306,11 +306,22 @@ renderAdjustmentStatus();
       }
       raw=Math.max(0,Math.min(100,raw));
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
-        const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
-        const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
-        const eqDb=Math.max(-18,Math.min(18,Number(gains[idx])||0));
-        const sourceDb=(raw/100)*60-72;
-        raw=Math.max(0,Math.min(100,((sourceDb+eqDb+72)/60)*100));
+        // Interpolate the actual 31-band EQ gain at this frequency in log-frequency space.
+        let eqDb=0;
+        if(hz<=frequencies[0]) eqDb=Number(gains[0])||0;
+        else if(hz>=frequencies[frequencies.length-1]) eqDb=Number(gains[gains.length-1])||0;
+        else {
+          for(let j=0;j<frequencies.length-1;j++){
+            const f0=frequencies[j],f1=frequencies[j+1];
+            if(hz>=f0&&hz<=f1){
+              const t=(Math.log(hz)-Math.log(f0))/(Math.log(f1)-Math.log(f0));
+              eqDb=(Number(gains[j])||0)*(1-t)+(Number(gains[j+1])||0)*t;
+              break;
+            }
+          }
+        }
+        // Apply the EQ's dB gain to the measured band level for the displayed response.
+        raw=Math.max(0,Math.min(100,raw*Math.pow(10,Math.max(-18,Math.min(18,eqDb))/20)));
       }
       if(hasSignal){
         const factor=raw>spectrumCurve[i]?0.48:0.2;
