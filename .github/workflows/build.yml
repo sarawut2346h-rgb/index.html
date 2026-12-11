@@ -994,6 +994,7 @@ jobs:
                       out.put("title", No12MediaListenerService.title);
                       out.put("artist", No12MediaListenerService.artist);
                       out.put("album", No12MediaListenerService.album);
+                      out.put("artwork", No12MediaListenerService.artwork);
                       out.put("packageName", No12MediaListenerService.packageName);
                       out.put("appName", No12MediaListenerService.appName);
                       out.put("playing", No12MediaListenerService.playing);
@@ -1164,6 +1165,9 @@ jobs:
           package com.no12.equalizer;
 
           import android.content.ComponentName;
+          import android.graphics.Bitmap;
+          import android.util.Base64;
+          import java.io.ByteArrayOutputStream;
           import android.content.Context;
           import android.media.MediaMetadata;
           import android.media.session.MediaController;
@@ -1181,6 +1185,7 @@ jobs:
               public static volatile String title = "";
               public static volatile String artist = "";
               public static volatile String album = "";
+              public static volatile String artwork = "";
               public static volatile String packageName = "";
               public static volatile String appName = "";
               public static volatile boolean playing = false;
@@ -1236,6 +1241,13 @@ jobs:
                       CharSequence ar = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ARTIST);
                       if (TextUtils.isEmpty(ar) && md != null) ar = md.getText(MediaMetadata.METADATA_KEY_AUTHOR);
                       CharSequence al = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_ALBUM);
+                      Bitmap art = null;
+                      if (md != null) {
+                          try { art = md.getBitmap(MediaMetadata.METADATA_KEY_ART); } catch (Throwable ignored) {}
+                          if (art == null) try { art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); } catch (Throwable ignored) {}
+                          if (art == null) try { art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON); } catch (Throwable ignored) {}
+                      }
+                      String artData = encodeArtwork(art);
                       String pkg = chosen.getPackageName();
                       String label = pkg;
                       try {
@@ -1245,10 +1257,27 @@ jobs:
                       title = t == null ? "" : t.toString();
                       artist = ar == null ? "" : ar.toString();
                       album = al == null ? "" : al.toString();
+                      artwork = artData;
                       packageName = pkg == null ? "" : pkg;
                       appName = label == null ? packageName : label;
                       playing = state != null && state.getState() == PlaybackState.STATE_PLAYING;
                   } catch (Throwable t) { Log.w(TAG, "Read metadata failed", t); }
+              }
+
+              private static String encodeArtwork(Bitmap source) {
+                  if (source == null) return "";
+                  Bitmap scaled = source;
+                  try {
+                      int max = Math.max(source.getWidth(), source.getHeight());
+                      if (max > 320) {
+                          float scale = 320f / max;
+                          scaled = Bitmap.createScaledBitmap(source, Math.max(1, Math.round(source.getWidth() * scale)), Math.max(1, Math.round(source.getHeight() * scale)), true);
+                      }
+                      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                      scaled.compress(Bitmap.CompressFormat.JPEG, 82, bytes);
+                      return "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+                  } catch (Throwable t) { Log.w(TAG, "Artwork encode failed", t); return ""; }
+                  finally { if (scaled != source && scaled != null) try { scaled.recycle(); } catch (Throwable ignored) {} }
               }
 
               private static void clear() {
