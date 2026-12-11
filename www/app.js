@@ -380,6 +380,7 @@ renderAdjustmentStatus();
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
+  // Spectrum display controls: visibility and visual gain are saved locally.
   const spectrumCurve = new Array(48).fill(0);
   let spectrumSensitivity = 1.8;
   let spectrumVisible = true;
