@@ -366,7 +366,7 @@ renderAdjustmentStatus();
   }
 
 
-  let capturePolling = false, captureTimer = null, captureStarting = false;
+  let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -495,7 +495,13 @@ renderAdjustmentStatus();
       const signal=active&&values.some(v=>Number(v)>=2);
       drawMusicSpectrum(values,signal);
       setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
-      if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
+      if(!active && Date.now()-captureStartedAt < 8000){
+        setMusicStatus("กำลังเริ่มระบบจับเสียง...");
+      } else if(!active){
+        capturePolling=false;clearTimeout(captureTimer);
+        $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+        setMusicStatus("เริ่มจับเสียงไม่สำเร็จ ลองกดเริ่มอีกครั้ง");
+      }
     } catch(err) {
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
@@ -509,7 +515,7 @@ renderAdjustmentStatus();
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังขออนุญาตจับเสียงภายใน...");
     try {
       await plugin.startPlaybackCapture();
-      capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       $("musicCaptureHint").textContent="อนุญาตหน้าต่างจับเสียงของ Android แล้วเปิดเพลงจากแอปที่ต้องการ";
       pollPlaybackCapture();
     } catch(err) {
