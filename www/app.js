@@ -87,7 +87,7 @@
           gains[frequencies.indexOf(nearest)] = v;
         }
         activePreset = "กำหนดเอง"; $("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
-syncNative(); persist(); renderAdjustmentStatus();
+applyAudioSettings(); syncNative(); persist(); renderAdjustmentStatus();
       });
       wrap.appendChild(slider);
       const label = document.createElement("div"); label.className = "band-freq"; label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
@@ -159,9 +159,17 @@ renderAdjustmentStatus();
     });
   }
   function applyPreset(name) {
+    if(!presets[name])return;
     gains=presets[name].slice();activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
-    renderBands();renderPresets();syncNative();persist();renderAdjustmentStatus();notify("ใช้พรีเซ็ต "+name+" แล้ว");
+    renderBands();
+    renderPresets();
+    // Apply immediately to the active in-app Web Audio graph as well as Android DSP.
+    applyAudioSettings();
+    syncNative();
+    persist();
+    renderAdjustmentStatus();
+    notify("ใช้พรีเซ็ต "+name+" แล้ว");
   }
   function setMode(n) {
     bandCount=Number(n);
