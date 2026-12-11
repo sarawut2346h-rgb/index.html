@@ -84,7 +84,7 @@
           gains[frequencies.indexOf(nearest)] = v;
         }
         activePreset = "กำหนดเอง"; $("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
-        drawCurve(); syncNative(); persist();
+        drawCurve(); syncNative(); persist(); renderAdjustmentStatus();
       });
       wrap.appendChild(slider);
       const label = document.createElement("div"); label.className = "band-freq"; label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
