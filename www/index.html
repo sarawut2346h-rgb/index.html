@@ -837,187 +837,87 @@
       min-height: 18px;
     }
 
-    /* Special color modes: full-interface cinematic palettes, not just a moving border */
+    /* Special color modes: GPU-light animated palettes for Android WebView */
     body[data-special="rainbow"] {
       --accent-primary:#ff4fd8; --accent-secondary:#38e8ff; --accent-highlight:#b8ff5a;
       --border-strong:rgba(255,79,216,.55);
-      --glow-1:rgba(255,55,190,.22); --glow-2:rgba(35,220,255,.18);
-      --shadow-glow:0 0 30px rgba(255,65,210,.28);
-      background:linear-gradient(125deg,#090b1d,#17102d 34%,#071d2a 68%,#180d25);
-      background-size:220% 220%;
-      animation:prismBackdrop 18s ease-in-out infinite alternate;
+      --glow-1:rgba(255,55,190,.18); --glow-2:rgba(35,220,255,.14);
+      --shadow-glow:0 0 18px rgba(255,65,210,.18);
+      background:linear-gradient(135deg,#090b1d,#17102d 38%,#071d2a 72%,#180d25);
     }
     body[data-special="aurora"] {
       --accent-primary:#48f5c5; --accent-secondary:#8c78ff; --accent-highlight:#b6fff0;
       --border-strong:rgba(72,245,197,.48);
-      --glow-1:rgba(35,240,190,.2); --glow-2:rgba(125,90,255,.2);
-      --shadow-glow:0 0 30px rgba(50,235,190,.24);
-      background:linear-gradient(145deg,#041a20,#0b1831 42%,#1b1031 76%,#062522);
-      background-size:220% 220%;
-      animation:auroraBackdrop 22s ease-in-out infinite alternate;
+      --glow-1:rgba(35,240,190,.16); --glow-2:rgba(125,90,255,.16);
+      --shadow-glow:0 0 18px rgba(50,235,190,.16);
+      background:linear-gradient(135deg,#041a20,#0b1831 44%,#1b1031 78%,#062522);
     }
     body[data-special="neon"] {
       --accent-primary:#00eaff; --accent-secondary:#ff3ca6; --accent-highlight:#d7ff35;
       --border-strong:rgba(0,234,255,.56);
-      --glow-1:rgba(0,210,255,.2); --glow-2:rgba(255,35,160,.18);
-      --shadow-glow:0 0 32px rgba(0,220,255,.3);
-      background:linear-gradient(135deg,#050b18,#10152c 48%,#200d27);
-      background-size:180% 180%;
-      animation:neonBackdrop 16s ease-in-out infinite alternate;
+      --glow-1:rgba(0,210,255,.16); --glow-2:rgba(255,35,160,.14);
+      --shadow-glow:0 0 18px rgba(0,220,255,.2);
+      background:linear-gradient(135deg,#050b18,#10152c 50%,#200d27);
     }
-    body[data-special] { background-attachment:fixed; }
+    body[data-special] {
+      background-attachment:scroll;
+      transition:background-color .25s ease,color .25s ease;
+      isolation:isolate;
+    }
     body[data-special] .app-shell { position:relative; z-index:1; }
+    /* One small, unblurred compositor layer instead of multiple giant blurred layers */
     body[data-special]::before {
-      content:""; position:fixed; inset:-18%; z-index:0; pointer-events:none;
-      opacity:.7; filter:blur(48px); transform:translateZ(0);
+      content:""; position:fixed; inset:-12%; z-index:0; pointer-events:none;
+      opacity:.28; transform:translate3d(0,0,0);
+      background:radial-gradient(ellipse at 18% 24%,var(--glow-1),transparent 48%),
+                 radial-gradient(ellipse at 82% 76%,var(--glow-2),transparent 48%);
+      animation:specialAmbientDrift 32s ease-in-out infinite alternate;
+      will-change:transform;
     }
-    body[data-special="rainbow"]::before {
-      background:
-        radial-gradient(ellipse at 12% 18%,rgba(255,55,180,.34),transparent 34%),
-        radial-gradient(ellipse at 82% 24%,rgba(30,210,255,.3),transparent 36%),
-        radial-gradient(ellipse at 55% 88%,rgba(160,85,255,.3),transparent 38%),
-        radial-gradient(ellipse at 20% 78%,rgba(180,255,70,.18),transparent 30%);
-      animation:prismClouds 16s ease-in-out infinite alternate;
-    }
-    body[data-special="aurora"]::before {
-      background:
-        radial-gradient(ellipse at 8% 25%,rgba(0,255,190,.34),transparent 38%),
-        radial-gradient(ellipse at 78% 18%,rgba(80,105,255,.34),transparent 42%),
-        radial-gradient(ellipse at 62% 82%,rgba(220,65,255,.24),transparent 38%);
-      animation:auroraClouds 19s ease-in-out infinite alternate;
-    }
-    body[data-special="neon"]::before {
-      background:
-        radial-gradient(ellipse at 0% 30%,rgba(0,220,255,.25),transparent 32%),
-        radial-gradient(ellipse at 100% 20%,rgba(255,0,145,.27),transparent 34%),
-        radial-gradient(ellipse at 55% 100%,rgba(160,50,255,.22),transparent 38%);
-      animation:neonClouds 13s ease-in-out infinite alternate;
-    }
+    body[data-special]::after { content:none !important; display:none !important; }
     body[data-special] .glass-card {
-      backdrop-filter:blur(24px) saturate(155%);
-      -webkit-backdrop-filter:blur(24px) saturate(155%);
-      border-color:color-mix(in srgb,var(--accent-primary) 30%,var(--border-subtle));
-      box-shadow:0 12px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.075),0 0 22px color-mix(in srgb,var(--accent-primary) 9%,transparent);
-      transition:border-color .35s ease,box-shadow .35s ease,background .35s ease;
+      border-color:color-mix(in srgb,var(--accent-primary) 28%,var(--border-subtle));
+      box-shadow:0 8px 22px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.06);
+      transition:border-color .22s ease,background-color .22s ease;
     }
     body[data-special] .brand-mark,
     body[data-special] .power-btn,
     body[data-special] .seg-btn.active,
     body[data-special] .preset-chip.active,
     body[data-special] .theme-btn.active {
-      box-shadow:0 0 0 1px color-mix(in srgb,var(--accent-primary) 25%,transparent),0 0 22px color-mix(in srgb,var(--accent-primary) 28%,transparent),inset 0 1px 0 rgba(255,255,255,.22);
+      box-shadow:0 0 0 1px color-mix(in srgb,var(--accent-primary) 22%,transparent),
+                 0 0 12px color-mix(in srgb,var(--accent-primary) 20%,transparent);
     }
     body[data-special] .band-col,
     body[data-special] .ctrl-item,
     body[data-special] .adjustment-row,
     body[data-special] .stat-box {
-      border-color:color-mix(in srgb,var(--accent-primary) 22%,var(--border-subtle));
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 5px 18px rgba(0,0,0,.12);
+      border-color:color-mix(in srgb,var(--accent-primary) 20%,var(--border-subtle));
     }
     body[data-special] .v-slider-wrap {
-      border-color:color-mix(in srgb,var(--accent-primary) 35%,rgba(190,211,224,.13));
-      box-shadow:inset 0 2px 9px rgba(0,0,0,.75),0 0 12px color-mix(in srgb,var(--accent-primary) 14%,transparent);
+      border-color:color-mix(in srgb,var(--accent-primary) 30%,rgba(190,211,224,.13));
     }
-    body[data-special] input[type="range"]:not(.v-slider)::-webkit-slider-thumb {
-      border-color:var(--accent-primary);
-      box-shadow:0 2px 7px rgba(0,0,0,.7),0 0 13px color-mix(in srgb,var(--accent-primary) 55%,transparent),inset 0 1px 1px rgba(255,255,255,.9);
-    }
-    body[data-special] input[type="range"].v-slider::-webkit-slider-thumb {
-      border-color:var(--accent-primary);
-      box-shadow:0 2px 6px rgba(0,0,0,.85),0 0 13px color-mix(in srgb,var(--accent-primary) 48%,transparent),inset 0 1px 1px rgba(255,255,255,.8);
-    }
+    body[data-special] input[type="range"]::-webkit-slider-thumb { border-color:var(--accent-primary); }
     body[data-special] .music-spectrum-box {
-      border-color:color-mix(in srgb,var(--accent-primary) 52%,var(--border-subtle));
-      box-shadow:inset 0 0 30px color-mix(in srgb,var(--accent-primary) 12%,transparent),0 0 24px color-mix(in srgb,var(--accent-primary) 15%,transparent);
+      border-color:color-mix(in srgb,var(--accent-primary) 42%,var(--border-subtle));
     }
-    body[data-special="rainbow"] .section-title { text-shadow:0 0 16px rgba(255,80,210,.38); }
-    body[data-special="aurora"] .section-title { text-shadow:0 0 16px rgba(70,245,195,.32); }
-    body[data-special="neon"] .section-title { text-shadow:0 0 16px rgba(0,230,255,.42); }
-    @keyframes prismBackdrop { 0%{background-position:0% 0%} 100%{background-position:100% 100%} }
-    @keyframes auroraBackdrop { 0%{background-position:0% 20%} 100%{background-position:100% 80%} }
-    @keyframes neonBackdrop { 0%{background-position:0% 50%} 100%{background-position:100% 50%} }
-    @keyframes prismClouds { from{transform:translate3d(-2%,-1%,0) rotate(-3deg) scale(1)} to{transform:translate3d(2%,2%,0) rotate(4deg) scale(1.08)} }
-    @keyframes auroraClouds { from{transform:translate3d(-3%,1%,0) skewY(-3deg) scale(1)} to{transform:translate3d(3%,-2%,0) skewY(3deg) scale(1.1)} }
-    @keyframes neonClouds { from{transform:translate3d(-2%,0,0) scale(.98)} to{transform:translate3d(2%,1%,0) scale(1.08)} }
+    body[data-special="rainbow"] .section-title { text-shadow:0 0 10px rgba(255,80,210,.28); }
+    body[data-special="aurora"] .section-title { text-shadow:0 0 10px rgba(70,245,195,.24); }
+    body[data-special="neon"] .section-title { text-shadow:0 0 10px rgba(0,230,255,.3); }
+    @keyframes specialAmbientDrift {
+      from { transform:translate3d(-1.5%,0,0); }
+      to { transform:translate3d(1.5%,1%,0); }
+    }
+    /* Mobile WebView: avoid per-card backdrop filters, a common source of frame drops */
+    @media(max-width:768px) {
+      body[data-special] .glass-card {
+        -webkit-backdrop-filter:none !important;
+        backdrop-filter:none !important;
+        background-color:rgba(18,24,42,.88);
+      }
+    }
     @media(prefers-reduced-motion:reduce) {
-      body[data-special] { animation:none; }
       body[data-special]::before { animation:none; }
-    }
-
-    /* Special-mode motion and complete color handoff for Android WebView */
-    html:has(body[data-special="rainbow"]) {
-      background:linear-gradient(125deg,#090b1d,#17102d 34%,#071d2a 68%,#180d25);
-      background-size:220% 220%;
-      animation:prismBackdrop 18s ease-in-out infinite alternate !important;
-    }
-    html:has(body[data-special="aurora"]) {
-      background:linear-gradient(145deg,#041a20,#0b1831 42%,#1b1031 76%,#062522);
-      background-size:220% 220%;
-      animation:auroraBackdrop 22s ease-in-out infinite alternate !important;
-    }
-    html:has(body[data-special="neon"]) {
-      background:linear-gradient(135deg,#050b18,#10152c 48%,#200d27);
-      background-size:180% 180%;
-      animation:neonBackdrop 16s ease-in-out infinite alternate !important;
-    }
-    body[data-special] {
-      animation-play-state:running !important;
-      transition:color .45s ease,background-color .45s ease;
-    }
-    body[data-special]::before {
-      animation-play-state:running !important;
-      animation-duration:12s !important;
-      will-change:transform,opacity;
-      opacity:.82;
-    }
-    body[data-special]::after {
-      content:"";
-      position:fixed;
-      inset:-38%;
-      z-index:0;
-      pointer-events:none;
-      opacity:.16;
-      filter:blur(34px);
-      transform:translateZ(0);
-      will-change:transform;
-      animation:specialColorOrbit 26s linear infinite;
-    }
-    body[data-special="rainbow"]::after {
-      background:conic-gradient(from 0deg at 50% 50%,rgba(255,55,190,.0),rgba(255,55,190,.52),rgba(40,225,255,.42),rgba(174,255,70,.36),rgba(140,75,255,.46),rgba(255,55,190,.0));
-    }
-    body[data-special="aurora"]::after {
-      background:conic-gradient(from 30deg at 50% 50%,rgba(0,255,190,0),rgba(0,255,190,.48),rgba(75,115,255,.42),rgba(220,65,255,.36),rgba(0,255,190,0));
-    }
-    body[data-special="neon"]::after {
-      background:conic-gradient(from 70deg at 50% 50%,rgba(0,220,255,0),rgba(0,220,255,.5),rgba(255,0,145,.45),rgba(170,50,255,.4),rgba(0,220,255,0));
-    }
-    body[data-special] .app-shell { position:relative; z-index:1; }
-    body[data-special] .glass-card,
-    body[data-special] .band-col,
-    body[data-special] .ctrl-item,
-    body[data-special] .adjustment-row,
-    body[data-special] .stat-box,
-    body[data-special] .theme-btn,
-    body[data-special] .preset-chip,
-    body[data-special] .seg-btn {
-      transition:background-color .5s ease,border-color .5s ease,box-shadow .5s ease,color .5s ease;
-    }
-    @keyframes specialColorOrbit {
-      0% { transform:translate3d(-2%,1%,0) rotate(0deg) scale(1); }
-      50% { transform:translate3d(2%,-1%,0) rotate(180deg) scale(1.06); }
-      100% { transform:translate3d(-2%,1%,0) rotate(360deg) scale(1); }
-    }
-    /* Special effects are an explicit user choice, so keep them animated even
-       when Android reports the system-wide reduced-motion preference. */
-    @media(prefers-reduced-motion:reduce) {
-      html:has(body[data-special="rainbow"]) { animation:prismBackdrop 18s ease-in-out infinite alternate !important; }
-      html:has(body[data-special="aurora"]) { animation:auroraBackdrop 22s ease-in-out infinite alternate !important; }
-      html:has(body[data-special="neon"]) { animation:neonBackdrop 16s ease-in-out infinite alternate !important; }
-      body[data-special="rainbow"] { animation:prismBackdrop 18s ease-in-out infinite alternate !important; }
-      body[data-special="aurora"] { animation:auroraBackdrop 22s ease-in-out infinite alternate !important; }
-      body[data-special="neon"] { animation:neonBackdrop 16s ease-in-out infinite alternate !important; }
-      body[data-special]::before { animation:prismClouds 14s ease-in-out infinite alternate !important; }
-      body[data-special]::after { animation:specialColorOrbit 26s linear infinite !important; }
     }
 
     /* Now Playing: polished mini-player; accent follows the source app */
