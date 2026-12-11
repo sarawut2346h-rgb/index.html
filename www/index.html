@@ -1444,7 +1444,83 @@
     body[data-mode="light"] .power-btn { color:#fff; }
     body[data-mode="light"] .power-btn.off { color:#475569; }
 
-  </style>
+  
+    /* All non-EQ-page faders use the exact EQ mixer rail, orientation and metal thumb */
+    .app-page[data-page="1"] input[type="range"] {
+      -webkit-appearance:none !important;
+      appearance:none !important;
+      writing-mode:vertical-lr !important;
+      direction:rtl !important;
+      display:block !important;
+      box-sizing:border-box !important;
+      width:38px !important;
+      min-width:38px !important;
+      height:156px !important;
+      min-height:156px !important;
+      flex:0 0 38px !important;
+      margin:6px auto !important;
+      padding:0 !important;
+      border:0 !important;
+      border-radius:0 !important;
+      background-color:transparent !important;
+      background-image:repeating-linear-gradient(to top,#38d98a 0 5px,transparent 5px 8px) !important;
+      background-size:7px calc(100% - 16px) !important;
+      background-position:center !important;
+      background-repeat:no-repeat !important;
+      accent-color:var(--accent-primary);
+      cursor:grab;
+      touch-action:pan-x;
+    }
+    .app-page[data-page="1"] input[type="range"]::-webkit-slider-runnable-track {
+      width:5px !important;
+      border-radius:5px !important;
+      background:linear-gradient(90deg,#080d13,#34414b,#080d13) !important;
+      border:1px solid rgba(255,255,255,.13) !important;
+    }
+    .app-page[data-page="1"] input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance:none !important;
+      appearance:none !important;
+      width:29px !important;
+      height:19px !important;
+      margin:0 !important;
+      transform:none !important;
+      border-radius:4px !important;
+      background:linear-gradient(180deg,#d8e1e6,#687782 48%,#26333c 52%,#9aa9b2) !important;
+      border:1px solid #101820 !important;
+      box-shadow:0 2px 5px rgba(0,0,0,.85),inset 0 1px 1px rgba(255,255,255,.8) !important;
+    }
+    .app-page[data-page="1"] input[type="range"]::-moz-range-track {
+      width:5px !important;
+      border-radius:5px !important;
+      background:linear-gradient(90deg,#080d13,#34414b,#080d13) !important;
+      border:1px solid rgba(255,255,255,.13) !important;
+    }
+    .app-page[data-page="1"] input[type="range"]::-moz-range-thumb {
+      width:27px !important;
+      height:17px !important;
+      margin:0 !important;
+      transform:none !important;
+      border-radius:4px !important;
+      background:linear-gradient(180deg,#d8e1e6,#687782 48%,#26333c 52%,#9aa9b2) !important;
+      border:1px solid #101820 !important;
+      box-shadow:0 2px 5px rgba(0,0,0,.85) !important;
+    }
+    .app-page[data-page="1"] input[type="range"]:active { cursor:grabbing; }
+    .app-page[data-page="1"] #micGainSlider,
+    .app-page[data-page="1"] #subCutoffSlider,
+    .app-page[data-page="1"] #subGainSlider {
+      margin-left:auto !important;
+      margin-right:auto !important;
+    }
+    .app-page[data-page="1"] .ctrl-list > .ctrl-item > input[type="range"] {
+      align-self:center;
+    }
+    body[data-mode="light"] .app-page[data-page="1"] input[type="range"]::-webkit-slider-runnable-track,
+    body[data-mode="light"] .app-page[data-page="1"] input[type="range"]::-moz-range-track {
+      background:linear-gradient(90deg,#334155,#64748b,#334155) !important;
+    }
+
+</style>
 </head>
 <body data-theme="flame">
   <div class="app-shell">
