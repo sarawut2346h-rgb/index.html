@@ -36,6 +36,47 @@
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
 
+  let bassProfile = "off", bassProfileAmount = 50;
+  const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม"};
+  function bassProfileGainAtHz(hz) {
+    if (bassProfile === "off" || bassProfileAmount <= 0) return 0;
+    const amount = bassProfileAmount / 100;
+    const octave = Math.log2(hz);
+    if (bassProfile === "deep") {
+      // Deep sub-bass shelf: strongest below 60 Hz, gently tapering into upper bass.
+      const d = (octave - Math.log2(42)) / 0.78;
+      return 8 * amount * Math.exp(-0.5 * d * d);
+    }
+    // Soft bass: rounded mid-bass emphasis with a small sub-rumble restraint.
+    const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(92)) / 0.82, 2));
+    const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
+    return amount * (6 * body - 1.8 * rumble);
+  }
+  function getEffectiveGains() {
+    return gains.map((value, i) => Math.max(-12, Math.min(12,
+      (Number(value) || 0) + bassProfileGainAtHz(frequencies[i])
+    )));
+  }
+  function updateBassProfileUI() {
+    const select=$("bassProfileSelect"),amount=$("bassProfileAmount");
+    if(select)select.value=bassProfile;
+    if(amount)amount.value=String(bassProfileAmount);
+    if($("bassProfileValue"))$("bassProfileValue").textContent=bassProfileNames[bassProfile]||"ปิด";
+    if($("bassProfileAmountValue"))$("bassProfileAmountValue").textContent=bassProfileAmount+"%";
+    if($("bassProfileDescription"))$("bassProfileDescription").textContent=
+      bassProfile==="deep"?"เน้นแรงปะทะและย่านต่ำลึก ประมาณ 20–100 Hz":
+      bassProfile==="soft"?"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":
+      "เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก";
+  }
+  function setBassProfile(mode) {
+    bassProfile=["deep","soft"].includes(mode)?mode:"off";
+    updateBassProfileUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+  }
+  function setBassProfileAmount(value) {
+    bassProfileAmount=Math.max(0,Math.min(100,Number(value)||0));
+    updateBassProfileUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+  }
+
   function notify(message) { const el = $("statusToast"); if (el) el.textContent = message; }
   function dbText(v) { return (v > 0 ? "+" : "") + Number(v).toFixed(1) + " dB"; }
   function getPlugin() {
@@ -45,7 +86,7 @@
   function syncNative() {
     const payload = {
       enabled,
-      gains: gains.slice(),
+      gains: getEffectiveGains(),
       bass: Number($("bassBoostSlider")?.value || 0),
       mid: Number($("midBoostSlider")?.value || 0),
       treble: Number($("trebleBoostSlider")?.value || 0),
@@ -204,6 +245,8 @@ renderAdjustmentStatus();
     const balance=Number($("balanceSlider").value);
     const rows=[
       ["Bass Boost",dbText($("bassBoostSlider").value)],
+      ["โหมดเบส",bassProfileNames[bassProfile]||"ปิด"],
+      ["ความเข้มเบส",bassProfileAmount+"%"],
       ["Mid Boost",dbText($("midBoostSlider").value)],
       ["Treble Boost",dbText($("trebleBoostSlider").value)],
       ["Preamp",dbText($("preampSlider").value)],
@@ -255,7 +298,7 @@ renderAdjustmentStatus();
   }
   function persist() {
     try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,
-      bass:$("bassBoostSlider")?.value,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
+      bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
   }
@@ -266,6 +309,8 @@ renderAdjustmentStatus();
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
+      bassProfile=["deep","soft"].includes(s.bassProfile)?s.bassProfile:"off";
+      bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
@@ -316,10 +361,11 @@ renderAdjustmentStatus();
     for (let i = 0; i < frequencies.length; i++) {
       const hz = frequencies[i];
       let bandDb = 0;
+      const effectiveGains = getEffectiveGains();
       for (let j = 0; j < frequencies.length; j++) {
         const octaveDistance = Math.log2(hz / frequencies[j]);
         const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
-        bandDb += (Number(gains[j]) || 0) * weight;
+        bandDb += (Number(effectiveGains[j]) || 0) * weight;
       }
       // Approximate the three broad tone controls at this frequency.
       const bassWeight = 1 / (1 + Math.pow(hz / 150, 2));
@@ -343,7 +389,8 @@ renderAdjustmentStatus();
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.05);
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.05);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.05);
-    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?gains[i]:0,now,.05));
+    const effectiveGains = getEffectiveGains();
+    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
@@ -793,7 +840,7 @@ renderAdjustmentStatus();
     try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}
     try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
-    restore();renderThemes();renderPresets();renderBands();
+    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
@@ -815,6 +862,8 @@ renderAdjustmentStatus();
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();renderAdjustmentStatus();});
+    $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
+    $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
     wireSlider("preampSlider","preampVal",dbText);wireSlider("masterGainSlider","masterGainVal",dbText);wireSlider("masterBoostSlider","masterBoostVal",dbText);
     wireSlider("balanceSlider","balanceVal",v=>v===0?"กลาง (0%)":(v<0?"ซ้าย ":"ขว ")+Math.abs(v)+"%");
