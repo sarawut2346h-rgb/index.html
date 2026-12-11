@@ -271,6 +271,63 @@
     } catch(e){notify(e.message||"เริ่มเสียงทดสอบไม่สำเร็จ");}
   }
 
+
+  let capturePolling = false, captureTimer = null, captureStarting = false;
+  function setMusicStatus(message, live=false) {
+    const label=$("musicStatusText"), dot=$("musicStatusDot");
+    if(label)label.textContent=message;
+    if(dot)dot.classList.toggle("live",!!live);
+  }
+  function renderMusicWaves(values, hasSignal) {
+    const bars=document.querySelectorAll("#musicWave .wave");
+    bars.forEach((bar,i)=>{
+      const raw=Number(values?.[i]||0);
+      const level=hasSignal?Math.max(5,Math.min(100,raw)):5;
+      bar.style.height=level+"%";
+      bar.style.opacity=hasSignal?String(.55+level/220):".22";
+    });
+  }
+  async function pollPlaybackCapture() {
+    if(!capturePolling)return;
+    const plugin=getPlugin();
+    try {
+      if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
+      const result=await plugin.getVisualizerData();
+      const values=Array.isArray(result?.spectrum)?result.spectrum:[];
+      const active=!!result?.active;
+      const signal=active&&values.some(v=>Number(v)>=5);
+      renderMusicWaves(values,signal);
+      setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
+      if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
+    } catch(err) {
+      setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
+      console.warn("[No12] Visualizer polling failed",err);
+    }
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,100);
+  }
+  async function startPlaybackCapture() {
+    if(captureStarting||capturePolling)return;
+    const plugin=getPlugin();
+    if(!plugin?.startPlaybackCapture){setMusicStatus("ต้องติดตั้ง APK ที่รองรับจับเสียง Android");notify("ไม่พบ Native Playback Capture");return;}
+    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังขออนุญาตจับเสียง...");
+    try {
+      await plugin.startPlaybackCapture();
+      capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      $("musicCaptureHint").textContent="เปิดเพลงจากแอปใดก็ได้ที่อนุญาตให้แชร์เสียง แล้วคลื่นจะตอบสนองตามเสียงจริง";
+      pollPlaybackCapture();
+    } catch(err) {
+      $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+      setMusicStatus("ไม่ได้รับอนุญาตหรือเริ่มจับเสียงไม่สำเร็จ");
+      notify(err?.message||"เริ่มจับเสียงไม่สำเร็จ");
+    } finally {captureStarting=false;}
+  }
+  async function stopPlaybackCapture() {
+    capturePolling=false;clearTimeout(captureTimer);
+    try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
+    renderMusicWaves([],false);setMusicStatus("หยุดจับเสียงแล้ว");
+    $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+  }
+
   function init() {
     restore();renderThemes();renderPresets();renderBands();
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
@@ -279,6 +336,8 @@
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
+    $("startMusicCaptureBtn")?.addEventListener("click",startPlaybackCapture);
+    $("stopMusicCaptureBtn")?.addEventListener("click",stopPlaybackCapture);
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();renderAdjustmentStatus();});
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
     wireSlider("preampSlider","preampVal",dbText);wireSlider("masterGainSlider","masterGainVal",dbText);wireSlider("masterBoostSlider","masterBoostVal",dbText);
