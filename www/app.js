@@ -823,9 +823,10 @@ renderAdjustmentStatus();
   let micStream = null, micContext = null, micSource = null, micGainNode = null;
   let micGainPercent = 100;
   function updateMicGainUI() {
-    const slider = $("micGainSlider"), value = $("micGainValue");
+    const slider = $("micGainSlider"), value = $("micGainValue"), cardValue = $("micGainCardValue");
     if (slider) slider.value = String(micGainPercent);
     if (value) value.textContent = micGainPercent + "%";
+    if (cardValue) cardValue.textContent = micGainPercent + "%";
     if (micGainNode && micContext) micGainNode.gain.setTargetAtTime(micGainPercent / 100, micContext.currentTime, 0.035);
   }
   async function startMicMonitor() {
