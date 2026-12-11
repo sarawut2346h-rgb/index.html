@@ -278,8 +278,9 @@
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
-  const spectrumSmooth = new Array(7).fill(0);
-  const spectrumHz = [60,140,350,700,1400,3500,8000];
+  const spectrumSmooth = new Array(24).fill(0);
+  const spectrumPeak = new Array(24).fill(0);
+  let spectrumPeakAt = new Array(24).fill(0);
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -290,76 +291,64 @@
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=34,right=13,top=15,bottom=27;
+    const w=rect.width,h=rect.height,left=8,right=8,top=12,bottom=25;
     const plotW=w-left-right,plotH=h-top-bottom;
     ctx.clearRect(0,0,w,h);
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
-    const toRgba=(color,alpha)=>{
-      const m=color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-      if(!m)return "rgba(255,106,43,"+alpha+")";
-      let hex=m[1];if(hex.length===3)hex=hex.split("").map(x=>x+x).join("");
-      const n=parseInt(hex,16);
-      return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+alpha+")";
-    };
-    // Subtle graph grid and level scale
-    ctx.font="10px system-ui,sans-serif";
-    ctx.textBaseline="middle";
-    for(let tick=0;tick<=4;tick++){
-      const pct=tick/4,y=top+plotH*(1-pct);
-      ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);
-      ctx.setLineDash(tick===0?[]:[3,5]);
-      ctx.strokeStyle=tick===0?"rgba(210,225,245,.22)":"rgba(180,195,215,.12)";
-      ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle="rgba(190,202,220,.62)";ctx.textAlign="right";
-      ctx.fillText(String(tick*25),left-8,y);
-    }
-    const points=[];
-    for(let i=0;i<7;i++){
-      // Convert the captured pre-EQ level back to dB, apply the active EQ gain
-      // for this frequency, then map it back to the graph's 0-100 scale.
-      // The native EQ uses logarithmic index mapping from 30 Hz to 16 kHz.
+    const now=performance.now();
+    const count=24,segments=16,gap=Math.max(2,Math.min(5,plotW/(count*7)));
+    const barW=(plotW-gap*(count-1))/count;
+    const minHz=30,maxHz=12000;
+    const labels=["30","60","125","250","500","1k","2k","4k","8k","12k"];
+    const labelAt=[0,3,6,9,12,15,18,21,23];
+    // Mixer-style subtle horizontal guides.
+    ctx.lineWidth=1;ctx.setLineDash([2,5]);ctx.strokeStyle="rgba(180,195,215,.13)";
+    for(let k=1;k<=3;k++){const y=top+plotH*k/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();}
+    ctx.setLineDash([]);
+    for(let i=0;i<count;i++){
+      const hz=minHz*Math.pow(maxHz/minHz,(i+.5)/count);
       let raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
+      // Show the EQ curve's expected influence on the live spectrum display.
       if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
-        const hz=spectrumHz[i];
         const pos=Math.max(0,Math.min(1,Math.log(Math.max(hz,30)/30)/Math.log(16000/30)));
         const idx=Math.max(0,Math.min(gains.length-1,Math.round(pos*(gains.length-1))));
         const eqDb=Math.max(-18,Math.min(18,Number(gains[idx])||0));
         const sourceDb=(raw/100)*60-72;
         raw=Math.max(0,Math.min(100,((sourceDb+eqDb+72)/60)*100));
       }
-      spectrumSmooth[i]=spectrumSmooth[i]+(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?.52:.24);
-      const x=left+(i/6)*plotW;
-      const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
-      points.push({x,y});
-      ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+plotH);
-      ctx.strokeStyle="rgba(180,195,215,.075)";ctx.lineWidth=1;ctx.stroke();
-    }
-    const trace=()=>{
-      ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
-      for(let i=0;i<points.length-1;i++){
-        const p=points[i],n=points[i+1],mid=(p.x+n.x)/2;
-        ctx.bezierCurveTo(mid,p.y,mid,n.y,n.x,n.y);
+      const attack=.58,release=.22;
+      spectrumSmooth[i]+=(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?attack:release);
+      if(spectrumSmooth[i]>=spectrumPeak[i]){spectrumPeak[i]=spectrumSmooth[i];spectrumPeakAt[i]=now;}
+      else if(now-spectrumPeakAt[i]>420){spectrumPeak[i]=Math.max(spectrumSmooth[i],spectrumPeak[i]-1.7);}
+      const x=left+i*(barW+gap);
+      const lit=Math.round(spectrumSmooth[i]/100*segments);
+      const segGap=2,segH=(plotH-(segments-1)*segGap)/segments;
+      for(let j=0;j<segments;j++){
+        const y=top+plotH-(j+1)*segH-j*segGap;
+        const level=(j+1)/segments;
+        const hue=level>.78?"#fb7185":level>.48?"#fbbf24":accent;
+        ctx.fillStyle=j<lit?hue:"rgba(155,170,195,.105)";
+        ctx.globalAlpha=j<lit?(.72+level*.28):1;
+        const radius=Math.min(2,barW/3);
+        ctx.beginPath();
+        if(ctx.roundRect)ctx.roundRect(x,y,barW,segH,radius);
+        else ctx.rect(x,y,barW,segH);
+        ctx.fill();
       }
-    };
-    // Soft filled spectrum under the curve
-    const area=ctx.createLinearGradient(0,top,0,top+plotH);
-    area.addColorStop(0,toRgba(accent,.34));
-    area.addColorStop(.55,toRgba(accent,.13));
-    area.addColorStop(1,toRgba(accent,.015));
-    trace();ctx.lineTo(points[6].x,top+plotH);ctx.lineTo(points[0].x,top+plotH);ctx.closePath();
-    ctx.fillStyle=area;ctx.fill();
-    // Outer glow then crisp neon trace
-    trace();ctx.strokeStyle=toRgba(accent,.42);ctx.lineWidth=8;ctx.lineCap="round";ctx.lineJoin="round";ctx.shadowColor=accent;ctx.shadowBlur=18;ctx.stroke();
-    trace();ctx.strokeStyle=accent;ctx.lineWidth=2.7;ctx.shadowBlur=8;ctx.stroke();ctx.shadowBlur=0;
-    // Frequency markers
-    points.forEach((p,i)=>{
-      ctx.beginPath();ctx.arc(p.x,p.y,5.2,0,Math.PI*2);ctx.fillStyle=toRgba(accent,.18);ctx.fill();
-      ctx.beginPath();ctx.arc(p.x,p.y,2.35,0,Math.PI*2);ctx.fillStyle="#f7fbff";ctx.fill();
-      ctx.beginPath();ctx.arc(p.x,p.y,1.25,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();
+      ctx.globalAlpha=1;
+      // Peak-hold marker, like a hardware mixer meter.
+      const peakY=top+plotH-(spectrumPeak[i]/100)*plotH;
+      ctx.fillStyle="rgba(255,255,255,.9)";
+      ctx.fillRect(x,Math.max(top,peakY-1),barW,2);
+    }
+    ctx.fillStyle="rgba(190,202,220,.72)";ctx.textAlign="center";
+    ctx.textBaseline="top";ctx.font="9px system-ui,sans-serif";
+    labelAt.forEach((index,n)=>{
+      const hz=minHz*Math.pow(maxHz/minHz,(index+.5)/count);
+      const label=hz>=1000?(hz/1000).toFixed(hz>=9500?0:1).replace(".0","")+"k":String(Math.round(hz));
+      const x=left+index*(barW+gap)+barW/2;
+      ctx.fillText(label,x,h-top+plotH+7);
     });
-    ctx.fillStyle="rgba(190,202,220,.68)";ctx.textAlign="center";ctx.font="10px system-ui,sans-serif";
-    const labels=["60","140","350","700","1.4k","3.5k","8k"];
-    points.forEach((p,i)=>ctx.fillText(labels[i],p.x,h-11));
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
