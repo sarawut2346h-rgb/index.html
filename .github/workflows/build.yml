@@ -527,10 +527,10 @@ jobs:
               var btn=document.getElementById("no12-capture-btn"), status=document.getElementById("no12-beat-status");
               if(!btn||btn.dataset.bound)return;btn.dataset.bound="1";
               btn.addEventListener("click",async function(){
-                var p=getPlugin();if(!p||!p.startMicCapture){if(status)status.textContent="ติดตั้ง APK รุ่นใหม่";return;}
-                btn.disabled=true;btn.textContent="กำลังเปิดไมค์...";
-                try{await p.startPlaybackCapture();btn.textContent="จับเสียงแล้ว";if(status)status.textContent="กำลังวิเคราะห์เสียงจากไมค์";}
-                catch(e){btn.textContent="จับเสียงผ่านไมค์";if(status)status.textContent="ไม่ได้รับอนุญาต";}
+                var p=getPlugin();if(!p||!p.startPlaybackCapture){if(status)status.textContent="ติดตั้ง APK รุ่นใหม่";return;}
+                btn.disabled=true;btn.textContent="กำลังขออนุญาต...";
+                try{await p.startPlaybackCapture();btn.textContent="จับเสียงแล้ว";if(status)status.textContent="กำลังวิเคราะห์เสียงภายในเครื่อง";}
+                catch(e){btn.textContent="จับเสียงภายใน";if(status)status.textContent="ไม่ได้รับอนุญาตจับเสียงภายใน";}
                 finally{btn.disabled=false;}
               });
             }
@@ -847,35 +847,37 @@ jobs:
 
           cat << 'JAVA_EOF' > "$PKG/No12PlaybackCaptureService.java"
           package com.no12.equalizer;
-          import android.app.*; import android.content.*; import android.content.pm.ServiceInfo; import android.media.*; import android.os.*; import android.util.Log;
+          import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
           public class No12PlaybackCaptureService extends Service {
             private static volatile int[] bins=new int[7]; private static volatile boolean active=false;
-            private volatile boolean running=false; private AudioRecord recorder;
+            private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
             public static int[] spectrum(){return bins.clone();} public static boolean isActive(){return active;}
-            @Override public void onCreate(){super.onCreate(); if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12mic","No12 microphone visualizer",NotificationManager.IMPORTANCE_LOW); getSystemService(NotificationManager.class).createNotificationChannel(c);}}
+            @Override public void onCreate(){super.onCreate(); if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12capture","No12 internal audio",NotificationManager.IMPORTANCE_LOW); getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i!=null&&"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
-              Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12mic"):new Notification.Builder(this);
-              Notification n=b.setContentTitle("No12 Equalizer").setContentText("กำลังวิเคราะห์เสียงผ่านไมโครโฟน").setSmallIcon(android.R.drawable.ic_btn_speak_now).build();
-              if(Build.VERSION.SDK_INT>=29)startForeground(1208,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);else startForeground(1208,n);
-              if(!running)startCapture(); return START_NOT_STICKY;
+              Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12capture"):new Notification.Builder(this);
+              Notification n=b.setContentTitle("No12 Equalizer").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
+              if(Build.VERSION.SDK_INT>=29)startForeground(1208,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(1208,n);
+              if(!running&&i!=null) startCapture(i); return START_NOT_STICKY;
             }
-            private void startCapture(){try{
-              int rate=44100, channel=AudioFormat.CHANNEL_IN_MONO, encoding=AudioFormat.ENCODING_PCM_16BIT;
-              int min=AudioRecord.getMinBufferSize(rate,channel,encoding);
-              recorder=new AudioRecord(MediaRecorder.AudioSource.MIC,rate,channel,encoding,Math.max(8192,min*2));
-              if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Microphone recorder unavailable");
-              recorder.startRecording();running=true;active=true;new Thread(()->read(rate),"No12MicCapture").start();
-            }catch(Throwable t){Log.e("No12Mic","start failed",t);stopCapture();stopForeground(true);stopSelf();}}
+            private void startCapture(Intent i){try{
+              int code=i.getIntExtra("resultCode",0); Intent data=Build.VERSION.SDK_INT>=33?i.getParcelableExtra("projectionData",Intent.class):i.getParcelableExtra("projectionData");
+              if(data==null)throw new Exception("No permission data");
+              MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE); projection=m.getMediaProjection(code,data);
+              projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopCapture();stopForeground(true);stopSelf();}},new Handler(Looper.getMainLooper()));
+              AudioPlaybackCaptureConfiguration c=new AudioPlaybackCaptureConfiguration.Builder(projection).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
+              int rate=44100; AudioFormat fmt=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
+              int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
+              recorder=new AudioRecord.Builder().setAudioFormat(fmt).setBufferSizeInBytes(Math.max(8192,min*2)).setAudioPlaybackCaptureConfig(c).build();
+              if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Playback recorder unavailable");
+              recorder.startRecording(); running=true; active=true; new Thread(()->read(rate),"No12PlaybackCapture").start();
+            }catch(Throwable t){Log.e("No12Capture","start failed",t);stopCapture();stopForeground(true);stopSelf();}}
             private void read(int rate){short[] samples=new short[2048];double[] hz={60,140,350,700,1400,3500,8000};
-              while(running&&recorder!=null){int n;try{n=recorder.read(samples,0,samples.length);}catch(Throwable t){break;}if(n<0){Log.w("No12Mic","AudioRecord.read failed: "+n);break;}if(n==0)continue;
-                double peak=0;for(int x=0;x<n;x++)peak=Math.max(peak,Math.abs(samples[x]/32768.0));
-                int[] out=new int[7];
-                if(peak>0.002){for(int b=0;b<7;b++){double co=2*Math.cos(2*Math.PI*hz[b]/rate),q1=0,q2=0,q0;for(int x=0;x<n;x++){q0=samples[x]/32768.0+co*q1-q2;q2=q1;q1=q0;}double power=q1*q1+q2*q2-co*q1*q2;double magnitude=Math.sqrt(Math.max(0,power))/Math.max(1,n);out[b]=(int)Math.max(0,Math.min(100,Math.round(Math.log10(1+magnitude*2600)/3.1*100)));}}
-                bins=out;
+              while(running&&recorder!=null){int n;try{n=recorder.read(samples,0,samples.length);}catch(Throwable t){break;}if(n<0){Log.w("No12Capture","AudioRecord.read failed: "+n);break;}if(n==0)continue;int[] out=new int[7];
+                for(int b=0;b<7;b++){double co=2*Math.cos(2*Math.PI*hz[b]/rate),q1=0,q2=0,q0;for(int x=0;x<n;x++){q0=samples[x]/32768.0+co*q1-q2;q2=q1;q1=q0;}double power=q1*q1+q2*q2-co*q1*q2;double mag=Math.sqrt(Math.max(0,power))/Math.max(1,n);out[b]=(int)Math.max(0,Math.min(100,Math.round(Math.log10(1+mag*1800)/3.25*100)));}bins=out;
               }active=false;
             }
-            private void stopCapture(){running=false;active=false;try{if(recorder!=null){recorder.stop();recorder.release();}}catch(Throwable t){}recorder=null;bins=new int[7];}
+            private void stopCapture(){running=false;active=false;try{if(recorder!=null){recorder.stop();recorder.release();}}catch(Throwable t){}recorder=null;try{if(projection!=null)projection.stop();}catch(Throwable t){}projection=null;bins=new int[7];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -887,6 +889,7 @@ jobs:
           import android.content.Intent;
           import android.media.AudioManager;
           import android.media.audiofx.Visualizer;
+          import android.media.projection.MediaProjectionManager;
           
           
           
@@ -918,17 +921,21 @@ jobs:
               }
 
               @PluginMethod
-              public void startMicCapture(PluginCall call) {
+              public void startPlaybackCapture(PluginCall call) {
                   try {
-                      if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                          call.reject("กรุณาอนุญาตสิทธิ์ไมโครโฟนในการตั้งค่าแอปก่อน"); return;
-                      }
-                      Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);
-                      if(Build.VERSION.SDK_INT>=26)getContext().startForegroundService(it);else getContext().startService(it);
-                      call.resolve(new JSObject());
-                  } catch(Throwable t){call.reject("เริ่มจับเสียงไมโครโฟนไม่สำเร็จ: "+t.getMessage());}
+                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { call.reject("ต้องใช้ Android 10 ขึ้นไป"); return; }
+                      MediaProjectionManager mgr=(MediaProjectionManager)getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                      startActivityForResult(call,mgr.createScreenCaptureIntent(),"playbackCaptureResult");
+                  } catch(Throwable t){call.reject("เปิดหน้าขออนุญาตจับเสียงภายในไม่ได้: "+t.getMessage());}
               }
-              @PluginMethod public void stopMicCapture(PluginCall call){try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.setAction("STOP");getContext().startService(it);}catch(Throwable t){}call.resolve();}
+              @com.getcapacitor.annotation.ActivityCallback
+              private void playbackCaptureResult(PluginCall call, androidx.activity.result.ActivityResult result) {
+                  if(call==null)return;
+                  if(result==null||result.getResultCode()!=android.app.Activity.RESULT_OK||result.getData()==null){call.reject("ไม่ได้อนุญาตจับเสียงภายใน");return;}
+                  try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.putExtra("resultCode",result.getResultCode());it.putExtra("projectionData",result.getData());if(Build.VERSION.SDK_INT>=26)getContext().startForegroundService(it);else getContext().startService(it);call.resolve(new JSObject());}
+                  catch(Throwable t){call.reject("เริ่มจับเสียงภายในไม่สำเร็จ: "+t.getMessage());}
+              }
+              @PluginMethod public void stopPlaybackCapture(PluginCall call){try{Intent it=new Intent(getContext(),No12PlaybackCaptureService.class);it.setAction("STOP");getContext().startService(it);}catch(Throwable t){}call.resolve();}
 
               @PluginMethod
               public void syncGlobalDsp(PluginCall call) {
@@ -1061,7 +1068,6 @@ jobs:
           cat << 'JAVA_EOF' > "$PKG/MainActivity.java"
           package com.no12.equalizer;
 
-          import android.Manifest;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
@@ -1076,9 +1082,6 @@ jobs:
                   registerPlugin(No12AudioPlugin.class);
                   super.onCreate(savedInstanceState);
                   try {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 1203);
-                      }
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                           && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                           ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
@@ -1100,8 +1103,7 @@ jobs:
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS",
-              "android.permission.RECORD_AUDIO",
-              "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
           ]
           for perm in perms:
               tag = '<uses-permission android:name="' + perm + '" />'
@@ -1109,7 +1111,7 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
-              '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="microphone" />'
+              '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
               '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
               '</service>'
