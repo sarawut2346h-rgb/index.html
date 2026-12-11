@@ -748,7 +748,7 @@
       min-height: 18px;
     }
 
-    /* Club-style moving LED border around the full app screen */
+    /* Soft, diffused club LED glow: no hard rectangular outline */
     @property --no12-edge-angle {
       syntax: "<angle>";
       inherits: false;
@@ -757,10 +757,10 @@
     body::after {
       content:"";
       position:fixed;
-      inset:0;
+      inset:-7px;
       z-index:10000;
       pointer-events:none;
-      padding:5px;
+      padding:11px;
       opacity:0;
       background:conic-gradient(from var(--no12-edge-angle),
         #ff1744 0deg,#ff9100 42deg,#ffee00 82deg,#00e676 124deg,
@@ -768,30 +768,31 @@
       -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
       -webkit-mask-composite:xor;
       mask-composite:exclude;
+      filter:blur(9px);
     }
     body[data-special="rainbow"]::after {
-      opacity:1;
-      animation:no12EdgeChase 2.4s linear infinite,no12EdgeFlash .85s steps(2,end) infinite;
-      filter:drop-shadow(0 0 5px #ff35c8) drop-shadow(0 0 12px #00e5ff);
+      opacity:.72;
+      animation:no12EdgeChase 2.4s linear infinite,no12EdgeFlash 1.1s ease-in-out infinite;
+      filter:blur(9px) drop-shadow(0 0 10px #ff35c8) drop-shadow(0 0 20px #00e5ff);
     }
     body[data-special="aurora"]::after {
-      opacity:.95;
+      opacity:.62;
       background:conic-gradient(from var(--no12-edge-angle),
         #00ffc8,#3978ff,#a855f7,#ff55c8,#00ffc8);
-      animation:no12EdgeChase 7s linear infinite,no12AuroraEdge 2.8s ease-in-out infinite alternate;
-      filter:drop-shadow(0 0 7px #00ffc8) drop-shadow(0 0 15px #635bff);
+      animation:no12EdgeChase 7s linear infinite,no12AuroraEdge 3.5s ease-in-out infinite alternate;
+      filter:blur(11px) drop-shadow(0 0 12px #00ffc8) drop-shadow(0 0 24px #635bff);
     }
     body[data-special="neon"]::after {
-      opacity:1;
+      opacity:.72;
       background:conic-gradient(from var(--no12-edge-angle),
         #00e5ff 0deg,#00e5ff 55deg,#ff00a8 95deg,#ff00a8 155deg,
         #b6ff00 205deg,#b6ff00 255deg,#00e5ff 315deg,#00e5ff 360deg);
-      animation:no12EdgeChase 1.7s linear infinite,no12EdgeFlash .55s steps(2,end) infinite;
-      filter:drop-shadow(0 0 6px #00e5ff) drop-shadow(0 0 14px #ff00a8);
+      animation:no12EdgeChase 1.7s linear infinite,no12EdgeFlash .9s ease-in-out infinite;
+      filter:blur(9px) drop-shadow(0 0 10px #00e5ff) drop-shadow(0 0 22px #ff00a8);
     }
     @keyframes no12EdgeChase { to { --no12-edge-angle:360deg; } }
-    @keyframes no12EdgeFlash { 0%,100%{opacity:.78} 50%{opacity:1} }
-    @keyframes no12AuroraEdge { from{filter:drop-shadow(0 0 4px #00ffc8)} to{filter:drop-shadow(0 0 13px #8b5cf6)} }
+    @keyframes no12EdgeFlash { 0%,100%{opacity:.48} 50%{opacity:.82} }
+    @keyframes no12AuroraEdge { from{filter:blur(11px) drop-shadow(0 0 8px #00ffc8)} to{filter:blur(11px) drop-shadow(0 0 17px #8b5cf6)} }
     /* Special animated color modes */
     body::before, body::after { content:""; position:fixed; inset:0; pointer-events:none; opacity:0; z-index:9998; }
     body[data-special="rainbow"]::before {
