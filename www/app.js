@@ -278,14 +278,61 @@
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
-  function renderMusicWaves(values, hasSignal) {
-    const bars=document.querySelectorAll("#musicWave .wave");
-    bars.forEach((bar,i)=>{
-      const raw=Number(values?.[i]||0);
-      const level=hasSignal?Math.max(5,Math.min(100,raw)):5;
-      bar.style.height=level+"%";
-      bar.style.opacity=hasSignal?String(.55+level/220):".22";
-    });
+  const spectrumSmooth = new Array(7).fill(0);
+  const spectrumHz = [60,140,350,700,1400,3500,8000];
+  function drawMusicSpectrum(values, hasSignal) {
+    const canvas=$("musicSpectrumCanvas");
+    if(!canvas)return;
+    const rect=canvas.getBoundingClientRect();
+    if(rect.width<2||rect.height<2)return;
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    const ctx=canvas.getContext("2d");
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const w=rect.width,h=rect.height,left=34,right=12,top=13,bottom=25;
+    const plotW=w-left-right,plotH=h-top-bottom;
+    ctx.clearRect(0,0,w,h);
+    ctx.font="10px system-ui,sans-serif";
+    ctx.textBaseline="middle";
+    for(let tick=0;tick<=4;tick++){
+      const pct=tick/4,y=top+plotH*(1-pct);
+      ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);
+      ctx.strokeStyle="rgba(180,195,215,.14)";ctx.lineWidth=1;ctx.stroke();
+      ctx.fillStyle="rgba(190,202,220,.58)";ctx.textAlign="right";
+      ctx.fillText(String(tick*25),left-7,y);
+    }
+    const points=[];
+    for(let i=0;i<7;i++){
+      const raw=hasSignal?Math.max(0,Math.min(100,Number(values?.[i])||0)):0;
+      spectrumSmooth[i]=spectrumSmooth[i]*.58+raw*.42;
+      const x=left+(i/6)*plotW;
+      const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
+      points.push({x,y});
+      ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+plotH);
+      ctx.strokeStyle="rgba(180,195,215,.08)";ctx.stroke();
+    }
+    const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
+    const fill=ctx.createLinearGradient(0,top,0,top+plotH);
+    fill.addColorStop(0,"rgba(255,255,255,.25)");fill.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.beginPath();ctx.moveTo(points[0].x,top+plotH);ctx.lineTo(points[0].x,points[0].y);
+    for(let i=0;i<points.length-1;i++){
+      const mid=(points[i].x+points[i+1].x)/2;
+      ctx.quadraticCurveTo(points[i].x,points[i].y,mid,(points[i].y+points[i+1].y)/2);
+    }
+    const last=points[points.length-1];ctx.lineTo(last.x,last.y);ctx.lineTo(last.x,top+plotH);ctx.closePath();
+    ctx.fillStyle=fill;ctx.fill();
+    ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+    for(let i=0;i<points.length-1;i++){
+      const mid=(points[i].x+points[i+1].x)/2;
+      ctx.quadraticCurveTo(points[i].x,points[i].y,mid,(points[i].y+points[i+1].y)/2);
+    }
+    ctx.lineTo(last.x,last.y);ctx.strokeStyle=accent;ctx.lineWidth=2.6;ctx.lineJoin="round";ctx.lineCap="round";
+    ctx.shadowColor=accent;ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;
+    points.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();});
+    ctx.fillStyle="rgba(190,202,220,.58)";ctx.textAlign="center";
+    const labels=["60","140","350","700","1.4k","3.5k","8k"];
+    points.forEach((p,i)=>ctx.fillText(labels[i],p.x,h-11));
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
@@ -296,7 +343,7 @@
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
       const signal=active&&values.some(v=>Number(v)>=5);
-      renderMusicWaves(values,signal);
+      drawMusicSpectrum(values,signal);
       setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
       if(!active){capturePolling=false;clearTimeout(captureTimer);$("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;}
     } catch(err) {
@@ -324,7 +371,7 @@
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
-    renderMusicWaves([],false);setMusicStatus("หยุดจับเสียงแล้ว");
+    drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงแล้ว");
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
 
