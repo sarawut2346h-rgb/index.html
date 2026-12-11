@@ -548,6 +548,31 @@ renderAdjustmentStatus();
     }
   }
 
+  function setNowPlayingAppTheme(packageName, appName) {
+    const card = $("nowPlayingCard");
+    if (!card) return;
+    const pkg = String(packageName || "").toLowerCase();
+    const label = String(appName || "").toLowerCase();
+    const themes = [
+      { match: p => p.includes("youtube.music") || p.includes("youtube"), colors:["#ff0033","#ff5a36"] },
+      { match: p => p.includes("spotify"), colors:["#1ed760","#0b8f49"] },
+      { match: p => p.includes("tiktok") || p.includes("musically"), colors:["#25f4ee","#fe2c55"] },
+      { match: p => p.includes("soundcloud"), colors:["#ff5500","#ff9a24"] },
+      { match: p => p.includes("netflix"), colors:["#e50914","#8b0000"] },
+      { match: p => p.includes("apple.android.music") || p.includes("music"), colors:["#fa2d55","#a855f7"] },
+      { match: p => p.includes("amazon") && p.includes("music"), colors:["#25a7e8","#5bd5e8"] },
+      { match: p => p.includes("deezer"), colors:["#a238ff","#ff4f9a"] },
+      { match: p => p.includes("facebook") || p.includes("instagram"), colors:["#0866ff","#d946ef"] },
+      { match: p => p.includes("chrome") || p.includes("browser"), colors:["#4285f4","#34a853"] }
+    ];
+    let selected = themes.find(t => t.match(pkg));
+    if (!selected) selected = themes.find(t => label.includes("youtube") ? t.colors[0] === "#ff0033" : label.includes("spotify") ? t.colors[0] === "#1ed760" : false);
+    const colors = selected ? selected.colors : ["var(--accent-primary)","var(--accent-secondary)"];
+    card.style.setProperty("--np-accent", colors[0]);
+    card.style.setProperty("--np-accent-2", colors[1]);
+    card.dataset.sourceApp = pkg || label || "default";
+  }
+
   async function refreshNowPlaying() {
     if (nowPlayingBusy || !$("nowPlayingToggle")?.checked) return;
     const plugin = getPlugin();
@@ -561,6 +586,7 @@ renderAdjustmentStatus();
       const permissionBtn = $("nowPlayingPermissionBtn");
       if (permissionBtn) permissionBtn.hidden = !!info.permissionGranted;
       if (!info.permissionGranted) {
+        setNowPlayingAppTheme("", "");
         $("nowPlayingTitle").textContent = "ต้องอนุญาตก่อนใช้งาน";
         $("nowPlayingArtist").textContent = "ศิลปิน: —";
         $("nowPlayingAlbum").textContent = "อัลบั้ม: —";
@@ -569,6 +595,7 @@ renderAdjustmentStatus();
         $("nowPlayingStatus").textContent = "เปิดสิทธิ์การเข้าถึงการแจ้งเตือนของ No12";
         $("nowPlayingState").textContent = "รออนุญาต";
       } else if (info.hasMedia && (info.title || info.appName)) {
+        setNowPlayingAppTheme(info.packageName, info.appName);
         $("nowPlayingTitle").textContent = info.title || "กำลังเล่นสื่อ";
         $("nowPlayingArtist").textContent = "ศิลปิน: " + (info.artist || "ไม่มีข้อมูล");
         $("nowPlayingAlbum").textContent = "อัลบั้ม: " + (info.album || "ไม่มีข้อมูล");
@@ -577,6 +604,7 @@ renderAdjustmentStatus();
         $("nowPlayingStatus").textContent = info.playing ? "กำลังเล่นสื่ออยู่" : "พบสื่อในเครื่อง";
         $("nowPlayingState").textContent = info.playing ? "PLAYING" : "PAUSED";
       } else {
+        setNowPlayingAppTheme("", "");
         $("nowPlayingTitle").textContent = "ยังไม่มีเพลงหรือคลิปที่กำลังเล่น";
         $("nowPlayingArtist").textContent = "ศิลปิน: —";
         $("nowPlayingAlbum").textContent = "อัลบั้ม: —";
