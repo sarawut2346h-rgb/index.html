@@ -1133,6 +1133,29 @@
         </div>
         <span class="audio-output-indicator off" id="audioOutputIndicator" aria-hidden="true"></span>
       </div>
+      <div class="ctrl-item" id="micMonitorPanel" style="margin-top:12px;">
+        <div class="ctrl-top">
+          <span class="ctrl-name">MIC LEVEL • ปรับเสียงไมโครโฟน</span>
+          <span class="ctrl-val" id="micGainValue">100%</span>
+        </div>
+        <input class="h-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+        <div class="section-note">ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด</div>
+        <div class="music-actions" style="margin-top:10px;">
+          <button class="mini-btn accent" id="startMicMonitorBtn" type="button">เปิดไมโครโฟน</button>
+          <button class="mini-btn" id="stopMicMonitorBtn" type="button" disabled>ปิดไมโครโฟน</button>
+          <span class="section-note" id="micMonitorStatus" role="status">ปิดอยู่</span>
+        </div>
+      </div>
+      <div class="ctrl-item" id="bluetoothBatteryPanel" style="margin-top:10px;">
+        <div class="ctrl-top">
+          <span class="ctrl-name">BLUETOOTH BATTERY • แบตเตอรี่อุปกรณ์</span>
+          <span class="ctrl-val" id="bluetoothBatteryValue">—%</span>
+        </div>
+        <div class="audio-output-title" id="bluetoothBatteryName">กำลังตรวจสอบอุปกรณ์ Bluetooth…</div>
+        <div class="meter-track" style="margin-top:8px;"><div class="meter-fill" id="bluetoothBatteryBar" style="width:0%;"></div></div>
+        <div class="section-note" id="bluetoothBatteryDetail">จะแสดงเปอร์เซ็นต์เมื่ออุปกรณ์รองรับและอนุญาตให้อ่านข้อมูล</div>
+        <button class="mini-btn" id="refreshBluetoothBatteryBtn" type="button" style="margin-top:8px;">ตรวจแบตเตอรี่อีกครั้ง</button>
+      </div>
       <div id="musicSpectrumVisual">
         <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
         <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
