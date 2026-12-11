@@ -871,7 +871,7 @@ jobs:
               recorder.startRecording(); running=true; active=true; new Thread(()->read(rate),"No12Capture").start();
             }catch(Throwable t){Log.e("No12Capture","start failed",t);stopCapture();stopForeground(true);stopSelf();}}
             private void read(int rate){short[] a=new short[1024];double[] hz={60,140,350,700,1400,3500,8000};
-              while(running&&recorder!=null){int n;try{n=recorder.read(a,0,a.length);}catch(Throwable t){break;}if(n<=0)continue;int[] out=new int[7];
+              while(running&&recorder!=null){int n;try{n=recorder.read(a,0,a.length);}catch(Throwable t){break;}if(n<0){Log.w("No12Capture","AudioRecord.read failed: "+n);break;}if(n==0)continue;int[] out=new int[7];
                 for(int b=0;b<7;b++){double co=2*Math.cos(2*Math.PI*hz[b]/rate),q1=0,q2=0,q0;for(int x=0;x<n;x++){q0=a[x]/32768.0+co*q1-q2;q2=q1;q1=q0;}double p=q1*q1+q2*q2-co*q1*q2;double v=Math.sqrt(Math.max(0,p))/Math.max(1,n);out[b]=(int)Math.max(0,Math.min(100,Math.round(Math.log10(1+v*1800)/3.25*100)));}bins=out;
               }active=false;
             }
