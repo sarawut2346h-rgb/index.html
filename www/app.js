@@ -303,8 +303,7 @@ renderAdjustmentStatus();
     // Fine columns are interpolated from the real FFT bands; no synthetic motion is added.
     ctx.lineWidth=1;ctx.strokeStyle="rgba(180,195,215,.12)";
     for(let k=1;k<=3;k++){const y=top+plotH*k/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();}
-    const gap=Math.max(1,Math.min(2.2,plotW/(count*9)));
-    const barW=(plotW-gap*(count-1))/count;
+    const points=[];
     for(let i=0;i<count;i++){
       const hz=minHz*Math.pow(maxHz/minHz,(i+.5)/count);
       let raw=hasSignal?sampleAtHz(hz):0;
@@ -319,24 +318,39 @@ renderAdjustmentStatus();
       spectrumSmooth[i]+=(raw-spectrumSmooth[i])*(raw>spectrumSmooth[i]?attack:release);
       if(spectrumSmooth[i]>=spectrumPeak[i]){spectrumPeak[i]=spectrumSmooth[i];spectrumPeakAt[i]=now;}
       else if(now-spectrumPeakAt[i]>520){spectrumPeak[i]=Math.max(spectrumSmooth[i],spectrumPeak[i]-.9);}
-      const barH=Math.max(1.5,(spectrumSmooth[i]/100)*plotH);
-      const x=left+i*(barW+gap),y=top+plotH-barH;
-      const grad=ctx.createLinearGradient(0,y,0,top+plotH);
-      grad.addColorStop(0,"#fb7185");
-      grad.addColorStop(.32,secondary);
-      grad.addColorStop(1,accent);
-      ctx.save();
-      ctx.shadowColor=accent;ctx.shadowBlur=barH>5?7:2;
-      ctx.fillStyle=grad;
-      const radius=Math.min(barW/2,Math.max(1,barW*.48),barH/2);
-      ctx.beginPath();
-      if(ctx.roundRect)ctx.roundRect(x,y,barW,barH,radius);
-      else ctx.rect(x,y,barW,barH);
-      ctx.fill();ctx.restore();
+      const x=left+(i/(count-1))*plotW;
+      const y=top+plotH-(spectrumSmooth[i]/100)*plotH;
       const peakY=top+plotH-(spectrumPeak[i]/100)*plotH;
-      ctx.fillStyle="rgba(255,255,255,.78)";
-      ctx.fillRect(x,Math.max(top,peakY-1),barW,1.4);
+      points.push({x,y,peakY});
     }
+    const smoothPath=(items)=>{
+      ctx.beginPath();ctx.moveTo(items[0].x,items[0].y);
+      for(let i=1;i<items.length-1;i++){
+        const mx=(items[i].x+items[i+1].x)/2;
+        const my=(items[i].y+items[i+1].y)/2;
+        ctx.quadraticCurveTo(items[i].x,items[i].y,mx,my);
+      }
+      const last=items[items.length-1];ctx.lineTo(last.x,last.y);
+    };
+    const fillGradient=ctx.createLinearGradient(0,top,0,top+plotH);
+    fillGradient.addColorStop(0,accent);
+    fillGradient.addColorStop(.42,secondary);
+    fillGradient.addColorStop(1,"rgba(34,211,238,.025)");
+    smoothPath(points);
+    ctx.lineTo(left+plotW,top+plotH);ctx.lineTo(left,top+plotH);ctx.closePath();
+    ctx.fillStyle=fillGradient;ctx.globalAlpha=.32;ctx.fill();ctx.globalAlpha=1;
+    smoothPath(points);
+    ctx.strokeStyle=accent;ctx.lineWidth=2.2;ctx.lineJoin="round";ctx.lineCap="round";
+    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?12:3;ctx.stroke();ctx.shadowBlur=0;
+    // Peak-hold markers keep the analyzer readable without chunky bars.
+    points.forEach((p,i)=>{
+      if(spectrumPeak[i]>1){
+        ctx.beginPath();ctx.arc(p.x,p.peakY,1.15,0,Math.PI*2);
+        ctx.fillStyle=secondary;ctx.globalAlpha=.72;ctx.fill();ctx.globalAlpha=1;
+      }
+    });
+    ctx.beginPath();ctx.moveTo(left,top+plotH);ctx.lineTo(left+plotW,top+plotH);
+    ctx.strokeStyle="rgba(255,255,255,.22)";ctx.lineWidth=1;ctx.stroke();
     ctx.fillStyle="rgba(190,202,220,.72)";ctx.textAlign="center";
     ctx.textBaseline="top";ctx.font="9px system-ui,sans-serif";
     [0,6,12,18,24,30,36,42,47].forEach(index=>{
