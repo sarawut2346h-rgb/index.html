@@ -371,23 +371,23 @@
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
     const plugin=getPlugin();
-    if(!plugin?.startPlaybackCapture){setMusicStatus("ต้องติดตั้ง APK ที่รองรับจับเสียง Android");notify("ไม่พบ Native Playback Capture");return;}
-    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังขออนุญาตจับเสียง...");
+    if(!plugin?.startMicCapture){setMusicStatus("ต้องติดตั้ง APK ที่รองรับจับเสียงไมโครโฟน");notify("ไม่พบ Native Microphone Capture");return;}
+    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังเปิดไมโครโฟน...");
     try {
-      await plugin.startPlaybackCapture();
+      await plugin.startMicCapture();
       capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
-      $("musicCaptureHint").textContent="เปิดเพลงจากแอปใดก็ได้ที่อนุญาตให้แชร์เสียง แล้วคลื่นจะตอบสนองตามเสียงจริง";
+      $("musicCaptureHint").textContent="เปิดเพลงผ่านลำโพงมือถือ แล้วไมโครโฟนจะวิเคราะห์เสียงที่ได้ยินจริง";
       pollPlaybackCapture();
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
-      setMusicStatus("ไม่ได้รับอนุญาตหรือเริ่มจับเสียงไม่สำเร็จ");
+      setMusicStatus("ไม่ได้รับอนุญาตไมโครโฟนหรือเริ่มจับเสียงไม่สำเร็จ");
       notify(err?.message||"เริ่มจับเสียงไม่สำเร็จ");
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);
-    try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
-    drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงแล้ว");
+    try {const plugin=getPlugin();if(plugin?.stopMicCapture)await plugin.stopMicCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
+    drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงไมค์แล้ว");
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
 
