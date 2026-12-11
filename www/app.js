@@ -265,11 +265,8 @@ renderAdjustmentStatus();
     if(label)label.textContent=message;
     if(dot)dot.classList.toggle("live",!!live);
   }
-  const spectrumSmooth = new Array(48).fill(0);
-  const pulseHistory = new Array(112).fill(0);
-  let previousBassEnergy = 0;
-  let lastPulseAt = 0;
-  let pulseEnergy = 0;
+  const spectrumHistory = new Array(120).fill(0);
+  let spectrumDisplayLevel = 0;
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -280,68 +277,36 @@ renderAdjustmentStatus();
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=10,right=10,top=12,bottom=22;
-    const plotW=w-left-right,plotH=h-top-bottom,midY=top+plotH*.56;
+    const w=rect.width,h=rect.height,left=10,right=10,top=12,bottom=23;
+    const plotW=w-left-right,plotH=h-top-bottom;
     ctx.clearRect(0,0,w,h);
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
-    const now=performance.now(),source=Array.isArray(values)?values:[];
-    const centers=spectrumBandCenters;
-    const sampleAtHz=(hz)=>{
-      if(!source.length)return 0;
-      const x=Math.log(Math.max(20,Math.min(20000,hz)));
-      if(x<=Math.log(centers[0]))return Math.max(0,Math.min(100,Number(source[0])||0));
-      if(x>=Math.log(centers[centers.length-1]))return Math.max(0,Math.min(100,Number(source[source.length-1])||0));
-      for(let j=0;j<centers.length-1;j++){
-        const lo=Math.log(centers[j]),hi=Math.log(centers[j+1]);
-        if(x>=lo&&x<=hi){
-          const t=(x-lo)/(hi-lo);
-          return Math.max(0,Math.min(100,(Number(source[j])||0)*(1-t)+(Number(source[j+1])||0)*t));
-        }
-      }
-      return 0;
-    };
-    // Analyse the full captured spectrum; bass transients drive the heartbeat pulse.
-    let bass=0,lowMid=0,overall=0;
-    for(let i=0;i<source.length;i++){
-      const v=Math.max(0,Math.min(100,Number(source[i])||0));
-      const hz=centers[i]||20;
-      overall+=v;
-      if(hz>=35&&hz<=150)bass+=v;
-      else if(hz>150&&hz<=500)lowMid+=v;
+    const source=Array.isArray(values)?values:[];
+    // One time-domain trace: each point is the measured level across all captured FFT bands.
+    let sumSquares=0,peak=0;
+    for(const item of source){
+      const v=Math.max(0,Math.min(100,Number(item)||0));
+      sumSquares+=v*v;peak=Math.max(peak,v);
     }
-    bass/=Math.max(1,source.filter((_,i)=>centers[i]>=35&&centers[i]<=150).length);
-    lowMid/=Math.max(1,source.filter((_,i)=>centers[i]>150&&centers[i]<=500).length);
-    overall/=Math.max(1,source.length);
-    const bassLevel=hasSignal?Math.min(1,bass/62):0;
-    const rise=bassLevel-previousBassEnergy;
-    const kickThreshold=Math.max(.075,previousBassEnergy*.28);
-    const beatDetected=hasSignal&&bassLevel>.09&&rise>kickThreshold&&now-lastPulseAt>230;
-    if(beatDetected){lastPulseAt=now;pulseEnergy=Math.min(1,.48+bassLevel*.62+Math.max(0,rise)*.9);}
-    previousBassEnergy+=(bassLevel-previousBassEnergy)*.34;
-    pulseEnergy*=hasSignal?.91:.82;
-    const ambient=hasSignal?Math.min(.13,(overall+lowMid*.25)/650):0;
-    const pulse= Math.max(ambient,pulseEnergy);
-    pulseHistory.push(pulse);
-    if(pulseHistory.length>112)pulseHistory.shift();
-    ctx.lineWidth=1;ctx.strokeStyle="rgba(180,195,215,.13)";
-    ctx.setLineDash([3,6]);
-    ctx.beginPath();ctx.moveTo(left,midY);ctx.lineTo(w-right,midY);ctx.stroke();
-    ctx.setLineDash([]);
-    const points=[];
-    const beatShape=[0,.015,.025,.02,.035,.08,.22,.66,-.34,.12,.035,-.02,.11,.035,0];
-    for(let i=0;i<pulseHistory.length;i++){
-      let impulse=0;
-      for(let j=0;j<beatShape.length;j++){
-        const at=i-j;
-        if(at>=0)impulse=Math.max(impulse,pulseHistory[at]*beatShape[j]);
-      }
-      const activity=pulseHistory[i];
-      const x=left+(i/(pulseHistory.length-1))*plotW;
-      const y=midY-(activity*.10+impulse)*plotH*.78;
-      points.push({x,y});
+    const rms=source.length?Math.sqrt(sumSquares/source.length):0;
+    const measured=hasSignal?Math.max(0,Math.min(100,rms*1.22+peak*.12)):0;
+    if(hasSignal){
+      const smoothing=measured>spectrumDisplayLevel?.48:.22;
+      spectrumDisplayLevel+=(measured-spectrumDisplayLevel)*smoothing;
+      spectrumHistory.push(Math.max(0,Math.min(100,spectrumDisplayLevel)));
+      if(spectrumHistory.length>120)spectrumHistory.shift();
     }
-    const path=()=>{
+    // Silence does not add artificial samples: the trace remains still when audio stops.
+    ctx.strokeStyle="rgba(180,195,215,.12)";ctx.lineWidth=1;
+    for(let i=1;i<=3;i++){
+      const y=top+plotH*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();
+    }
+    const points=spectrumHistory.map((v,i)=>({
+      x:left+(i/(spectrumHistory.length-1))*plotW,
+      y:top+plotH-(v/100)*plotH
+    }));
+    const trace=()=>{
       ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
       for(let i=1;i<points.length-1;i++){
         const mx=(points[i].x+points[i+1].x)/2;
@@ -350,17 +315,19 @@ renderAdjustmentStatus();
       }
       const last=points[points.length-1];ctx.lineTo(last.x,last.y);
     };
-    const gradient=ctx.createLinearGradient(0,top,0,top+plotH);
-    gradient.addColorStop(0,accent);gradient.addColorStop(.55,secondary);gradient.addColorStop(1,"rgba(34,211,238,.2)");
-    path();ctx.strokeStyle=gradient;ctx.lineWidth=2.4;ctx.lineJoin="round";ctx.lineCap="round";
-    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?10:2;ctx.stroke();ctx.shadowBlur=0;
+    const fill=ctx.createLinearGradient(0,top,0,top+plotH);
+    fill.addColorStop(0,accent);fill.addColorStop(.55,secondary);fill.addColorStop(1,"rgba(34,211,238,.025)");
+    trace();ctx.lineTo(left+plotW,top+plotH);ctx.lineTo(left,top+plotH);ctx.closePath();
+    ctx.fillStyle=fill;ctx.globalAlpha=.2;ctx.fill();ctx.globalAlpha=1;
+    trace();ctx.strokeStyle=accent;ctx.lineWidth=2.2;ctx.lineJoin="round";ctx.lineCap="round";
+    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?8:0;ctx.stroke();ctx.shadowBlur=0;
     const last=points[points.length-1];
-    ctx.beginPath();ctx.arc(last.x,last.y,3,0,Math.PI*2);
-    ctx.fillStyle=hasSignal?secondary:"rgba(180,195,215,.45)";ctx.fill();
+    ctx.beginPath();ctx.arc(last.x,last.y,2.5,0,Math.PI*2);
+    ctx.fillStyle=hasSignal?secondary:"rgba(190,202,220,.55)";ctx.fill();
     ctx.fillStyle="rgba(190,202,220,.72)";ctx.font="9px system-ui,sans-serif";
-    ctx.textAlign="left";ctx.textBaseline="bottom";
-    ctx.fillText("20 Hz — 20 kHz",left,h-4);
-    ctx.textAlign="right";ctx.fillText(beatDetected?"BEAT":"LIVE AUDIO",w-right,h-4);
+    ctx.textAlign="left";ctx.textBaseline="top";ctx.fillText("20 Hz",left,h-bottom+7);
+    ctx.textAlign="center";ctx.fillText("LIVE LEVEL",w/2,h-bottom+7);
+    ctx.textAlign="right";ctx.fillText("20 kHz",w-right,h-bottom+7);
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
