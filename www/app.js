@@ -669,6 +669,10 @@ renderAdjustmentStatus();
   }
 
   function init() {
+    // Bind capture controls before the rest of the UI initializes. If another
+    // optional control fails during setup, internal-audio capture must remain usable.
+    $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
+    $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
     restore();renderThemes();renderPresets();renderBands();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
@@ -685,8 +689,6 @@ renderAdjustmentStatus();
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
-    $("startMusicCaptureBtn")?.addEventListener("click",startPlaybackCapture);
-    $("stopMusicCaptureBtn")?.addEventListener("click",stopPlaybackCapture);
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();renderAdjustmentStatus();});
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
     wireSlider("preampSlider","preampVal",dbText);wireSlider("masterGainSlider","masterGainVal",dbText);wireSlider("masterBoostSlider","masterBoostVal",dbText);
