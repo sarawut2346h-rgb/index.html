@@ -817,7 +817,12 @@
     .music-status{display:flex;align-items:center;gap:8px;color:var(--text-secondary);font-size:.76rem}
     .music-status-dot{width:9px;height:9px;border-radius:50%;background:var(--text-muted)}
     .music-status-dot.live{background:var(--accent-green);box-shadow:0 0 10px var(--accent-green)}
-    .music-actions{display:flex;gap:8px;flex-wrap:wrap}\n    .spectrum-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:13px;background:color-mix(in srgb,var(--surface-card) 72%,transparent)}\n    .spectrum-tools .mini-btn{min-width:108px}\n    .spectrum-sensitivity{display:flex;align-items:center;gap:9px;flex:1;min-width:180px;color:var(--text-secondary);font-size:.76rem}\n    .spectrum-sensitivity input{width:100%;accent-color:var(--accent-primary)}\n    .spectrum-sensitivity strong{min-width:34px;text-align:right;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
+    .music-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .spectrum-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:13px;background:color-mix(in srgb,var(--surface-card) 72%,transparent)}
+    .spectrum-tools .mini-btn{min-width:108px}
+    .spectrum-sensitivity{display:flex;align-items:center;gap:9px;flex:1;min-width:180px;color:var(--text-secondary);font-size:.76rem}
+    .spectrum-sensitivity input{width:100%;accent-color:var(--accent-primary)}
+    .spectrum-sensitivity strong{min-width:34px;text-align:right;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
 
     .status-toast {
       font-size: 0.75rem;
@@ -950,8 +955,14 @@
         </div>
         <div class="music-status"><span class="music-status-dot" id="musicStatusDot"></span><span id="musicStatusText">ยังไม่ได้เริ่มจับเสียง</span></div>
       </div>
-      <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
-      <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
+      <div id="musicSpectrumVisual">
+        <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
+        <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
+      </div>
+      <div class="spectrum-tools">
+        <button class="mini-btn" id="spectrumVisibilityBtn" type="button" aria-pressed="true">ซ่อนคลื่นเสียง</button>
+        <label class="spectrum-sensitivity" for="spectrumSensitivity"><span>ความแรงคลื่น</span><input id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8"><strong id="spectrumSensitivityValue">1.8×</strong></label>
+      </div>
       <div class="action-row">
         <div class="section-note" id="musicCaptureHint">กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ</div>
         <div class="music-actions">
