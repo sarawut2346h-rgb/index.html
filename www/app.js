@@ -147,7 +147,8 @@
 
   function updatePower() {
     const b=$("powerToggleBtn");b.classList.toggle("off",!enabled);b.textContent=enabled?"ปิดใช้งาน EQ":"เปิดใช้งาน EQ";
-    $("engineDot").classList.toggle("off",!enabled);$("engineModeLabel").textContent=enabled?"In-app DSP Ready":"EQ Bypassed";
+    $("engineDot").classList.toggle("off",!enabled);
+    $("engineModeLabel").textContent=enabled?"In-app EQ • ทดสอบในแอป":"EQ Bypassed";
     syncNative();persist();
   }
   function wireSlider(id,out,format) {
@@ -166,12 +167,16 @@
     const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
     const subGain=audio.createGain();subGain.gain.value=0;
-    const mix=audio.createGain(), comp=audio.createDynamicsCompressor(), analyser=audio.createAnalyser();
+    const mix=audio.createGain();
+    const panner=typeof audio.createStereoPanner==="function"?audio.createStereoPanner():null;
+    const comp=audio.createDynamicsCompressor(), analyser=audio.createAnalyser();
     analyser.fftSize=2048;comp.threshold.value=-3;comp.knee.value=6;comp.ratio.value=8;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
-    last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);mix.connect(comp);comp.connect(analyser);analyser.connect(audio.destination);
-    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,comp,analyser};
+    last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
+    if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
+    comp.connect(analyser);analyser.connect(audio.destination);
+    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
   function applyAudioSettings() {
@@ -182,6 +187,8 @@
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.03);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.03);
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?gains[i]:0,now,.03));
+    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,Number($("masterGainSlider").value)/20):1,now,.03);
+    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.03);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.03);
     nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,Number($("subGainSlider").value)/20):0,now,.03);
   }
@@ -223,9 +230,27 @@
     wireSlider("balanceSlider","balanceVal",v=>v===0?"กลาง (0%)":(v<0?"ซ้าย ":"ขว ")+Math.abs(v)+"%");
     wireSlider("deviceVolSlider","deviceVolVal",v=>v+"%");wireSlider("subCutoffSlider","subCutoffVal",v=>v+" Hz");wireSlider("subGainSlider","subGainVal",v=>"+"+Number(v).toFixed(1)+" dB");
     ["bassBoostSlider","midBoostSlider","trebleBoostSlider","preampSlider","masterGainSlider","masterBoostSlider","subCutoffSlider","subGainSlider"].forEach(id=>$(id).addEventListener("input",applyAudioSettings));
-    $("balanceSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setBalance)Promise.resolve(plugin.setBalance({balance:Number($("balanceSlider").value)/100})).catch(()=>{});});
-    $("deviceVolSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setDeviceVolume)Promise.resolve(plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)})).catch(()=>{});});
-    $("refreshSessionBtn").addEventListener("click",async()=>{const plugin=getPlugin();try{const s=plugin?.getActiveSessions?await plugin.getActiveSessions():null;$("sessionStatusText").textContent=s?"สถานะ Native: "+JSON.stringify(s).slice(0,100):"No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";notify("อัปเดตสถานะแล้ว");}catch(_){notify("ไม่พบข้อมูลเซสชันเสียงจาก Android");}});
+    $("balanceSlider").addEventListener("input",applyAudioSettings);
+    $("deviceVolSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setDeviceVolume)Promise.resolve(plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)})).catch(err=>console.warn("[No12] Device volume update failed",err));});
+    $("refreshSessionBtn").addEventListener("click",async()=>{
+      const plugin=getPlugin();
+      try{
+        if(!plugin?.getSessionInfo)throw new Error("Native session API unavailable");
+        const info=await plugin.getSessionInfo();
+        $("sessionStatusText").textContent="Native session: "+(info.packageName||"ไม่ทราบแอป")+" • ID "+(info.sessionId||0)+" • "+(info.sessionCount||0)+" sessions";
+        notify("อ่านสถานะเซสชัน Android แล้ว");
+      }catch(_){
+        $("sessionStatusText").textContent="ไม่พบข้อมูลเซสชันเสียง Android • EQ ทดสอบได้เฉพาะภายในแอป";
+        notify("ไม่พบข้อมูลเซสชันเสียงจาก Android");
+      }
+    });
+    const volumePlugin=getPlugin();
+    if(volumePlugin?.getDeviceVolume){
+      Promise.resolve(volumePlugin.getDeviceVolume()).then(result=>{
+        const pct=Math.max(0,Math.min(100,Number(result?.percent)));
+        if(Number.isFinite(pct)){$("deviceVolSlider").value=String(pct);$("deviceVolVal").textContent=pct+"%";persist();}
+      }).catch(err=>console.warn("[No12] Could not read device volume",err));
+    }
     window.addEventListener("resize",drawCurve);
     updatePower();applyAudioSettings();
     if(!getPlugin()) $("sessionStatusText").textContent="No12 DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
