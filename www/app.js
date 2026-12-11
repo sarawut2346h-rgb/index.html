@@ -488,6 +488,13 @@ renderAdjustmentStatus();
 
   function init() {
     restore();renderThemes();renderPresets();renderBands();
+    // Wire the special animated color-mode controls and restore the saved selection.
+    document.querySelectorAll("[data-special-mode]").forEach(button => {
+      button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
+    });
+    let savedSpecialMode = "off";
+    try { savedSpecialMode = localStorage.getItem("no12-special-mode") || "off"; } catch (_) {}
+    setSpecialMode(savedSpecialMode);
     $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));
     $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
