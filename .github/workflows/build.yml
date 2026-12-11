@@ -942,6 +942,8 @@ jobs:
           import android.Manifest;
           import android.content.Context;
           import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import androidx.core.content.ContextCompat;
           import android.media.AudioManager;
           import android.media.audiofx.Visualizer;
           import android.media.projection.MediaProjectionManager;
@@ -1015,11 +1017,21 @@ jobs:
                   }
               }
 
+              private boolean hasRecordAudioPermission() {
+                  try {
+                      Context ctx = getContext();
+                      return ctx != null && ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                  } catch (Throwable t) {
+                      Log.w(TAG, "RECORD_AUDIO permission check failed", t);
+                      return false;
+                  }
+              }
+
               @PluginMethod
               public void startPlaybackCapture(PluginCall call) {
-                  // Output-mix Visualizer reads the device's combined playback without selecting
-                  // an app, binding an audio session, or launching the screen-sharing dialog.
-                  if (!hasPermission("audio")) {
+                  // Check Android runtime permission directly; Capacitor alias state can be stale
+                  // after a user grants the permission from the system Settings screen.
+                  if (!hasRecordAudioPermission()) {
                       requestPermissionForAlias("audio", call, "audioPermissionResult");
                       return;
                   }
@@ -1029,8 +1041,8 @@ jobs:
               @PermissionCallback
               private void audioPermissionResult(PluginCall call) {
                   if (call == null) return;
-                  if (!hasPermission("audio")) {
-                      call.reject("ต้องอนุญาตสิทธิ์เสียงเพื่อแสดงสเปกตรัม");
+                  if (!hasRecordAudioPermission()) {
+                      call.reject("Android ยังรายงานว่าไม่ได้รับสิทธิ์ RECORD_AUDIO แม้เปิดสิทธิ์ในหน้าตั้งค่าแล้ว กรุณาปิดแอปแล้วเปิดใหม่และตรวจสิทธิ์อีกครั้ง");
                       return;
                   }
                   startOutputMixVisualizer(call);
