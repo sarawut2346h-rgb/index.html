@@ -1724,7 +1724,7 @@
     const tabs = [...document.querySelectorAll("[data-page-target]")];
     const dots = [...document.querySelectorAll("[data-page-dot]")];
     if (!viewport || pages.length !== 3) return;
-    let current = 0, startX = 0, startY = 0;
+    let current = 0, startX = 0, startY = 0, trackingSwipe = false;
     function showPage(index) {
       current = Math.max(0, Math.min(pages.length - 1, index));
       pages.forEach((page, i) => page.classList.toggle("active", i === current));
@@ -1740,16 +1740,24 @@
     }
     tabs.forEach(tab => tab.addEventListener("click", () => showPage(Number(tab.dataset.pageTarget))));
     viewport.addEventListener("touchstart", event => {
-      if (event.touches.length !== 1) return;
+      trackingSwipe = event.touches.length === 1 &&
+        !event.target.closest("input, select, textarea, button, label, a");
+      if (!trackingSwipe) return;
       startX = event.touches[0].clientX;
       startY = event.touches[0].clientY;
     }, {passive:true});
     viewport.addEventListener("touchend", event => {
-      if (!event.changedTouches.length) return;
+      if (!trackingSwipe || !event.changedTouches.length) { trackingSwipe = false; return; }
+      trackingSwipe = false;
       const dx = event.changedTouches[0].clientX - startX;
       const dy = event.changedTouches[0].clientY - startY;
-      if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.25) showPage(current + (dx < 0 ? 1 : -1));
+      const threshold = Math.max(105, viewport.clientWidth * 0.22);
+      // Require a deliberate, clearly horizontal gesture to avoid accidental page changes.
+      if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        showPage(current + (dx < 0 ? 1 : -1));
+      }
     }, {passive:true});
+    viewport.addEventListener("touchcancel", () => { trackingSwipe = false; }, {passive:true});
     showPage(0);
   })();
 </script>
