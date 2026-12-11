@@ -1113,8 +1113,8 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
-              '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />
-              <service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
+              '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
+              '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
               '</service>'
               '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">'
