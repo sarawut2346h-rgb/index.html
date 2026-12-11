@@ -869,7 +869,10 @@ jobs:
             public static synchronized void stopCapture(){running=false;active=false;AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}bins=new int[7];}
             private static void read(AudioRecord r,int rate){
               short[] samples=new short[2048];double[] hz={60,140,350,700,1400,3500,8000};
-              while(running&&recorder==r){int n;try{n=r.read(samples,0,samples.length);}catch(Throwable t){Log.e("No12Capture","read failed",t);break;}if(n<0){Log.e("No12Capture","read error "+n);break;}if(n==0)continue;int[] out=new int[7];
+              while(running&&recorder==r){int n;try{n=r.read(samples,0,samples.length);}catch(Throwable t){Log.e("No12Capture","read failed",t);break;}if(n<0){Log.e("No12Capture","read error "+n);break;}if(n==0)continue;
+                double sumSquares=0;for(int x=0;x<n;x++){double v=samples[x]/32768.0;sumSquares+=v*v;}double rms=Math.sqrt(sumSquares/n);
+                if(rms<0.012){bins=new int[7];continue;}
+                int[] out=new int[7];
                 for(int k=0;k<7;k++){double co=2*Math.cos(2*Math.PI*hz[k]/rate),q1=0,q2=0,q0;for(int x=0;x<n;x++){q0=samples[x]/32768.0+co*q1-q2;q2=q1;q1=q0;}double power=q1*q1+q2*q2-co*q1*q2;double mag=Math.sqrt(Math.max(0,power))/Math.max(1,n);out[k]=(int)Math.max(0,Math.min(100,Math.round(Math.log10(1+mag*1800)/3.25*100)));}bins=out;
               }
               if(recorder==r){active=false;running=false;try{r.release();}catch(Throwable ignored){}recorder=null;}
