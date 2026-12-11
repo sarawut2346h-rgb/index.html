@@ -109,6 +109,7 @@ jobs:
             var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5, gains:[] };
 
             var rampTimer = null, beatTimer = null;
+            var nativeBins = null, nativePollBusy = false;
             var sending = false, pending = false, lastSig = "", lastVol = null;
             var audioCtx = null, panner = null, analyser = null, freqData = null;
             var hooked = new WeakSet();
@@ -315,12 +316,18 @@ jobs:
                     for (var b = 0; b < bars.length; b++) bins.push(freqData[Math.min(freqData.length - 1, b * step)] / 255);
                   }
                 }
-                var t = Date.now() * 0.0075;
-                var energy = T.enabled ? (0.18 + clamp(S.bass, 0, 15) / 15 * 0.55 + clamp(S.masterBoost, 0, 12) / 12 * 0.27) : 0.04;
+                var plugin = getPlugin();
+                if (plugin && typeof plugin.getVisualizerData === "function" && !nativePollBusy) {
+                  nativePollBusy = true;
+                  plugin.getVisualizerData().then(function(result) {
+                    if (result && result.active && Array.isArray(result.spectrum) && result.spectrum.length) {
+                      nativeBins = result.spectrum.map(function(v){ return clamp(Number(v) / 100, 0, 1); });
+                    }
+                  }).catch(function(){}).finally(function(){ nativePollBusy = false; });
+                }
+                if (nativeBins && nativeBins.length) { bins = nativeBins.slice(0, bars.length); real = true; }
                 for (var k = 0; k < bars.length; k++) {
-                  var n = 0.12;
-                  if (real && bins[k] !== undefined) n = clamp(bins[k], 0.12, 1);
-                  else if (T.enabled) n = clamp(energy * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * (1.2 + k * 0.22) + k * 0.85))), 0.12, 1);
+                  var n = real && bins[k] !== undefined ? clamp(bins[k], 0.05, 1) : 0.05;
                   bars[k].style.height = Math.round(5 + n * 17) + "px";
                 }
               } catch (e) {}
@@ -828,6 +835,7 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.media.AudioManager;
+          import android.media.audiofx.Visualizer;
           import android.os.Build;
           import android.util.Log;
           import com.getcapacitor.JSObject;
@@ -840,6 +848,9 @@ jobs:
           @CapacitorPlugin(name = "No12Audio")
           public class No12AudioPlugin extends Plugin {
               private static final String TAG = "No12Eq";
+              private Visualizer visualizer;
+              private int visualizerSessionId = -1;
+              private volatile int[] spectrum = new int[7];
               private static Boolean lastEnabled = null;
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
@@ -916,6 +927,64 @@ jobs:
               }
 
               @PluginMethod
+              public void getVisualizerData(PluginCall call) {
+                  try {
+                      int sid = No12SessionReceiver.lastSessionId;
+                      if (sid > 0 && sid != visualizerSessionId) {
+                          releaseVisualizer();
+                          Visualizer v = new Visualizer(sid);
+                          int[] range = Visualizer.getCaptureSizeRange();
+                          v.setCaptureSize(range[1]);
+                          v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                              @Override public void onWaveFormDataCapture(Visualizer effect, byte[] waveform, int samplingRate) {}
+                              @Override public void onFftDataCapture(Visualizer effect, byte[] fft, int samplingRate) {
+                                  int n = fft == null ? 0 : fft.length;
+                                  int[] out = new int[7];
+                                  for (int band = 0; band < 7; band++) {
+                                      int from = Math.max(1, (int)Math.pow(2, band));
+                                      int to = Math.min(n / 2 - 1, Math.max(from + 1, (int)Math.pow(2, band + 1)));
+                                      double sum = 0;
+                                      for (int k = from; k <= to; k++) {
+                                          int re = fft[2 * k];
+                                          int im = fft[2 * k + 1];
+                                          sum += Math.sqrt((double)re * re + (double)im * im);
+                                      }
+                                      double avg = sum / Math.max(1, to - from + 1);
+                                      out[band] = Math.max(0, Math.min(100, (int)Math.round(avg * 1.8)));
+                                  }
+                                  spectrum = out;
+                              }
+                          }, Math.min(10000, Visualizer.getMaxCaptureRate()), false, true);
+                          v.setEnabled(true);
+                          visualizer = v;
+                          visualizerSessionId = sid;
+                      }
+                      JSObject ret = new JSObject();
+                      JSONArray values = new JSONArray();
+                      for (int value : spectrum) values.put(value);
+                      ret.put("spectrum", values);
+                      ret.put("active", visualizer != null && visualizer.getEnabled());
+                      ret.put("sessionId", visualizerSessionId);
+                      call.resolve(ret);
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Visualizer unavailable for current session", t);
+                      releaseVisualizer();
+                      JSObject ret = new JSObject();
+                      ret.put("spectrum", new JSONArray());
+                      ret.put("active", false);
+                      ret.put("sessionId", No12SessionReceiver.lastSessionId);
+                      call.resolve(ret);
+                  }
+              }
+
+              private void releaseVisualizer() {
+                  try { if (visualizer != null) { visualizer.setEnabled(false); visualizer.release(); } } catch (Throwable ignored) {}
+                  visualizer = null;
+                  visualizerSessionId = -1;
+                  spectrum = new int[7];
+              }
+
+              @PluginMethod
               public void getSessionInfo(PluginCall call) {
                   JSObject ret = new JSObject();
                   ret.put("sessionId", No12SessionReceiver.lastSessionId);
@@ -984,6 +1053,9 @@ jobs:
                   registerPlugin(No12AudioPlugin.class);
                   super.onCreate(savedInstanceState);
                   try {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 1203);
+                      }
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                           && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                           ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1202);
@@ -992,6 +1064,12 @@ jobs:
                       Log.w("No12Eq", "Notification permission request failed", t);
                   }
               }
+              @Override
+              protected void handleOnDestroy() {
+                  releaseVisualizer();
+                  super.handleOnDestroy();
+              }
+
           }
           JAVA_EOF
 
@@ -1004,7 +1082,8 @@ jobs:
               "android.permission.MODIFY_AUDIO_SETTINGS",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-              "android.permission.POST_NOTIFICATIONS"
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECORD_AUDIO"
           ]
           for perm in perms:
               tag = '<uses-permission android:name="' + perm + '" />'
