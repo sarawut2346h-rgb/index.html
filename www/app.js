@@ -562,20 +562,26 @@ renderAdjustmentStatus();
       if (permissionBtn) permissionBtn.hidden = !!info.permissionGranted;
       if (!info.permissionGranted) {
         $("nowPlayingTitle").textContent = "ต้องอนุญาตก่อนใช้งาน";
-        $("nowPlayingArtist").textContent = "เปิดสิทธิ์การเข้าถึงการแจ้งเตือนของ No12";
-        $("nowPlayingApp").textContent = "ไม่บันทึกเสียงหรืออ่านข้อความแชต";
-        $("nowPlayingStatus").textContent = "ยังไม่ได้รับอนุญาตจาก Android";
+        $("nowPlayingArtist").textContent = "ศิลปิน: —";
+        $("nowPlayingAlbum").textContent = "อัลบั้ม: —";
+        $("nowPlayingApp").textContent = "แอป: —";
+        $("nowPlayingPackage").textContent = "Package: —";
+        $("nowPlayingStatus").textContent = "เปิดสิทธิ์การเข้าถึงการแจ้งเตือนของ No12";
         $("nowPlayingState").textContent = "รออนุญาต";
       } else if (info.hasMedia && (info.title || info.appName)) {
         $("nowPlayingTitle").textContent = info.title || "กำลังเล่นสื่อ";
-        $("nowPlayingArtist").textContent = [info.artist, info.album].filter(Boolean).join(" • ") || "ไม่มีข้อมูลศิลปิน";
-        $("nowPlayingApp").textContent = info.appName || info.packageName || "แอปที่กำลังเล่น";
+        $("nowPlayingArtist").textContent = "ศิลปิน: " + (info.artist || "ไม่มีข้อมูล");
+        $("nowPlayingAlbum").textContent = "อัลบั้ม: " + (info.album || "ไม่มีข้อมูล");
+        $("nowPlayingApp").textContent = "แอป: " + (info.appName || info.packageName || "ไม่ทราบชื่อ");
+        $("nowPlayingPackage").textContent = "Package: " + (info.packageName || "ไม่มีข้อมูล");
         $("nowPlayingStatus").textContent = info.playing ? "กำลังเล่นสื่ออยู่" : "พบสื่อในเครื่อง";
         $("nowPlayingState").textContent = info.playing ? "PLAYING" : "PAUSED";
       } else {
         $("nowPlayingTitle").textContent = "ยังไม่มีเพลงหรือคลิปที่กำลังเล่น";
-        $("nowPlayingArtist").textContent = "เปิดเพลงหรือวิดีโอในแอปที่รองรับ";
-        $("nowPlayingApp").textContent = "ชื่อแอปจะแสดงเมื่อมี Media Session";
+        $("nowPlayingArtist").textContent = "ศิลปิน: —";
+        $("nowPlayingAlbum").textContent = "อัลบั้ม: —";
+        $("nowPlayingApp").textContent = "แอป: รอ Media Session";
+        $("nowPlayingPackage").textContent = "Package: —";
         $("nowPlayingStatus").textContent = "กำลังรอข้อมูลจาก Android";
         $("nowPlayingState").textContent = "ว่าง";
       }
