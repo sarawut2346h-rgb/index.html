@@ -1741,7 +1741,7 @@
     tabs.forEach(tab => tab.addEventListener("click", () => showPage(Number(tab.dataset.pageTarget))));
     viewport.addEventListener("touchstart", event => {
       trackingSwipe = event.touches.length === 1 &&
-        !event.target.closest("input, select, textarea, button, label, a");
+        !event.target.closest("#bandsContainer, .v-slider-wrap, input, select, textarea, button, label, a, .ctrl-item, .ctrl-list");
       if (!trackingSwipe) return;
       startX = event.touches[0].clientX;
       startY = event.touches[0].clientY;
@@ -1751,9 +1751,9 @@
       trackingSwipe = false;
       const dx = event.changedTouches[0].clientX - startX;
       const dy = event.changedTouches[0].clientY - startY;
-      const threshold = Math.max(105, viewport.clientWidth * 0.22);
-      // Require a deliberate, clearly horizontal gesture to avoid accidental page changes.
-      if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      const threshold = Math.max(160, viewport.clientWidth * 0.30);
+      // Require a long, deliberate horizontal gesture; EQ/control areas are excluded above.
+      if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 2.0) {
         showPage(current + (dx < 0 ? 1 : -1));
       }
     }, {passive:true});
