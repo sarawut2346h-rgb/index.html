@@ -1015,6 +1015,11 @@
       order: 2;
       width: 100%;
       height: 168px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-sizing: border-box;
       border-radius: 7px;
       background: linear-gradient(90deg, rgba(0,0,0,.62), rgba(20,29,38,.8) 48%, rgba(0,0,0,.62));
       border: 1px solid rgba(190,211,224,.13);
@@ -1025,10 +1030,11 @@
       content: "";
       position: absolute;
       z-index: 0;
-      left: 5px;
+      left: 50%;
       top: 8px;
       bottom: 8px;
-      width: 9px;
+      width: 7px;
+      transform: translateX(-50%);
       border-radius: 3px;
       background: repeating-linear-gradient(to top,
         #38d98a 0 5px, transparent 5px 8px);
@@ -1045,7 +1051,12 @@
       direction: rtl;
       width: 38px;
       height: 156px;
-      margin: 0;
+      flex: 0 0 38px;
+      display: block;
+      box-sizing: border-box;
+      margin: 0 auto;
+      padding: 0;
+      transform: none;
       background: transparent;
       accent-color: var(--accent-primary);
       cursor: grab;
