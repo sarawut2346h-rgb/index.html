@@ -41,13 +41,53 @@
   function getPlugin() {
     try { return window.Capacitor?.Plugins?.No12Audio || null; } catch (_) { return null; }
   }
+  let nativeSyncTimer = null, nativeSyncBusy = false, nativeSyncQueued = null;
   function syncNative() {
+    const payload = {
+      enabled,
+      gains: gains.slice(),
+      bass: Number($("bassBoostSlider")?.value || 0),
+      mid: Number($("midBoostSlider")?.value || 0),
+      treble: Number($("trebleBoostSlider")?.value || 0),
+      preamp: Number($("preampSlider")?.value || 0),
+      masterGain: Number($("masterGainSlider")?.value || 0),
+      masterBoost: Number($("masterBoostSlider")?.value || 0),
+      crossover: Number($("subCutoffSlider")?.value || 80) / 200,
+      limiter: true,
+      bandMode: String(bandCount)
+    };
+
+    // The Android build injects a native-DSP bridge that ramps parameters
+    // smoothly. Always use that single path; do not send a second, immediate
+    // syncGlobalDsp call that can fight the ramp and create audible zipper noise.
+    if (typeof window.no12SetFullDsp === "function") {
+      window.no12SetFullDsp(payload);
+      return;
+    }
+
+    // Safe fallback for builds without the bridge: serialize and coalesce updates.
     const plugin = getPlugin();
     if (!plugin?.syncGlobalDsp) return;
-    const payload = {enabled, gains: gains.slice(), bass: Number($("bassBoostSlider")?.value || 0),
-      masterBoost: Number($("masterBoostSlider")?.value || 0), crossover: Number($("subCutoffSlider")?.value || 80) / 200,
-      limiter: true, bandMode: String(bandCount)};
-    Promise.resolve(plugin.syncGlobalDsp(payload)).catch(err => console.warn("[No12] Native DSP unavailable", err));
+    nativeSyncQueued = payload;
+    if (nativeSyncTimer) return;
+    const flush = async () => {
+      nativeSyncTimer = null;
+      if (nativeSyncBusy) {
+        if (nativeSyncQueued && !nativeSyncTimer) nativeSyncTimer = setTimeout(flush, 50);
+        return;
+      }
+      const latest = nativeSyncQueued;
+      nativeSyncQueued = null;
+      if (!latest) return;
+      nativeSyncBusy = true;
+      try { await plugin.syncGlobalDsp(latest); }
+      catch (err) { console.warn("[No12] Native DSP unavailable", err); }
+      finally {
+        nativeSyncBusy = false;
+        if (nativeSyncQueued && !nativeSyncTimer) nativeSyncTimer = setTimeout(flush, 50);
+      }
+    };
+    nativeSyncTimer = setTimeout(flush, 50);
   }
 
   function setAppearance(mode) {
