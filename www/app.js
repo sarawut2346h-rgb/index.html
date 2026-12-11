@@ -187,7 +187,7 @@
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.03);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.03);
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?gains[i]:0,now,.03));
-    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,Number($("masterGainSlider").value)/20):1,now,.03);
+    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,(Number($("masterGainSlider").value)+Number($("masterBoostSlider").value))/20):1,now,.03);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.03);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.03);
     nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,Number($("subGainSlider").value)/20):0,now,.03);
