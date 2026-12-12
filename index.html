@@ -23,7 +23,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;text-align:ce
 .tag{border:1px solid #5cf5a32b;background:#0d2116;border-radius:99px;padding:8px 13px;color:#c9f8d9;font-size:12px}
 .download{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:min(100%,510px);min-height:82px;padding:16px 24px;border-radius:20px;background:linear-gradient(110deg,#9bffc4,#39e98b 55%,#17b96a);color:#03170b;font-size:clamp(20px,4vw,27px);font-weight:950;letter-spacing:.2px;box-shadow:0 12px 45px #22df7a45,0 0 0 1px #c5ffdc;text-decoration:none;transition:transform .2s,box-shadow .2s}
 .download:hover{transform:translateY(-3px);box-shadow:0 17px 55px #22df7a66}.download:active{transform:scale(.985)}
-.arrow{font-size:30px;line-height:1}.sub{color:#a7bbae;font-size:12px;margin-top:15px;min-height:18px}.release{color:#789183;font-size:11px;margin-top:9px}
+.arrow{font-size:30px;line-height:1}.sub{color:#a7bbae;font-size:12px;margin-top:15px;min-height:18px}.release{color:#789183;font-size:11px;margin-top:9px}.version-box{width:min(100%,510px);margin:22px auto 0;text-align:left;padding:16px;border:1px solid #48f59a55;border-radius:16px;background:#0b1b11}.version-box label{display:block;color:#bce9cc;font-size:13px;font-weight:800;margin-bottom:10px}.version-box select{width:100%;padding:15px;border-radius:11px;border:1px solid #48f59a88;background:#07110b;color:#fff;font:inherit;font-size:16px;font-weight:700}.version-help{font-size:12px;color:#a7bbae;margin-top:9px}
 footer{border-top:1px solid #8affb21c;padding:20px 0 25px;text-align:center;color:#71877a;font-size:11px}
 @media(max-width:520px){.top{padding:18px 0}.hero h1{letter-spacing:-1.8px}main{padding:35px 0 55px}.download{min-height:76px;border-radius:16px}.tags{gap:7px}.tag{font-size:11px}}
 </style>
@@ -37,20 +37,31 @@ footer{border-top:1px solid #8affb21c;padding:20px 0 25px;text-align:center;colo
 <div class="tags"><span class="tag">🎚️ Equalizer</span><span class="tag">🔊 Bass Control</span><span class="tag">〰️ Sound Spectrum</span><span class="tag">🎨 Custom Themes</span></div>
 <a id="download" class="download" href="https://github.com/sarawut2346h-rgb/index.html/releases"><span class="arrow">↓</span><span>ดาวน์โหลด APK</span></a>
 <div class="sub" id="status">ดาวน์โหลดสำหรับ Android · ไฟล์ติดตั้ง APK</div>
-<div class="release" id="version">Thanadon Eq Pro</div>
+<div class="version-box"><label for="versionSelect">เลือกเวอร์ชัน APK ที่ต้องการ</label><select id="versionSelect" disabled><option>กำลังโหลดเวอร์ชัน…</option></select><div class="version-help" id="versionHelp">กำลังดึงรายการ APK ที่เผยแพร่ไว้</div></div><div class="release" id="version">Thanadon Eq Pro</div>
 </section></main>
 <footer>© <span id="year"></span> Thanadon Eq Pro · Official Website</footer>
 <script>
 const repo='sarawut2346h-rgb/index.html';
 document.getElementById('year').textContent=new Date().getFullYear();
+const select=document.getElementById('versionSelect'),download=document.getElementById('download'),status=document.getElementById('status'),version=document.getElementById('version'),help=document.getElementById('versionHelp');
+let releases=[];
+function chooseRelease(){
+ const rel=releases[Number(select.value)];if(!rel)return;
+ const apk=(rel.assets||[]).find(a=>/\\.apk$/i.test(a.name));
+ if(apk){download.href=apk.browser_download_url;download.setAttribute('download',apk.name);status.textContent='พร้อมดาวน์โหลด '+apk.name;}
+ else{download.href=rel.html_url;download.removeAttribute('download');status.textContent='เวอร์ชันนี้ไม่มีไฟล์ APK';}
+ version.textContent='เวอร์ชันที่เลือก: '+rel.tag_name;
+}
+select.addEventListener('change',chooseRelease);
 (async()=>{try{
- const r=await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
- if(!r.ok)throw Error('No published release');
- const release=await r.json();const apk=(release.assets||[]).find(a=>a.name.toLowerCase().endsWith('.apk'));
- if(!apk)throw Error('No APK asset');
- const link=document.getElementById('download');link.href=apk.browser_download_url;link.setAttribute('download',apk.name);
- document.getElementById('status').textContent='กดปุ่มสีเขียวเพื่อดาวน์โหลดและติดตั้งบน Android';
- document.getElementById('version').textContent='รุ่นล่าสุด: '+release.tag_name+' · '+new Date(release.published_at).toLocaleDateString('th-TH');
-}catch(e){document.getElementById('download').href='https://github.com/'+repo+'/releases';document.getElementById('status').textContent='ดาวน์โหลด APK ได้จากหน้า Releases เมื่อมีไฟล์เผยแพร่';document.getElementById('version').textContent='รอ APK รุ่นเผยแพร่ล่าสุด';}})();
+ const r=await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=100',{headers:{Accept:'application/vnd.github+json'}});
+ if(!r.ok)throw Error('GitHub API '+r.status);
+ releases=(await r.json()).filter(x=>!x.draft);
+ if(!releases.length)throw Error('ไม่มี Release');
+ select.innerHTML='';
+ releases.forEach((rel,i)=>{const o=document.createElement('option');o.value=i;const has=(rel.assets||[]).some(a=>/\\.apk$/i.test(a.name));o.textContent=rel.tag_name+(i===0?' · ล่าสุด':'')+(has?'':' · ไม่มี APK');select.appendChild(o);});
+ select.disabled=false;chooseRelease();help.textContent='พบ '+releases.length+' เวอร์ชัน · เลือกจากรายการเพื่อเปลี่ยนไฟล์ดาวน์โหลด';
+}catch(e){select.innerHTML='<option>โหลดรายการไม่สำเร็จ</option>';select.disabled=true;help.textContent='เปิดหน้า Releases เพื่อเลือก APK: github.com/'+repo+'/releases';download.href='https://github.com/'+repo+'/releases';status.textContent='ไม่สามารถโหลดรายการอัตโนมัติได้';}}
+)();
 </script>
 </body></html>
