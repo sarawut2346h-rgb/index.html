@@ -920,6 +920,63 @@
       body[data-special]::before { animation:none; }
     }
 
+    /* Compact Now Playing dock beside the app identity */
+    .topbar{align-items:center;gap:10px}
+    .topbar .brand{display:grid;grid-template-columns:46px minmax(112px,.72fr) minmax(170px,1.28fr);align-items:center;gap:10px;flex:1 1 100%;min-width:0}
+    #nowPlayingCard{margin:0;padding:9px 11px;min-width:0;border-radius:16px}
+    #nowPlayingCard::before{width:2px}
+    .now-playing-compact-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+    .now-playing-kicker{font-size:9px;font-weight:900;letter-spacing:1.1px;color:var(--np-accent);white-space:nowrap}
+    #nowPlayingCard .now-playing-state{font-size:9px;padding:3px 6px}
+    #nowPlayingCard .now-playing-row{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;gap:8px}
+    #nowPlayingCard .now-playing-art{width:43px;height:43px;flex-basis:43px;border-radius:10px;font-size:20px}
+    #nowPlayingCard .now-playing-title{font-size:12px;line-height:1.25}
+    #nowPlayingCard .now-playing-sub{font-size:10px;margin-top:2px}
+    #nowPlayingCard #nowPlayingAlbum,#nowPlayingCard #nowPlayingPackage{display:none}
+    #nowPlayingCard .now-playing-controls{justify-content:flex-end;gap:7px;margin-top:5px}
+    #nowPlayingCard .now-playing-controls .section-note{font-size:10px}
+    #nowPlayingCard .now-playing-controls .mini-btn{font-size:10px;padding:5px 8px;border-radius:9px}
+    @media(max-width:520px){
+      .topbar .brand{grid-template-columns:42px minmax(0,.8fr) minmax(145px,1.2fr);gap:8px}
+      .brand-mark{width:42px;height:42px}
+      #nowPlayingCard{padding:8px}
+      #nowPlayingCard .now-playing-art{width:38px;height:38px;flex-basis:38px}
+      #nowPlayingCard .now-playing-title{font-size:11px}
+      #nowPlayingCard .now-playing-sub{font-size:9px}
+      #nowPlayingCard .now-playing-controls .mini-btn{font-size:9px;padding:4px 6px}
+    }
+    @media(max-width:360px){
+      .topbar .brand{grid-template-columns:38px minmax(0,.7fr) minmax(125px,1.3fr);gap:6px}
+      .brand-mark{width:38px;height:38px}
+      #nowPlayingCard{padding:6px}
+    }
+
+    /* Larger album / media artwork in the header player */
+    #nowPlayingCard .now-playing-row{align-items:center;gap:12px}
+    #nowPlayingCard .now-playing-art{
+      width:76px;height:76px;flex:0 0 76px;min-width:76px;
+      border-radius:15px;overflow:hidden;font-size:30px;
+      box-shadow:0 7px 18px color-mix(in srgb,var(--np-accent) 24%,transparent);
+      border:1px solid color-mix(in srgb,var(--np-accent) 48%,transparent);
+    }
+    #nowPlayingCard .now-playing-art img{
+      display:block;width:100%;height:100%;object-fit:cover;
+      border-radius:inherit;
+    }
+    #nowPlayingCard .now-playing-meta{min-width:0}
+    #nowPlayingCard .now-playing-title{
+      font-size:13px;line-height:1.3;font-weight:850;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    }
+    #nowPlayingCard .now-playing-sub{font-size:10px;line-height:1.25}
+    @media(max-width:520px){
+      #nowPlayingCard .now-playing-art{width:66px;height:66px;flex-basis:66px;min-width:66px;border-radius:13px}
+      #nowPlayingCard .now-playing-title{font-size:12px}
+    }
+    @media(max-width:360px){
+      #nowPlayingCard .now-playing-art{width:58px;height:58px;flex-basis:58px;min-width:58px;border-radius:12px}
+    }
+
     /* Now Playing: polished mini-player; accent follows the source app */
     #nowPlayingCard{--np-accent:var(--accent-primary);--np-accent-2:var(--accent-secondary);position:relative;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--np-accent) 19%,transparent),transparent 58%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--np-accent-2) 13%,transparent),transparent 55%),var(--bg-card);border-color:color-mix(in srgb,var(--np-accent) 42%,var(--border-subtle));transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
     #nowPlayingCard::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--np-accent),var(--np-accent-2));box-shadow:0 0 18px var(--np-accent);pointer-events:none}
@@ -1644,6 +1701,66 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
  .glass-card:has(#preampSlider) .ctrl-item>.rotary-control{--rotary-size:76px!important}
 }
 
+
+
+/* Mobile horizontal-control overflow fix: keep scrollers inside the viewport
+   and make every overflowed control reachable with a finger swipe. */
+html, body { width:100%; max-width:100%; }
+body { overflow-x:hidden; }
+.app-shell, .app-page, .glass-card { min-width:0; max-width:100%; }
+.glass-card { width:100%; }
+.glass-card:has(#bassBoostSlider),
+.glass-card:has(#preampSlider) { min-width:0!important; max-width:100%!important; overflow:hidden; }
+.glass-card:has(#bassBoostSlider) .ctrl-list,
+.glass-card:has(#preampSlider) .ctrl-list,
+.app-page[data-page="1"] .ctrl-list,
+.tool-fader-row,
+.tool-fader-stage,
+.band-list,
+.bands-container {
+  box-sizing:border-box!important;
+  min-width:0!important;
+  max-width:100%!important;
+  overscroll-behavior-x:contain;
+  touch-action:pan-x pan-y;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:var(--accent-primary) transparent;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-list,
+.glass-card:has(#preampSlider) .ctrl-list {
+  width:100%!important;
+  grid-template-columns:none!important;
+  grid-auto-flow:column!important;
+  grid-auto-columns:118px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  padding-right:18px!important;
+  scroll-padding-inline:8px;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item,
+.glass-card:has(#preampSlider) .ctrl-item {
+  min-width:0!important;
+  max-width:118px!important;
+}
+.app-page[data-page="1"] .ctrl-list {
+  width:100%!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  padding-right:18px!important;
+  scroll-padding-inline:8px;
+}
+.tool-fader-row,.tool-fader-stage {
+  width:100%!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  padding-right:18px!important;
+}
+@media(max-width:600px) {
+  .app-shell { padding-left:10px!important; padding-right:10px!important; }
+  .glass-card { padding-left:12px!important; padding-right:12px!important; }
+}
+
 </style>
 </head>
 <body data-theme="flame">
@@ -1665,6 +1782,31 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
           <div class="brand-sub" id="sessionStatusText">Thanadon DSP • EQ ใช้กับเสียงทดสอบภายในแอป</div>
         </div>
       </div>
+      <section class="glass-card" id="nowPlayingCard" aria-label="Now Playing">
+        <div class="now-playing-compact-head">
+          <div class="now-playing-kicker">♫ NOW PLAYING</div>
+          <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
+        </div>
+        <div class="now-playing-row">
+          <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
+          <div class="now-playing-meta">
+            <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
+            <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
+            <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
+            <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
+            <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
+            <div class="now-playing-sub" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
+          </div>
+        </div>
+        <div class="now-playing-controls">
+          <label class="toggle-switch" style="display:flex;align-items:center;gap:6px;">
+            <input type="checkbox" id="nowPlayingToggle" checked />
+            <span class="toggle-slider"></span>
+            <span class="section-note">แสดง</span>
+          </label>
+          <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตสื่อ</button>
+        </div>
+      </section>
 
       <div class="topbar-controls">
         <div class="pill-badge">
@@ -1795,34 +1937,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     </section>
 
 
-    <!-- Now Playing: Android media session metadata -->
-    <section class="glass-card" id="nowPlayingCard">
-      <div class="section-head">
-        <div>
-          <div class="section-title">NOW PLAYING • กำลังเล่น</div>
-          <div class="section-note" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
-        </div>
-        <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
-      </div>
-      <div class="now-playing-row">
-        <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
-        <div class="now-playing-meta">
-          <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
-          <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
-          <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
-          <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
-          <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
-        </div>
-      </div>
-      <div class="now-playing-controls">
-        <label class="toggle-switch" style="display:flex;align-items:center;gap:9px;">
-          <input type="checkbox" id="nowPlayingToggle" checked />
-          <span class="toggle-slider"></span>
-          <span class="section-note">แสดงข้อมูลเพลง</span>
-        </label>
-        <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตอ่านข้อมูลเพลง</button>
-      </div>
-    </section>
+
 
 
     <!-- Clipping Meter + Tone & Volume -->
