@@ -237,7 +237,7 @@ jobs:
                 enabled: on,
                 gains: buildGains(),
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
-                masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
+                masterBoost: Number(boostRaw.toFixed(2)), // Preserve the full 0–15 dB control range; the native limiter controls peaks.
                 balance: on ? Number(clamp(S.balance, -1, 1).toFixed(3)) : 0,
                 subEnabled: on && !!T.subEnabled,
                 subGain: on ? Number(clamp(S.subGain, 0, 12).toFixed(2)) : 0,
