@@ -753,7 +753,9 @@ jobs:
                */
               private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
                                                    double balance, boolean limiterEnabled, int bassStr, int boostMb) {
-                  if (Build.VERSION.SDK_INT < 28) return false;
+                  // Disabled on this build: use the proven legacy Equalizer, BassBoost and
+                  // LoudnessEnhancer path instead of repeatedly invoking unsupported OEM DSP.
+                  return false;
                   try {
                       if (fx.dynamics == null) {
                           fx.dynamics = createDynamics(sid, fx);
