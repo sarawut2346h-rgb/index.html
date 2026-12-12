@@ -249,7 +249,7 @@ jobs:
                 hookMedia();
                 applyWebAudio();
                 var plugin = getPlugin();
-                if (!plugin || typeof plugin.syncGlobalDsp !== "function") return;
+                if (!plugin || typeof plugin.syncGlobalDsp !== "function") throw new Error("ไม่พบ Native DSP Plugin ใน APK นี้");
                 var payload = buildPayload();
                 var sig = JSON.stringify(payload);
                 if (!force && sig === lastSig) return;
