@@ -1778,6 +1778,7 @@ jobs:
           import android.service.notification.NotificationListenerService;
           import android.service.notification.StatusBarNotification;
           import android.provider.Settings;
+          import android.app.NotificationManager;
           import android.text.TextUtils;
           import android.util.Log;
           import java.util.List;
@@ -1797,10 +1798,18 @@ jobs:
 
               public static boolean hasAccess(Context context) {
                   try {
-                      String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
+                      if (context == null) return false;
                       ComponentName cn = new ComponentName(context, No12MediaListenerService.class);
+                      if (android.os.Build.VERSION.SDK_INT >= 27) {
+                          NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                          if (nm != null) return nm.isNotificationListenerAccessGranted(cn);
+                      }
+                      String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
                       return enabled != null && enabled.contains(cn.flattenToString());
-                  } catch (Throwable t) { return false; }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Notification listener permission check failed", t);
+                      return false;
+                  }
               }
 
               @Override public void onListenerConnected() {
@@ -1951,7 +1960,6 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
-              '<service android:name="com.no12.equalizer.No12MediaListenerService" android:label="Thanadon Eq Pro • Now Playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>'
               '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
               '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
@@ -1963,8 +1971,22 @@ jobs:
               '</intent-filter>'
               '</receiver>'
           )
+          # Register NotificationListenerService independently from EQ services.
+          # The previous combined guard could omit Now Playing if No12EqService
+          # was already present in the generated manifest.
+          listener = (
+              '<service android:name="com.no12.equalizer.No12MediaListenerService" '
+              'android:label="Thanadon Eq Pro • Now Playing" '
+              'android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" '
+              'android:enabled="true" android:exported="true">'
+              '<intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>'
+              '</service>'
+          )
+          if "</application>" in s and "com.no12.equalizer.No12MediaListenerService" not in s:
+              s = s.replace("</application>", listener + "\\n    </application>", 1)
+
           if "com.no12.equalizer.No12EqService" not in s and "</application>" in s:
-              s = s.replace("</application>", extra + "\n    </application>", 1)
+              s = s.replace("</application>", extra + "\\n    </application>", 1)
 
           with open(p, "w", encoding="utf-8") as f:
               f.write(s)
