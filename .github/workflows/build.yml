@@ -2,7 +2,7 @@ name: Build Thanadon Eq Pro APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/full-dsp-controls" ]
   workflow_dispatch:
 
 permissions:
@@ -291,6 +291,7 @@ jobs:
             function rampTick(){
               try {
                 KEYS.forEach(function(k){ S[k] = stepToward(S[k], T[k], STEP[k]); });
+                S.subEnabled = !!T.subEnabled;
                 var len = Math.max(T.gains.length, S.gains.length), next = [];
                 for (var i = 0; i < len; i++) next.push(stepToward(S.gains[i] || 0, T.gains[i] || 0, 0.75));
                 S.gains = next;
@@ -306,6 +307,7 @@ jobs:
             function startRamp(immediate){
               if (immediate) {
                 KEYS.forEach(function(k){ S[k] = T[k]; });
+                S.subEnabled = !!T.subEnabled;
                 S.gains = T.gains.slice(0, 32);
                 if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
                 push(true);
