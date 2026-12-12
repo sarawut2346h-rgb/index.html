@@ -43,21 +43,23 @@
     const amount = bassProfileAmount / 100;
     const octave = Math.log2(hz);
     if (bassProfile === "deep") {
-      // Deep bass: broad, controlled emphasis centered at 42 Hz.
-      const d = (octave - Math.log2(42)) / 0.78;
-      return 8 * amount * Math.exp(-0.5 * d * d);
+      // Tight deep bass: focus impact around 48 Hz and trim upper-bass mud.
+      const punch = Math.exp(-0.5 * Math.pow((octave - Math.log2(48)) / 0.58, 2));
+      const mud = Math.exp(-0.5 * Math.pow((octave - Math.log2(165)) / 0.52, 2));
+      return amount * (4.5 * punch - 2.2 * mud);
     }
     if (bassProfile === "sub") {
-      // Soft subwoofer contour: warm 20–120 Hz band, centered at 48 Hz.
-      // Gently restrain infrasonic content below 24 Hz and avoid muddy upper bass.
-      const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(48)) / 0.68, 2));
-      const infra = Math.exp(-0.5 * Math.pow((octave - Math.log2(20)) / 0.42, 2));
-      return amount * (5.5 * body - 2.0 * infra);
+      // Deep sub contour: controlled 35–75 Hz weight, infrasonic and muddy-band restraint.
+      const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(42)) / 0.56, 2));
+      const infra = Math.exp(-0.5 * Math.pow((octave - Math.log2(20)) / 0.38, 2));
+      const mud = Math.exp(-0.5 * Math.pow((octave - Math.log2(155)) / 0.5, 2));
+      return amount * (4.0 * body - 2.5 * infra - 1.8 * mud);
     }
     // Soft bass: rounded mid-bass emphasis with a small sub-rumble restraint.
-    const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(92)) / 0.82, 2));
-    const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
-    return amount * (6 * body - 1.8 * rumble);
+    const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(78)) / 0.68, 2));
+    const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.48, 2));
+    const mud = Math.exp(-0.5 * Math.pow((octave - Math.log2(180)) / 0.5, 2));
+    return amount * (3.5 * body - 1.8 * rumble - 1.5 * mud);
   }
   function getEffectiveGains() {
     return gains.map((value, i) => Math.max(-12, Math.min(12,
@@ -359,7 +361,7 @@ renderAdjustmentStatus();
     const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error("เบราว์เซอร์ไม่รองรับ Web Audio");
     audio=new Ctx();
     const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
-    low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
+    low.type="lowshelf";low.frequency.value=90;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
     const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
     const subGain=audio.createGain();subGain.gain.value=0;
