@@ -1546,6 +1546,15 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
  .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:82px!important}
 }
 
+
+/* Three interaction methods: tap, drag, and exact numeric entry */
+.rotary-exact{display:block;box-sizing:border-box;width:min(76px,100%);height:27px;margin:1px auto 0;padding:2px 5px;border:1px solid rgba(255,255,255,.22);border-radius:7px;background:rgba(7,12,22,.82);color:var(--text-primary,#fff);font-size:.72rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;outline:none}
+.rotary-exact:focus{border-color:var(--accent-highlight);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-primary) 25%,transparent)}
+.rotary-exact::-webkit-inner-spin-button,.rotary-exact::-webkit-outer-spin-button{opacity:1}
+.rotary-control{gap:5px!important}
+.rotary-dial{cursor:pointer;touch-action:none}
+@media(max-width:380px){.rotary-exact{width:68px;height:26px;font-size:.68rem}}
+
 </style>
 </head>
 <body data-theme="flame">
