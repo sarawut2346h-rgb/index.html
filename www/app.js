@@ -1001,7 +1001,7 @@ renderAdjustmentStatus();
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
-    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();renderAdjustmentStatus();});
+    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();syncNative();persist();renderAdjustmentStatus();});
     $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
