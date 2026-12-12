@@ -623,6 +623,7 @@ jobs:
               private static class Fx {
                   Equalizer eq;
                   DynamicsProcessing dynamics;
+                  int dynamicsChannels = 0;
                   BassBoost bass;
                   LoudnessEnhancer boost;
                   final int[] fail = new int[4];
@@ -632,7 +633,7 @@ jobs:
                       try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
                       try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
                       try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
-                      dynamics = null; eq = null; bass = null; boost = null;
+                      dynamics = null; dynamicsChannels = 0; eq = null; bass = null; boost = null;
                   }
               }
 
@@ -708,6 +709,39 @@ jobs:
               };
 
               /**
+               * Some OEM audio effect engines reject a stereo DynamicsProcessing
+               * configuration for a mono playback session. Try stereo first, then
+               * mono so EQ and limiter can still run where the platform supports it.
+               */
+              private static DynamicsProcessing createDynamics(int sid, Fx fx) {
+                  Throwable last = null;
+                  for (int channels : new int[] {2, 1}) {
+                      try {
+                          DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
+                          for (int i = 0; i < DP_CUTOFFS.length; i++) {
+                              preEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
+                          }
+                          DynamicsProcessing.Config.Builder builder = new DynamicsProcessing.Config.Builder(
+                              DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                              channels, true, DP_CUTOFFS.length, false, 0, false, 0, true
+                          );
+                          builder.setPreEqAllChannelsTo(preEq);
+                          builder.setLimiterAllChannelsTo(new DynamicsProcessing.Limiter(
+                              true, true, 0, 5f, 120f, 20f, -1f, 0f
+                          ));
+                          DynamicsProcessing effect = new DynamicsProcessing(0, sid, builder.build());
+                          fx.dynamicsChannels = channels;
+                          Log.i(TAG, "DynamicsProcessing created: session=" + sid + ", channels=" + channels);
+                          return effect;
+                      } catch (Throwable t) {
+                          last = t;
+                          Log.w(TAG, "DynamicsProcessing " + channels + "ch init failed on session " + sid, t);
+                      }
+                  }
+                  throw new IllegalStateException("DynamicsProcessing unavailable for session " + sid, last);
+              }
+
+              /**
                * API 28+: use Android DynamicsProcessing for a real 31-band native EQ,
                * per-channel balance and a real output limiter. Older devices fall back
                * to the platform Equalizer and report unsupported controls as partial.
@@ -717,19 +751,7 @@ jobs:
                   if (Build.VERSION.SDK_INT < 28) return false;
                   try {
                       if (fx.dynamics == null) {
-                          DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
-                          for (int i = 0; i < DP_CUTOFFS.length; i++) {
-                              preEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
-                          }
-                          DynamicsProcessing.Config.Builder builder = new DynamicsProcessing.Config.Builder(
-                              DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                              2, true, DP_CUTOFFS.length, false, 0, false, 0, true
-                          );
-                          builder.setPreEqAllChannelsTo(preEq);
-                          builder.setLimiterAllChannelsTo(new DynamicsProcessing.Limiter(
-                              true, true, 0, 5f, 120f, 20f, -1f, 0f
-                          ));
-                          fx.dynamics = new DynamicsProcessing(0, sid, builder.build());
+                          fx.dynamics = createDynamics(sid, fx);
                       }
 
                       if (!enabled) {
@@ -737,7 +759,7 @@ jobs:
                           return true;
                       }
 
-                      for (int channel = 0; channel < 2; channel++) {
+                      for (int channel = 0; channel < fx.dynamicsChannels; channel++) {
                           for (int bandIndex = 0; bandIndex < DP_CUTOFFS.length; bandIndex++) {
                               DynamicsProcessing.EqBand band =
                                   fx.dynamics.getPreEqBandByChannelIndex(channel, bandIndex);
@@ -755,9 +777,9 @@ jobs:
                           }
 
                           // Balance attenuates only the opposite channel; it never boosts above unity.
-                          double attenuation = channel == 0
+                          double attenuation = fx.dynamicsChannels < 2 ? 1.0 : (channel == 0
                               ? (balance > 0.0 ? 1.0 - balance : 1.0)
-                              : (balance < 0.0 ? 1.0 + balance : 1.0);
+                              : (balance < 0.0 ? 1.0 + balance : 1.0));
                           float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
                           // Master Boost is placed before the DynamicsProcessing limiter, not after it.
                           float boostDb = (float)(Math.max(0, Math.min(15000, boostMb)) / 1000.0);
@@ -909,7 +931,7 @@ jobs:
                                       if (dp) {
                                           dynamicsOk++;
                                           limiterOk++;
-                                          balanceOk++;
+                                          if (fx.dynamicsChannels >= 2 || Math.abs(balance) < 0.001) balanceOk++;
                                       } else {
                                           partial++;
                                       }
