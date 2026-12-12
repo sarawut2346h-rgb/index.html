@@ -1484,6 +1484,31 @@ body[data-mode="light"] .rotary-dial:after{background:radial-gradient(circle at 
 body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 @media(max-width:380px){.rotary-control{--rotary-size:70px}.band-col .rotary-control{--rotary-size:60px}}
 
+
+/* Layout correction: keep every rotary inside its own control card */
+.rotary-control{box-sizing:border-box;width:100%;min-width:0;max-width:100%;flex:0 0 auto;overflow:visible;gap:4px;margin:6px auto!important}
+.rotary-dial{width:var(--rotary-size);height:var(--rotary-size);max-width:100%;flex:0 0 auto}
+.rotary-caption{display:none!important}
+.ctrl-item:has(> .rotary-control){min-width:0;overflow:hidden}
+.ctrl-item:has(> .rotary-control)>.ctrl-top{width:100%;min-width:0;overflow-wrap:anywhere}
+.ctrl-item:has(> .rotary-control)>.ctrl-top .ctrl-val{display:none}
+.ctrl-item>.rotary-control{--rotary-size:clamp(48px,13vw,62px);align-self:center}
+.band-col:has(> .v-slider-wrap[style*="display: none"]){min-width:0;overflow:visible}
+.band-col:has(> .v-slider-wrap[style*="display: none"])>.band-val{display:none}
+.band-col>.rotary-control{--rotary-size:clamp(36px,8vw,46px);width:100%;min-width:0}
+.band-col>.rotary-control .rotary-number{font-size:.68rem}
+.band-col>.rotary-control .rotary-range{font-size:.5rem;gap:2px}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex:0 0 76px;width:76px;min-width:76px;max-width:76px;padding:8px 4px;box-sizing:border-box}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:54px}
+.app-page[data-page="0"] .ctrl-list>.ctrl-item:has(> .rotary-control){width:100%;max-width:100%;box-sizing:border-box}
+.app-page[data-page="0"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:68px}
+.tool-band-col>.rotary-control{--rotary-size:54px}
+@media(max-width:380px){
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex-basis:72px;width:72px;min-width:72px;max-width:72px}
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:50px}
+ .ctrl-item>.rotary-control{--rotary-size:48px}
+}
+
 </style>
 </head>
 <body data-theme="flame">
