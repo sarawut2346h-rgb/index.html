@@ -872,13 +872,14 @@ jobs:
                           lastBalance = balance;
                           lastLimiter = limiterEnabled;
                           Set<Integer> wanted = new HashSet<>();
-                          wanted.add(0); // Best-effort legacy global mix; Android deprecates session 0 insert effects.
                           if (sessions != null) {
                               for (int s : sessions) if (s > 0) wanted.add(s);
                           }
                           // Refresh after caching settings to close the race with newly opened sessions.
                           int[] latestSessions = No12SessionReceiver.snapshot();
                           for (int s : latestSessions) if (s > 0) wanted.add(s);
+                          // Prefer per-player sessions; use legacy global mix only when no session is exposed.
+                          if (wanted.isEmpty()) wanted.add(0);
                           Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
                           while (it.hasNext()) {
                               Map.Entry<Integer, Fx> e = it.next();
