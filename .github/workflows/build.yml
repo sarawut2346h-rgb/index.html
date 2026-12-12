@@ -253,10 +253,17 @@ jobs:
                 var payload = buildPayload();
                 var sig = JSON.stringify(payload);
                 if (!force && sig === lastSig) return;
-                await plugin.syncGlobalDsp(payload);
+                var dspResult = await plugin.syncGlobalDsp(payload);
+                if (dspResult && dspResult.success === false) {
+                  var dspError = new Error("DSP applied partially: " + String(dspResult.status || "unknown"));
+                  window.dispatchEvent(new CustomEvent("no12:dsp-status", {detail:{success:false,status:dspResult.status||"unknown"}}));
+                  throw dspError;
+                }
+                window.dispatchEvent(new CustomEvent("no12:dsp-status", {detail:{success:true,status:dspResult?.status||"DSP command accepted"}}));
                 lastSig = sig;
               } catch (e) {
-                console.warn("[No12] syncGlobalDsp failed", e);
+                console.error("[No12] syncGlobalDsp failed", e);
+                window.dispatchEvent(new CustomEvent("no12:dsp-status", {detail:{success:false,status:String(e?.message||e)}}));
               } finally {
                 sending = false;
                 if (pending) { pending = false; push(false); }
@@ -736,7 +743,7 @@ jobs:
               }
 
               /** Applies the settings to every known session plus the global mix (session 0, best-effort). */
-              public static void apply(int[] sessions, boolean enabled, double[] gains, int bassStr, int boostMb) {
+              public static String apply(int[] sessions, boolean enabled, double[] gains, int bassStr, int boostMb) {
                   synchronized (FX_LOCK) {
                       try {
                           Set<Integer> wanted = new HashSet<>();
@@ -744,7 +751,6 @@ jobs:
                           if (sessions != null) {
                               for (int s : sessions) if (s > 0) wanted.add(s);
                           }
-
                           Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
                           while (it.hasNext()) {
                               Map.Entry<Integer, Fx> e = it.next();
@@ -753,13 +759,26 @@ jobs:
                                   it.remove();
                               }
                           }
-
+                          int eqOk = 0, bassOk = 0, loudnessOk = 0, failed = 0;
                           for (int sid : wanted) {
-                              try { applyOne(sid, enabled, gains, bassStr, boostMb); }
-                              catch (Throwable t) { Log.w(TAG, "apply failed on session " + sid, t); }
+                              try {
+                                  applyOne(sid, enabled, gains, bassStr, boostMb);
+                                  Fx fx = FX.get(sid);
+                                  if (!enabled) { eqOk++; bassOk++; loudnessOk++; }
+                                  else if (fx != null) {
+                                      if (fx.eq != null && fx.fail[0] < MAX_FAILS) eqOk++; else failed++;
+                                      if (fx.bass != null && fx.fail[1] < MAX_FAILS) bassOk++; else if (bassStr > 0) failed++;
+                                      if (fx.boost != null && fx.fail[2] < MAX_FAILS) loudnessOk++; else if (boostMb > 0) failed++;
+                                  } else failed += 3;
+                              } catch (Throwable t) {
+                                  failed++;
+                                  Log.w(TAG, "apply failed on session " + sid, t);
+                              }
                           }
+                          return "sessions=" + wanted.size() + ";eq=" + eqOk + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";failed=" + failed;
                       } catch (Throwable t) {
-                          Log.w(TAG, "apply failed", t);
+                          Log.e(TAG, "apply failed", t);
+                          return "failed=" + t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
                       }
                   }
               }
@@ -1221,7 +1240,7 @@ jobs:
                           : 0;
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
-                      No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb);
+                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb);
 
                       // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
@@ -1240,11 +1259,18 @@ jobs:
                           }
                       }
                       lastEnabled = enabled;
+                      JSObject result = new JSObject();
+                      result.put("success", dspStatus != null && dspStatus.contains("failed=0"));
+                      result.put("status", dspStatus == null ? "unknown" : dspStatus);
+                      result.put("enabled", enabled);
+                      result.put("sessionCount", No12SessionReceiver.snapshot().length);
+                      call.resolve(result);
+                      return;
                   } catch (Throwable t) {
-                      Log.w(TAG, "syncGlobalDsp failed", t);
+                      Log.e(TAG, "syncGlobalDsp failed", t);
+                      call.reject("ไม่สามารถใช้ DSP ได้: " + String.valueOf(t.getMessage()), t);
+                      return;
                   }
-                  call.resolve();
-              }
 
               @PluginMethod
               public void getVisualizerData(PluginCall call) {
