@@ -1983,10 +1983,10 @@ jobs:
               '</service>'
           )
           if "</application>" in s and "com.no12.equalizer.No12MediaListenerService" not in s:
-              s = s.replace("</application>", listener + "\\n    </application>", 1)
+              s = s.replace("</application>", listener + "\n    </application>", 1)
 
           if "com.no12.equalizer.No12EqService" not in s and "</application>" in s:
-              s = s.replace("</application>", extra + "\\n    </application>", 1)
+              s = s.replace("</application>", extra + "\n    </application>", 1)
 
           with open(p, "w", encoding="utf-8") as f:
               f.write(s)
