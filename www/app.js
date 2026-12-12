@@ -147,6 +147,8 @@
     const safeMode = mode === "light" ? "light" : "dark";
     document.body.dataset.mode = safeMode;
     document.documentElement.dataset.mode = safeMode;
+    document.body.style.colorScheme = safeMode;
+    document.documentElement.style.colorScheme = safeMode;
     $("darkModeBtn")?.classList.toggle("active", safeMode === "dark");
     $("lightModeBtn")?.classList.toggle("active", safeMode === "light");
     try { localStorage.setItem("no12-mode", safeMode); } catch (_) {}
@@ -155,6 +157,7 @@
   function setSurfaceMode(mode) {
     const safeMode = mode === "liquid" ? "liquid" : "normal";
     document.body.dataset.surface = safeMode;
+    document.documentElement.dataset.surface = safeMode;
     $("normalSurfaceBtn")?.classList.toggle("active", safeMode === "normal");
     $("liquidSurfaceBtn")?.classList.toggle("active", safeMode === "liquid");
     try { localStorage.setItem("no12-surface", safeMode); } catch (_) {}
@@ -172,8 +175,13 @@
   function setSpecialMode(mode) {
     const allowed = ["rainbow","aurora","neon"];
     const selected = allowed.includes(mode) ? mode : "off";
-    if (selected === "off") delete document.body.dataset.special;
-    else document.body.dataset.special = selected;
+    if (selected === "off") {
+      delete document.body.dataset.special;
+      delete document.documentElement.dataset.special;
+    } else {
+      document.body.dataset.special = selected;
+      document.documentElement.dataset.special = selected;
+    }
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.classList.toggle("active", button.dataset.specialMode === selected);
     });

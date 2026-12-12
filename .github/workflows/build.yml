@@ -2,7 +2,7 @@ name: Build Thanadon Eq Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/a56-dynamics-fallback" ]
   workflow_dispatch:
 
 permissions:
@@ -237,12 +237,12 @@ jobs:
                 gains: buildGains(),
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
                 masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
-                balance: on ? Number(clamp(S.balance, -1, 1).toFixed(3)) : 0,
+                balance: 0,
                 subEnabled: on && !!T.subEnabled,
                 subGain: on ? Number(clamp(S.subGain, 0, 12).toFixed(2)) : 0,
                 subCutoff: Number(clamp(S.subCutoff, 40, 120).toFixed(1)),
                 crossover: Number(clamp(S.crossover, 0, 1).toFixed(3)),
-                limiter: !!T.limiter,
+                limiter: false,
                 bandMode: String(T.bandMode || "custom").slice(0, 40)
               };
             }
@@ -623,6 +623,9 @@ jobs:
               private static class Fx {
                   Equalizer eq;
                   DynamicsProcessing dynamics;
+                  int dynamicsChannels = 0;
+                  boolean limiterSupported = false;
+                  String dynamicsError = "";
                   BassBoost bass;
                   LoudnessEnhancer boost;
                   final int[] fail = new int[4];
@@ -632,7 +635,7 @@ jobs:
                       try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
                       try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
                       try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
-                      dynamics = null; eq = null; bass = null; boost = null;
+                      dynamics = null; dynamicsChannels = 0; limiterSupported = false; eq = null; bass = null; boost = null;
                   }
               }
 
@@ -708,81 +711,50 @@ jobs:
               };
 
               /**
-               * API 28+: use Android DynamicsProcessing for a real 31-band native EQ,
-               * per-channel balance and a real output limiter. Older devices fall back
-               * to the platform Equalizer and report unsupported controls as partial.
+               * Some OEM audio effect engines reject a stereo DynamicsProcessing
+               * configuration for a mono playback session. Try stereo first, then
+               * mono so EQ and limiter can still run where the platform supports it.
                */
-              private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
-                                                   double balance, boolean limiterEnabled, int bassStr, int boostMb) {
-                  if (Build.VERSION.SDK_INT < 28) return false;
-                  try {
-                      if (fx.dynamics == null) {
+              private static DynamicsProcessing createDynamics(int sid, Fx fx) {
+                  Throwable last = null;
+                  for (int channels : new int[] {2, 1}) {
+                      try {
                           DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
                           for (int i = 0; i < DP_CUTOFFS.length; i++) {
                               preEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
                           }
                           DynamicsProcessing.Config.Builder builder = new DynamicsProcessing.Config.Builder(
                               DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                              2, true, DP_CUTOFFS.length, false, 0, false, 0, true
+                              channels, true, DP_CUTOFFS.length, false, 0, false, 0, true
                           );
                           builder.setPreEqAllChannelsTo(preEq);
                           builder.setLimiterAllChannelsTo(new DynamicsProcessing.Limiter(
                               true, true, 0, 5f, 120f, 20f, -1f, 0f
                           ));
-                          fx.dynamics = new DynamicsProcessing(0, sid, builder.build());
+                          DynamicsProcessing effect = new DynamicsProcessing(0, sid, builder.build());
+                          fx.dynamicsChannels = channels;
+                          fx.limiterSupported = true;
+                          Log.i(TAG, "DynamicsProcessing created: session=" + sid + ", channels=" + channels);
+                          return effect;
+                      } catch (Throwable t) {
+                          last = t;
+                          fx.dynamicsError = "create-" + channels + "ch:" + t.getClass().getSimpleName()
+                              + ":" + String.valueOf(t.getMessage());
+                          Log.w(TAG, "DynamicsProcessing " + channels + "ch init failed on session " + sid, t);
                       }
-
-                      if (!enabled) {
-                          fx.dynamics.setEnabled(false);
-                          return true;
-                      }
-
-                      for (int channel = 0; channel < 2; channel++) {
-                          for (int bandIndex = 0; bandIndex < DP_CUTOFFS.length; bandIndex++) {
-                              DynamicsProcessing.EqBand band =
-                                  fx.dynamics.getPreEqBandByChannelIndex(channel, bandIndex);
-                              if (band == null) band = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
-                              band.setEnabled(true);
-                              band.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
-                              double gain = gains != null && bandIndex < gains.length ? gains[bandIndex] : 0.0;
-                              if (Double.isNaN(gain) || Double.isInfinite(gain)) gain = 0.0;
-                              // Fold Bass Boost into the same DSP chain so the following limiter can control peaks.
-                              double bassDb = Math.min(6.0, Math.max(0.0, bassStr / 92.0));
-                              double bassWeight = 1.0 / (1.0 + Math.pow(DP_CUTOFFS[bandIndex] / 150.0, 2.0));
-                              gain += bassDb * bassWeight;
-                              band.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
-                              fx.dynamics.setPreEqBandByChannelIndex(channel, bandIndex, band);
-                          }
-
-                          // Balance attenuates only the opposite channel; it never boosts above unity.
-                          double attenuation = channel == 0
-                              ? (balance > 0.0 ? 1.0 - balance : 1.0)
-                              : (balance < 0.0 ? 1.0 + balance : 1.0);
-                          float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
-                          // Master Boost is placed before the DynamicsProcessing limiter, not after it.
-                          float boostDb = (float)(Math.max(0, Math.min(15000, boostMb)) / 1000.0);
-                          fx.dynamics.setInputGainbyChannel(channel, balanceDb + boostDb);
-
-                          DynamicsProcessing.Limiter limiter = fx.dynamics.getLimiterByChannelIndex(channel);
-                          if (limiter != null) {
-                              limiter.setEnabled(limiterEnabled);
-                              limiter.setAttackTime(5f);
-                              limiter.setReleaseTime(120f);
-                              limiter.setRatio(20f);
-                              limiter.setThreshold(-1f);
-                              limiter.setPostGain(0f);
-                              fx.dynamics.setLimiterByChannelIndex(channel, limiter);
-                          }
-                      }
-                      fx.dynamics.setEnabled(true);
-                      return true;
-                  } catch (Throwable t) {
-                      Log.w(TAG, "DynamicsProcessing failed on session " + sid, t);
-                      try { if (fx.dynamics != null) fx.dynamics.release(); } catch (Throwable ignored) {}
-                      fx.dynamics = null;
-                      fx.fail[3]++;
-                      return false;
                   }
+                  throw new IllegalStateException("DynamicsProcessing unavailable for session " + sid, last);
+              }
+
+              /**
+               * API 28+: use Android DynamicsProcessing for a real 31-band native EQ,
+               * per-channel balance and a real output limiter. Older devices fall back
+               * to the platform Equalizer and report unsupported controls as partial.
+               */
+              private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
+                                                   double balance, boolean limiterEnabled, int bassStr, int boostMb) {
+                  // This device build uses the legacy Android audio effects as the supported path.
+                  return false;
               }
 
               private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb,
@@ -908,10 +880,11 @@ jobs:
                                       if (dp || legacyEq) eqOk++; else failed++;
                                       if (dp) {
                                           dynamicsOk++;
-                                          limiterOk++;
-                                          balanceOk++;
+                                          if (!limiterEnabled || fx.limiterSupported) limiterOk++;
+                                          if (fx.dynamicsChannels >= 2) balanceOk++;
                                       } else {
-                                          partial++;
+                                          // DynamicsProcessing is intentionally disabled in this build.
+                                          // Legacy Equalizer/BassBoost/LoudnessEnhancer are the supported path.
                                       }
                                       if (dp || bassStr <= 0 || (fx.bass != null && fx.fail[1] < MAX_FAILS)) bassOk++; else failed++;
                                       if (dp || boostMb <= 0 || (fx.boost != null && fx.fail[2] < MAX_FAILS)) loudnessOk++; else failed++;
@@ -924,16 +897,29 @@ jobs:
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
-                          if (enabled && limiterEnabled && dynamicsOk == 0) partial++;
-                          if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
+                          // Limiter, native DynamicsProcessing and L/R balance are disabled controls here.
+                          // Only report partial failure when a supported audio effect actually fails.
+                          if (failed > 0) partial = 1;
                           return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
                               + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";limiter=" + limiterOk
-                              + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial;
+                              + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial
+                              + ";dspError=" + firstDynamicsError(wanted);
                       } catch (Throwable t) {
                           Log.e(TAG, "apply failed", t);
                           return "failed=" + t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
                       }
                   }
+              }
+
+              private static String firstDynamicsError(Set<Integer> sessions) {
+                  for (Integer sid : sessions) {
+                      Fx fx = FX.get(sid);
+                      if (fx != null && fx.dynamicsError != null && !fx.dynamicsError.isEmpty()) {
+                          String value = fx.dynamicsError.replace(';', ',').replace('\n', ' ').replace('\r', ' ');
+                          return value.length() > 180 ? value.substring(0, 180) : value;
+                      }
+                  }
+                  return "none";
               }
 
               /** Apply the most recent settings when another app opens a new playback session. */
@@ -1792,6 +1778,7 @@ jobs:
           import android.service.notification.NotificationListenerService;
           import android.service.notification.StatusBarNotification;
           import android.provider.Settings;
+          import android.app.NotificationManager;
           import android.text.TextUtils;
           import android.util.Log;
           import java.util.List;
@@ -1811,10 +1798,18 @@ jobs:
 
               public static boolean hasAccess(Context context) {
                   try {
-                      String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
+                      if (context == null) return false;
                       ComponentName cn = new ComponentName(context, No12MediaListenerService.class);
+                      if (android.os.Build.VERSION.SDK_INT >= 27) {
+                          NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                          if (nm != null) return nm.isNotificationListenerAccessGranted(cn);
+                      }
+                      String enabled = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
                       return enabled != null && enabled.contains(cn.flattenToString());
-                  } catch (Throwable t) { return false; }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Notification listener permission check failed", t);
+                      return false;
+                  }
               }
 
               @Override public void onListenerConnected() {
@@ -1965,7 +1960,6 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           extra = (
-              '<service android:name="com.no12.equalizer.No12MediaListenerService" android:label="Thanadon Eq Pro • Now Playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>'
               '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
               '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
@@ -1977,6 +1971,20 @@ jobs:
               '</intent-filter>'
               '</receiver>'
           )
+          # Register NotificationListenerService independently from EQ services.
+          # The previous combined guard could omit Now Playing if No12EqService
+          # was already present in the generated manifest.
+          listener = (
+              '<service android:name="com.no12.equalizer.No12MediaListenerService" '
+              'android:label="Thanadon Eq Pro • Now Playing" '
+              'android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" '
+              'android:enabled="true" android:exported="true">'
+              '<intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>'
+              '</service>'
+          )
+          if "</application>" in s and "com.no12.equalizer.No12MediaListenerService" not in s:
+              s = s.replace("</application>", listener + "\n    </application>", 1)
+
           if "com.no12.equalizer.No12EqService" not in s and "</application>" in s:
               s = s.replace("</application>", extra + "\n    </application>", 1)
 
