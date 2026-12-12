@@ -1,3 +1,4 @@
+# Rebuild APK with latest responsive horizontal-control overflow fix.
 name: Build Thanadon Eq Pro APK
 
 on:
