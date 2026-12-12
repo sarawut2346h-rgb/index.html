@@ -1268,7 +1268,7 @@ jobs:
                       return;
                   } catch (Throwable t) {
                       Log.e(TAG, "syncGlobalDsp failed", t);
-                      call.reject("ไม่สามารถใช้ DSP ได้: " + String.valueOf(t.getMessage()), t);
+                      call.reject("ไม่สามารถใช้ DSP ได้: " + String.valueOf(t.getMessage()), (t instanceof Exception) ? (Exception) t : new Exception(t));
                       return;
                   }
               }
