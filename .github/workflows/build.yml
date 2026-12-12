@@ -753,69 +753,8 @@ jobs:
                */
               private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
                                                    double balance, boolean limiterEnabled, int bassStr, int boostMb) {
-                  // Disabled on this build: use the proven legacy Equalizer, BassBoost and
-                  // LoudnessEnhancer path instead of repeatedly invoking unsupported OEM DSP.
+                  // This device build uses the legacy Android audio effects as the supported path.
                   return false;
-                  try {
-                      if (fx.dynamics == null) {
-                          fx.dynamics = createDynamics(sid, fx);
-                      }
-
-                      if (!enabled) {
-                          fx.dynamics.setEnabled(false);
-                          return true;
-                      }
-
-                      for (int channel = 0; channel < fx.dynamicsChannels; channel++) {
-                          for (int bandIndex = 0; bandIndex < DP_CUTOFFS.length; bandIndex++) {
-                              DynamicsProcessing.EqBand band =
-                                  fx.dynamics.getPreEqBandByChannelIndex(channel, bandIndex);
-                              if (band == null) band = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
-                              band.setEnabled(true);
-                              band.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
-                              double gain = gains != null && bandIndex < gains.length ? gains[bandIndex] : 0.0;
-                              if (Double.isNaN(gain) || Double.isInfinite(gain)) gain = 0.0;
-                              // Fold Bass Boost into the same DSP chain so the following limiter can control peaks.
-                              double bassDb = Math.min(6.0, Math.max(0.0, bassStr / 92.0));
-                              double bassWeight = 1.0 / (1.0 + Math.pow(DP_CUTOFFS[bandIndex] / 150.0, 2.0));
-                              gain += bassDb * bassWeight;
-                              band.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
-                              fx.dynamics.setPreEqBandByChannelIndex(channel, bandIndex, band);
-                          }
-
-                          // Balance attenuates only the opposite channel; it never boosts above unity.
-                          double attenuation = fx.dynamicsChannels < 2 ? 1.0 : (channel == 0
-                              ? (balance > 0.0 ? 1.0 - balance : 1.0)
-                              : (balance < 0.0 ? 1.0 + balance : 1.0));
-                          float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
-                          // Master Boost is placed before the DynamicsProcessing limiter, not after it.
-                          float boostDb = (float)(Math.max(0, Math.min(15000, boostMb)) / 1000.0);
-                          fx.dynamics.setInputGainbyChannel(channel, balanceDb + boostDb);
-
-                          DynamicsProcessing.Limiter limiter = fx.dynamics.getLimiterByChannelIndex(channel);
-                          if (limiter != null) {
-                              limiter.setEnabled(limiterEnabled);
-                              limiter.setAttackTime(5f);
-                              limiter.setReleaseTime(120f);
-                              limiter.setRatio(20f);
-                              limiter.setThreshold(-1f);
-                              limiter.setPostGain(0f);
-                              fx.dynamics.setLimiterByChannelIndex(channel, limiter);
-                          }
-                      }
-                      fx.dynamics.setEnabled(true);
-                      return true;
-                  } catch (Throwable t) {
-                      fx.dynamicsError = "apply:" + t.getClass().getSimpleName()
-                          + ":" + String.valueOf(t.getMessage());
-                      Log.w(TAG, "DynamicsProcessing failed on session " + sid, t);
-                      try { if (fx.dynamics != null) fx.dynamics.release(); } catch (Throwable ignored) {}
-                      fx.dynamics = null;
-                      fx.dynamicsChannels = 0;
-                      fx.limiterSupported = false;
-                      fx.fail[3]++;
-                      return false;
-                  }
               }
 
               private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb,
