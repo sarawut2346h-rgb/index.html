@@ -897,6 +897,27 @@ renderAdjustmentStatus();
     document.addEventListener("visibilitychange", () => { if (document.hidden && micStream) stopMicMonitor(); });
   }
 
+  async function refreshDeviceVolume() {
+    const slider = $("deviceVolSlider"), label = $("deviceVolVal"), plugin = getPlugin();
+    if (!slider || !label) return;
+    if (!plugin?.getDeviceVolume || !plugin?.setDeviceVolume) {
+      slider.disabled = true;
+      label.textContent = "ใช้ได้ใน APK Android";
+      return;
+    }
+    try {
+      const result = await plugin.getDeviceVolume();
+      if (!result?.available || !Number.isFinite(Number(result.percent))) throw new Error("Device volume unavailable");
+      slider.value = String(result.percent);
+      slider.disabled = !!result.fixedVolume;
+      label.textContent = result.fixedVolume ? "ล็อกโดยระบบ" : result.percent + "%";
+    } catch (err) {
+      slider.disabled = true;
+      label.textContent = "อ่านระดับเสียงไม่ได้";
+      console.warn("[No12] Initial device volume read failed", err);
+    }
+  }
+
   let bluetoothBatteryTimer = null, bluetoothBatteryBusy = false;
   async function refreshBluetoothBattery() {
     const name = $("bluetoothBatteryName"), value = $("bluetoothBatteryValue");
@@ -1010,7 +1031,8 @@ renderAdjustmentStatus();
     wireSlider("deviceVolSlider","deviceVolVal",v=>v+"%");wireSlider("subCutoffSlider","subCutoffVal",v=>v+" Hz");wireSlider("subGainSlider","subGainVal",v=>"+"+Number(v).toFixed(1)+" dB");
     ["bassBoostSlider","midBoostSlider","trebleBoostSlider","preampSlider","masterGainSlider","masterBoostSlider","subCutoffSlider","subGainSlider"].forEach(id=>$(id).addEventListener("input",applyAudioSettings));
     $("balanceSlider").addEventListener("input",applyAudioSettings);
-    $("deviceVolSlider").addEventListener("input",async()=>{const plugin=getPlugin();if(!plugin?.setDeviceVolume)return;try{const result=await plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)});if(result?.success===false){notify(result.detail||"อุปกรณ์ไม่อนุญาตให้ปรับระดับเสียง");}else if(Number.isFinite(result?.percent)){$("deviceVolSlider").value=String(result.percent);$("deviceVolVal").textContent=result.percent+"%";}}catch(err){notify("ปรับระดับเสียงไม่ได้: "+String(err?.message||err));console.warn("[No12] Device volume update failed",err);}});
+    $("deviceVolSlider").addEventListener("input",async()=>{const plugin=getPlugin();if(!plugin?.setDeviceVolume)return;try{const result=await plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)});if(result?.fixedVolume){$("deviceVolSlider").disabled=true;$("deviceVolVal").textContent="ล็อกโดยระบบ";}else if(result?.success===false){$("deviceVolVal").textContent=result.detail||"ปรับไม่ได้";}else if(Number.isFinite(result?.percent)){$("deviceVolSlider").value=String(result.percent);$("deviceVolVal").textContent=result.percent+"%";}}catch(err){$("deviceVolVal").textContent="ปรับไม่ได้";notify("ปรับระดับเสียงไม่ได้: "+String(err?.message||err));console.warn("[No12] Device volume update failed",err);}});
+    refreshDeviceVolume();
     $("refreshSessionBtn").addEventListener("click",async()=>{
       const plugin=getPlugin();
       try{
