@@ -920,6 +920,37 @@
       body[data-special]::before { animation:none; }
     }
 
+    /* Compact Now Playing dock beside the app identity */
+    .topbar{align-items:center;gap:10px}
+    .topbar .brand{display:grid;grid-template-columns:46px minmax(112px,.72fr) minmax(170px,1.28fr);align-items:center;gap:10px;flex:1 1 100%;min-width:0}
+    #nowPlayingCard{margin:0;padding:9px 11px;min-width:0;border-radius:16px}
+    #nowPlayingCard::before{width:2px}
+    .now-playing-compact-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+    .now-playing-kicker{font-size:9px;font-weight:900;letter-spacing:1.1px;color:var(--np-accent);white-space:nowrap}
+    #nowPlayingCard .now-playing-state{font-size:9px;padding:3px 6px}
+    #nowPlayingCard .now-playing-row{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;gap:8px}
+    #nowPlayingCard .now-playing-art{width:43px;height:43px;flex-basis:43px;border-radius:10px;font-size:20px}
+    #nowPlayingCard .now-playing-title{font-size:12px;line-height:1.25}
+    #nowPlayingCard .now-playing-sub{font-size:10px;margin-top:2px}
+    #nowPlayingCard #nowPlayingAlbum,#nowPlayingCard #nowPlayingPackage{display:none}
+    #nowPlayingCard .now-playing-controls{justify-content:flex-end;gap:7px;margin-top:5px}
+    #nowPlayingCard .now-playing-controls .section-note{font-size:10px}
+    #nowPlayingCard .now-playing-controls .mini-btn{font-size:10px;padding:5px 8px;border-radius:9px}
+    @media(max-width:520px){
+      .topbar .brand{grid-template-columns:42px minmax(0,.8fr) minmax(145px,1.2fr);gap:8px}
+      .brand-mark{width:42px;height:42px}
+      #nowPlayingCard{padding:8px}
+      #nowPlayingCard .now-playing-art{width:38px;height:38px;flex-basis:38px}
+      #nowPlayingCard .now-playing-title{font-size:11px}
+      #nowPlayingCard .now-playing-sub{font-size:9px}
+      #nowPlayingCard .now-playing-controls .mini-btn{font-size:9px;padding:4px 6px}
+    }
+    @media(max-width:360px){
+      .topbar .brand{grid-template-columns:38px minmax(0,.7fr) minmax(125px,1.3fr);gap:6px}
+      .brand-mark{width:38px;height:38px}
+      #nowPlayingCard{padding:6px}
+    }
+
     /* Now Playing: polished mini-player; accent follows the source app */
     #nowPlayingCard{--np-accent:var(--accent-primary);--np-accent-2:var(--accent-secondary);position:relative;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--np-accent) 19%,transparent),transparent 58%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--np-accent-2) 13%,transparent),transparent 55%),var(--bg-card);border-color:color-mix(in srgb,var(--np-accent) 42%,var(--border-subtle));transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
     #nowPlayingCard::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--np-accent),var(--np-accent-2));box-shadow:0 0 18px var(--np-accent);pointer-events:none}
@@ -1725,6 +1756,31 @@ body { overflow-x:hidden; }
           <div class="brand-sub" id="sessionStatusText">Thanadon DSP • EQ ใช้กับเสียงทดสอบภายในแอป</div>
         </div>
       </div>
+      <section class="glass-card" id="nowPlayingCard" aria-label="Now Playing">
+        <div class="now-playing-compact-head">
+          <div class="now-playing-kicker">♫ NOW PLAYING</div>
+          <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
+        </div>
+        <div class="now-playing-row">
+          <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
+          <div class="now-playing-meta">
+            <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
+            <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
+            <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
+            <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
+            <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
+            <div class="now-playing-sub" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
+          </div>
+        </div>
+        <div class="now-playing-controls">
+          <label class="toggle-switch" style="display:flex;align-items:center;gap:6px;">
+            <input type="checkbox" id="nowPlayingToggle" checked />
+            <span class="toggle-slider"></span>
+            <span class="section-note">แสดง</span>
+          </label>
+          <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตสื่อ</button>
+        </div>
+      </section>
 
       <div class="topbar-controls">
         <div class="pill-badge">
@@ -1855,34 +1911,7 @@ body { overflow-x:hidden; }
     </section>
 
 
-    <!-- Now Playing: Android media session metadata -->
-    <section class="glass-card" id="nowPlayingCard">
-      <div class="section-head">
-        <div>
-          <div class="section-title">NOW PLAYING • กำลังเล่น</div>
-          <div class="section-note" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
-        </div>
-        <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
-      </div>
-      <div class="now-playing-row">
-        <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
-        <div class="now-playing-meta">
-          <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
-          <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
-          <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
-          <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
-          <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
-        </div>
-      </div>
-      <div class="now-playing-controls">
-        <label class="toggle-switch" style="display:flex;align-items:center;gap:9px;">
-          <input type="checkbox" id="nowPlayingToggle" checked />
-          <span class="toggle-slider"></span>
-          <span class="section-note">แสดงข้อมูลเพลง</span>
-        </label>
-        <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตอ่านข้อมูลเพลง</button>
-      </div>
-    </section>
+
 
 
     <!-- Clipping Meter + Tone & Volume -->
