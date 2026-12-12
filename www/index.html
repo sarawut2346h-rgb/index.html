@@ -1509,6 +1509,43 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
  .ctrl-item>.rotary-control{--rotary-size:48px}
 }
 
+
+/* Rotary usability pass: larger hit area and wider cards; horizontal scroll is intentional */
+.app-page[data-page="1"] .ctrl-list{
+  overflow-x:auto!important;overflow-y:visible!important;
+  align-items:stretch!important;gap:10px!important;
+  padding:10px 8px 16px!important;
+  scroll-snap-type:x proximity;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){
+  flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
+  min-height:250px!important;padding:10px 7px!important;overflow:visible!important;
+  justify-content:flex-start!important;gap:10px!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.ctrl-top{
+  min-height:58px!important;height:auto!important;margin:0!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.ctrl-top .ctrl-name{
+  font-size:.72rem!important;line-height:1.28!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{
+  --rotary-size:88px!important;width:100%!important;max-width:100%!important;
+  margin:8px auto!important;gap:6px!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control) .rotary-number{font-size:1rem!important}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control) .rotary-range{font-size:.62rem!important}
+.ctrl-item:has(> .rotary-control){overflow:visible!important}
+.ctrl-item>.rotary-control{--rotary-size:88px!important;width:100%!important;max-width:100%!important}
+.band-col:has(> .rotary-control){flex:0 0 100px!important;width:100px!important;min-width:100px!important;overflow:visible!important}
+.band-col>.rotary-control{--rotary-size:76px!important;width:100%!important}
+.tool-band-col>.rotary-control{--rotary-size:76px!important}
+.rotary-dial{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.rotary-dial.is-dragging{filter:drop-shadow(0 0 10px var(--accent-highlight));transform:scale(1.025)}
+@media(max-width:380px){
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex-basis:106px!important;width:106px!important;min-width:106px!important;max-width:106px!important}
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:82px!important}
+}
+
 </style>
 </head>
 <body data-theme="flame">
