@@ -829,7 +829,7 @@ jobs:
                           } else {
                               fx.bass.setEnabled(true);
                               if (fx.bass.getStrengthSupported()) {
-                                  int strength = (int) Math.round(bassStr * (1000.0 / 1200.0));
+                                  int strength = (int) Math.round(bassStr * (1000.0 / 600.0));
                                   fx.bass.setStrength((short) Math.max(0, Math.min(1000, strength)));
                               }
                           }
