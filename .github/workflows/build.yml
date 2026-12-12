@@ -2,7 +2,7 @@ name: Build Thanadon Eq Pro APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/full-dsp-controls" ]
   workflow_dispatch:
 
 permissions:
@@ -103,12 +103,14 @@ jobs:
               } catch (e) { return null; }
             }
 
-            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover"];
-            var STEP = {preamp:0.75, masterGain:0.75, balance:0.05, masterBoost:0.5, bass:0.75, mid:0.75, treble:0.75, crossover:0.05};
+            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover","subGain","subCutoff"];
+            var STEP = {preamp:0.75, masterGain:0.75, balance:0.05, masterBoost:0.5, bass:0.75, mid:0.75, treble:0.75, crossover:0.05, subGain:0.5, subCutoff:5};
 
             var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
-                      bass:0, mid:0, treble:0, crossover:0.5, bandMode:"custom", gains:[] };
-            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5, gains:[] };
+                      bass:0, mid:0, treble:0, crossover:0.5, subEnabled:false, subGain:0, subCutoff:80,
+                      bandMode:"custom", gains:[] };
+            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5,
+                      subEnabled:false, subGain:0, subCutoff:80, gains:[] };
 
             var rampTimer = null, beatTimer = null;
             var nativeBins = null, nativePollBusy = false;
@@ -203,23 +205,23 @@ jobs:
               var out = [];
               if (!T.enabled) { for (var z = 0; z < count; z++) out.push(0); return out; }
 
-              var bassDb = clamp(S.bass, 0, 15);
               var midDb = clamp(S.mid, -15, 15);
               var trebleDb = clamp(S.treble, -15, 15);
-              var preDb = clamp(S.preamp, -15, 15) * 0.85;
-              var masterDb = clamp(S.masterGain, -15, 15) * 0.85;
-              var xover = clamp(S.crossover, 0, 1);
-              var lowCenter = 0.03 + xover * 0.06;
+              var preDb = clamp(S.preamp, -15, 15);
+              var masterDb = clamp(S.masterGain, -15, 15);
+              var subDb = T.subEnabled ? clamp(S.subGain, 0, 12) : 0;
+              var subCutoffHz = clamp(S.subCutoff, 40, 120);
 
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var lowW = (pos <= 0.22) ? Math.exp(-Math.pow((pos - lowCenter) / 0.065, 2)) : 0;
                 var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
                 var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
+                var hz = 20 * Math.pow(1000, pos);
+                var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
 
                 var g = raw + preDb + masterDb
-                      + bassDb * lowW + midDb * midW + trebleDb * highW;
+                      + midDb * midW + trebleDb * highW + subDb * subW;
 
                 g = T.limiter ? softCap(g, 9, -12, 3) : clamp(g, -15, 15);
                 out.push(Number.isFinite(g) ? Number(g.toFixed(2)) : 0);
@@ -229,12 +231,16 @@ jobs:
 
             function buildPayload(){
               var on = !!T.enabled;
-              var boostRaw = on ? clamp(S.masterBoost, 0, 10) : 0;
+              var boostRaw = on ? clamp(S.masterBoost, 0, 15) : 0;
               return {
                 enabled: on,
                 gains: buildGains(),
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
                 masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
+                balance: on ? Number(clamp(S.balance, -1, 1).toFixed(3)) : 0,
+                subEnabled: on && !!T.subEnabled,
+                subGain: on ? Number(clamp(S.subGain, 0, 12).toFixed(2)) : 0,
+                subCutoff: Number(clamp(S.subCutoff, 40, 120).toFixed(1)),
                 crossover: Number(clamp(S.crossover, 0, 1).toFixed(3)),
                 limiter: !!T.limiter,
                 bandMode: String(T.bandMode || "custom").slice(0, 40)
@@ -274,6 +280,7 @@ jobs:
               for (var i = 0; i < KEYS.length; i++) {
                 if (Math.abs((S[KEYS[i]] || 0) - (T[KEYS[i]] || 0)) > 0.005) return false;
               }
+              if (!!T.subEnabled !== !!S.subEnabled) return false;
               var len = Math.max(T.gains.length, S.gains.length);
               for (var j = 0; j < len; j++) {
                 if (Math.abs((S.gains[j] || 0) - (T.gains[j] || 0)) > 0.005) return false;
@@ -284,6 +291,7 @@ jobs:
             function rampTick(){
               try {
                 KEYS.forEach(function(k){ S[k] = stepToward(S[k], T[k], STEP[k]); });
+                S.subEnabled = !!T.subEnabled;
                 var len = Math.max(T.gains.length, S.gains.length), next = [];
                 for (var i = 0; i < len; i++) next.push(stepToward(S.gains[i] || 0, T.gains[i] || 0, 0.75));
                 S.gains = next;
@@ -299,6 +307,7 @@ jobs:
             function startRamp(immediate){
               if (immediate) {
                 KEYS.forEach(function(k){ S[k] = T[k]; });
+                S.subEnabled = !!T.subEnabled;
                 S.gains = T.gains.slice(0, 32);
                 if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
                 push(true);
@@ -415,7 +424,9 @@ jobs:
               ["volume",    /\bvol|ระดับเสียง/],
               ["balance",   /balance|สมดุล|\b[lr]\s*\/\s*[lr]\b/],
               ["preamp",    /preamp|พรีแอมป์/],
-              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf/],
+              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf|subcutoff|จุดตัดความถี่/],
+              ["subgain", /sub.?gain|ระดับแรงขับซับ/],
+              ["sub", /\bsub|ซับ/],
               ["bass",      /\bbass|เบส/],
               ["mid",       /\bmid|กลาง/],
               ["treble",    /treble|แหลม/],
@@ -469,9 +480,10 @@ jobs:
                   if (k === "volume") continue;
                   else if (k === "balance") T.balance = normRange(r, -1, 1);
                   else if (k === "preamp") T.preamp = normRange(r, -15, 15);
-                  else if (k === "boost") T.masterBoost = normRange(r, 0, 10);
+                  else if (k === "boost") T.masterBoost = normRange(r, 0, 15);
                   else if (k === "gain") T.masterGain = normRange(r, -15, 15);
-                  else if (k === "crossover") T.crossover = normRange(r, 0, 1);
+                  else if (k === "crossover") { T.crossover = normRange(r, 0, 1); T.subCutoff = Number(r.value) || T.subCutoff; }
+                  else if (k === "subgain") T.subGain = normRange(r, 0, 12);
                   else if (k === "bass") T.bass = normRange(r, 0, 15);
                   else if (k === "mid") T.mid = normRange(r, -15, 15);
                   else if (k === "treble") T.treble = normRange(r, -15, 15);
@@ -495,6 +507,7 @@ jobs:
 
                 if (ctrl.type === "checkbox") {
                   if (k === "limiter") T.limiter = !!ctrl.checked;
+                  else if (k === "sub") T.subEnabled = !!ctrl.checked;
                   else if (k === "bass") T.bass = ctrl.checked ? Math.max(8, T.bass || 0) : 0;
                   else if (k === "mid") T.mid = ctrl.checked ? Math.max(8, T.mid || 0) : 0;
                   else if (k === "treble") T.treble = ctrl.checked ? Math.max(8, T.treble || 0) : 0;
@@ -505,7 +518,7 @@ jobs:
                 } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
                   if (k === "reset") {
                     ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
-                    T.crossover = 0.5; T.gains = []; T.enabled = true;
+                    T.crossover = 0.5; T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
                     startRamp(true);
                     return;
                   }
@@ -554,6 +567,9 @@ jobs:
               f.write(html)
           PY_EOF
 
+      - name: Validate JavaScript syntax
+        run: node --check www/app.js
+
       - name: Initialize Capacitor Android project
         run: |
           set -e
@@ -580,6 +596,7 @@ jobs:
           import android.content.pm.ServiceInfo;
           import android.media.audiofx.BassBoost;
           import android.media.audiofx.Equalizer;
+          import android.media.audiofx.DynamicsProcessing;
           import android.media.audiofx.LoudnessEnhancer;
           import android.os.Build;
           import android.os.IBinder;
@@ -597,18 +614,25 @@ jobs:
               private static final Object FX_LOCK = new Object();
               private static final int MAX_FAILS = 6;
               private static final Map<Integer, Fx> FX = new HashMap<>();
+              private static boolean lastEnabled = false;
+              private static double[] lastGains = new double[0];
+              private static int lastBassStr = 0, lastBoostMb = 0;
+              private static double lastBalance = 0.0;
+              private static boolean lastLimiter = true;
 
               private static class Fx {
                   Equalizer eq;
+                  DynamicsProcessing dynamics;
                   BassBoost bass;
                   LoudnessEnhancer boost;
-                  final int[] fail = new int[3];
+                  final int[] fail = new int[4];
 
                   void release() {
+                      try { if (dynamics != null) { dynamics.setEnabled(false); dynamics.release(); } } catch (Throwable ignored) {}
                       try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
                       try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
                       try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
-                      eq = null; bass = null; boost = null;
+                      dynamics = null; eq = null; bass = null; boost = null;
                   }
               }
 
@@ -675,7 +699,94 @@ jobs:
                   return (short) Math.max(range[0], Math.min(range[1], mb));
               }
 
-              private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb) {
+              // DynamicsProcessing expects each band's TOP EDGE, not its center frequency.
+              // These 1/3-octave edges place the geometric center close to the app's standard 31 EQ centers.
+              private static final float[] DP_CUTOFFS = new float[] {
+                  22.4f, 28.1f, 35.3f, 44.9f, 56.1f, 70.7f, 89.8f, 112.2f, 140.3f, 179.5f,
+                  224.4f, 280.5f, 353.4f, 448.8f, 561f, 706.9f, 897.6f, 1122f, 1402.5f, 1795.2f,
+                  2244f, 2805f, 3534f, 4488f, 5610f, 7069f, 8976f, 11220f, 14025f, 17952f, 22000f
+              };
+
+              /**
+               * API 28+: use Android DynamicsProcessing for a real 31-band native EQ,
+               * per-channel balance and a real output limiter. Older devices fall back
+               * to the platform Equalizer and report unsupported controls as partial.
+               */
+              private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
+                                                   double balance, boolean limiterEnabled, int bassStr, int boostMb) {
+                  if (Build.VERSION.SDK_INT < 28) return false;
+                  try {
+                      if (fx.dynamics == null) {
+                          DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
+                          for (int i = 0; i < DP_CUTOFFS.length; i++) {
+                              preEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
+                          }
+                          DynamicsProcessing.Config.Builder builder = new DynamicsProcessing.Config.Builder(
+                              DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                              2, true, DP_CUTOFFS.length, false, 0, false, 0, true
+                          );
+                          builder.setPreEqAllChannelsTo(preEq);
+                          builder.setLimiterAllChannelsTo(new DynamicsProcessing.Limiter(
+                              true, true, 0, 5f, 120f, 20f, -1f, 0f
+                          ));
+                          fx.dynamics = new DynamicsProcessing(0, sid, builder.build());
+                      }
+
+                      if (!enabled) {
+                          fx.dynamics.setEnabled(false);
+                          return true;
+                      }
+
+                      for (int channel = 0; channel < 2; channel++) {
+                          for (int bandIndex = 0; bandIndex < DP_CUTOFFS.length; bandIndex++) {
+                              DynamicsProcessing.EqBand band =
+                                  fx.dynamics.getPreEqBandByChannelIndex(channel, bandIndex);
+                              if (band == null) band = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
+                              band.setEnabled(true);
+                              band.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
+                              double gain = gains != null && bandIndex < gains.length ? gains[bandIndex] : 0.0;
+                              if (Double.isNaN(gain) || Double.isInfinite(gain)) gain = 0.0;
+                              // Fold Bass Boost into the same DSP chain so the following limiter can control peaks.
+                              double bassDb = Math.min(6.0, Math.max(0.0, bassStr / 92.0));
+                              double bassWeight = 1.0 / (1.0 + Math.pow(DP_CUTOFFS[bandIndex] / 150.0, 2.0));
+                              gain += bassDb * bassWeight;
+                              band.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
+                              fx.dynamics.setPreEqBandByChannelIndex(channel, bandIndex, band);
+                          }
+
+                          // Balance attenuates only the opposite channel; it never boosts above unity.
+                          double attenuation = channel == 0
+                              ? (balance > 0.0 ? 1.0 - balance : 1.0)
+                              : (balance < 0.0 ? 1.0 + balance : 1.0);
+                          float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
+                          // Master Boost is placed before the DynamicsProcessing limiter, not after it.
+                          float boostDb = (float)(Math.max(0, Math.min(15000, boostMb)) / 1000.0);
+                          fx.dynamics.setInputGainbyChannel(channel, balanceDb + boostDb);
+
+                          DynamicsProcessing.Limiter limiter = fx.dynamics.getLimiterByChannelIndex(channel);
+                          if (limiter != null) {
+                              limiter.setEnabled(limiterEnabled);
+                              limiter.setAttackTime(5f);
+                              limiter.setReleaseTime(120f);
+                              limiter.setRatio(20f);
+                              limiter.setThreshold(-1f);
+                              limiter.setPostGain(0f);
+                              fx.dynamics.setLimiterByChannelIndex(channel, limiter);
+                          }
+                      }
+                      fx.dynamics.setEnabled(true);
+                      return true;
+                  } catch (Throwable t) {
+                      Log.w(TAG, "DynamicsProcessing failed on session " + sid, t);
+                      try { if (fx.dynamics != null) fx.dynamics.release(); } catch (Throwable ignored) {}
+                      fx.dynamics = null;
+                      fx.fail[3]++;
+                      return false;
+                  }
+              }
+
+              private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb,
+                                           double balance, boolean limiterEnabled) {
                   Fx fx = FX.get(sid);
                   if (fx == null) {
                       if (!enabled) return;
@@ -683,7 +794,13 @@ jobs:
                       FX.put(sid, fx);
                   }
 
-                  if (fx.fail[0] < MAX_FAILS) {
+                  boolean dynamicsOk = applyDynamics(fx, sid, enabled, gains, balance, limiterEnabled, bassStr, boostMb);
+                  if (dynamicsOk) {
+                      if (fx.eq != null) {
+                          try { fx.eq.setEnabled(false); fx.eq.release(); } catch (Throwable ignored) {}
+                          fx.eq = null;
+                      }
+                  } else if (fx.fail[0] < MAX_FAILS) {
                       try {
                           if (fx.eq == null) fx.eq = new Equalizer(0, sid);
                           short n = fx.eq.getNumberOfBands();
@@ -696,14 +813,17 @@ jobs:
                               for (short i = 0; i < n; i++) fx.eq.setBandLevel(i, bandLevel(fx.eq, i, gains, range));
                           }
                       } catch (Throwable t) {
-                          Log.w(TAG, "Equalizer failed on session " + sid, t);
+                          Log.w(TAG, "Equalizer fallback failed on session " + sid, t);
                           fx.fail[0]++;
                           try { if (fx.eq != null) fx.eq.release(); } catch (Throwable ignored) {}
                           fx.eq = null;
                       }
                   }
 
-                  if (fx.fail[1] < MAX_FAILS) {
+                  if (dynamicsOk) {
+                      try { if (fx.bass != null) { fx.bass.setEnabled(false); fx.bass.release(); } } catch (Throwable ignored) {}
+                      fx.bass = null;
+                  } else if (fx.fail[1] < MAX_FAILS) {
                       try {
                           if (fx.bass == null) fx.bass = new BassBoost(0, sid);
                           if (!enabled || bassStr <= 0) {
@@ -723,7 +843,10 @@ jobs:
                       }
                   }
 
-                  if (fx.fail[2] < MAX_FAILS) {
+                  if (dynamicsOk) {
+                      try { if (fx.boost != null) { fx.boost.setEnabled(false); fx.boost.release(); } } catch (Throwable ignored) {}
+                      fx.boost = null;
+                  } else if (fx.fail[2] < MAX_FAILS) {
                       try {
                           if (fx.boost == null) fx.boost = new LoudnessEnhancer(sid);
                           if (!enabled || boostMb <= 0) {
@@ -731,7 +854,7 @@ jobs:
                               fx.boost.setEnabled(false);
                           } else {
                               fx.boost.setEnabled(true);
-                              fx.boost.setTargetGain(Math.max(0, Math.min(1100, boostMb)));
+                              fx.boost.setTargetGain(Math.max(0, Math.min(15000, boostMb)));
                           }
                       } catch (Throwable t) {
                           Log.w(TAG, "LoudnessEnhancer failed on session " + sid, t);
@@ -743,14 +866,25 @@ jobs:
               }
 
               /** Applies the settings to every known session plus the global mix (session 0, best-effort). */
-              public static String apply(int[] sessions, boolean enabled, double[] gains, int bassStr, int boostMb) {
+              public static String apply(int[] sessions, boolean enabled, double[] gains, int bassStr,
+                                          int boostMb, double balance, boolean limiterEnabled) {
                   synchronized (FX_LOCK) {
                       try {
+                          lastEnabled = enabled;
+                          lastGains = gains == null ? new double[0] : gains.clone();
+                          lastBassStr = bassStr;
+                          lastBoostMb = boostMb;
+                          lastBalance = balance;
+                          lastLimiter = limiterEnabled;
                           Set<Integer> wanted = new HashSet<>();
-                          wanted.add(0);
                           if (sessions != null) {
                               for (int s : sessions) if (s > 0) wanted.add(s);
                           }
+                          // Refresh after caching settings to close the race with newly opened sessions.
+                          int[] latestSessions = No12SessionReceiver.snapshot();
+                          for (int s : latestSessions) if (s > 0) wanted.add(s);
+                          // Prefer per-player sessions; use legacy global mix only when no session is exposed.
+                          if (wanted.isEmpty()) wanted.add(0);
                           Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
                           while (it.hasNext()) {
                               Map.Entry<Integer, Fx> e = it.next();
@@ -759,27 +893,64 @@ jobs:
                                   it.remove();
                               }
                           }
-                          int eqOk = 0, bassOk = 0, loudnessOk = 0, failed = 0;
+
+                          int eqOk = 0, dynamicsOk = 0, bassOk = 0, loudnessOk = 0;
+                          int limiterOk = 0, balanceOk = 0, failed = 0, partial = 0;
                           for (int sid : wanted) {
                               try {
-                                  applyOne(sid, enabled, gains, bassStr, boostMb);
+                                  applyOne(sid, enabled, gains, bassStr, boostMb, balance, limiterEnabled);
                                   Fx fx = FX.get(sid);
-                                  if (!enabled) { eqOk++; bassOk++; loudnessOk++; }
-                                  else if (fx != null) {
-                                      if (fx.eq != null && fx.fail[0] < MAX_FAILS) eqOk++; else failed++;
-                                      if (fx.bass != null && fx.fail[1] < MAX_FAILS) bassOk++; else if (bassStr > 0) failed++;
-                                      if (fx.boost != null && fx.fail[2] < MAX_FAILS) loudnessOk++; else if (boostMb > 0) failed++;
-                                  } else failed += 3;
+                                  if (!enabled) {
+                                      eqOk++; dynamicsOk++; bassOk++; loudnessOk++; limiterOk++; balanceOk++;
+                                  } else if (fx != null) {
+                                      boolean dp = fx.dynamics != null && fx.fail[3] < MAX_FAILS && fx.dynamics.getEnabled();
+                                      boolean legacyEq = fx.eq != null && fx.fail[0] < MAX_FAILS;
+                                      if (dp || legacyEq) eqOk++; else failed++;
+                                      if (dp) {
+                                          dynamicsOk++;
+                                          limiterOk++;
+                                          balanceOk++;
+                                      } else {
+                                          partial++;
+                                      }
+                                      if (dp || bassStr <= 0 || (fx.bass != null && fx.fail[1] < MAX_FAILS)) bassOk++; else failed++;
+                                      if (dp || boostMb <= 0 || (fx.boost != null && fx.fail[2] < MAX_FAILS)) loudnessOk++; else failed++;
+                                  } else {
+                                      failed += 3;
+                                      partial++;
+                                  }
                               } catch (Throwable t) {
                                   failed++;
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
-                          return "sessions=" + wanted.size() + ";eq=" + eqOk + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";failed=" + failed;
+                          if (enabled && limiterEnabled && dynamicsOk == 0) partial++;
+                          if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
+                          return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
+                              + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";limiter=" + limiterOk
+                              + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial;
                       } catch (Throwable t) {
                           Log.e(TAG, "apply failed", t);
                           return "failed=" + t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
                       }
+                  }
+              }
+
+              /** Apply the most recent settings when another app opens a new playback session. */
+              public static void applySession(int sid) {
+                  if (sid <= 0) return;
+                  synchronized (FX_LOCK) {
+                      if (!lastEnabled) return;
+                      applyOne(sid, true, lastGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                  }
+              }
+
+              /** Release effects as soon as a playback session closes. */
+              public static void releaseSession(int sid) {
+                  if (sid <= 0) return;
+                  synchronized (FX_LOCK) {
+                      Fx fx = FX.remove(sid);
+                      if (fx != null) fx.release();
                   }
               }
 
@@ -788,6 +959,7 @@ jobs:
                   synchronized (FX_LOCK) {
                       for (Fx fx : FX.values()) fx.release();
                       FX.clear();
+                      lastEnabled = false;
                   }
                   super.onDestroy();
               }
@@ -837,19 +1009,29 @@ jobs:
                       if (sid <= 0) return;
 
                       if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
+                          int evicted = 0;
                           synchronized (SESSIONS) {
-                              if (SESSIONS.size() >= MAX_SESSIONS) {
+                              if (SESSIONS.size() >= MAX_SESSIONS && !SESSIONS.contains(sid)) {
                                   Integer first = SESSIONS.iterator().next();
+                                  evicted = first == null ? 0 : first;
                                   SESSIONS.remove(first);
                               }
                               SESSIONS.add(sid);
                           }
+                          if (evicted > 0) No12EqService.releaseSession(evicted);
                           lastSessionId = sid;
                           String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
                           if (pkg != null && !pkg.trim().isEmpty()) lastPackageName = pkg.trim();
+                          No12EqService.applySession(sid);
                       } else if (AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
-                          synchronized (SESSIONS) { SESSIONS.remove(sid); }
-                          if (lastSessionId == sid) lastSessionId = 0;
+                          synchronized (SESSIONS) {
+                              SESSIONS.remove(sid);
+                              if (lastSessionId == sid) {
+                                  lastSessionId = 0;
+                                  for (Integer remaining : SESSIONS) lastSessionId = remaining;
+                              }
+                          }
+                          No12EqService.releaseSession(sid);
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Session receiver failed", t);
@@ -950,7 +1132,7 @@ jobs:
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -967,6 +1149,8 @@ jobs:
           import android.media.audiofx.Visualizer;
           import android.media.projection.MediaProjectionManager;
           import androidx.activity.result.ActivityResult;
+          import com.getcapacitor.annotation.ActivityCallback;
+          import android.app.Activity;
           import android.content.pm.ServiceInfo;
           import android.os.Build;
           import android.util.Log;
@@ -1077,23 +1261,59 @@ jobs:
 
               @PluginMethod
               public void startPlaybackCapture(PluginCall call) {
-                  // Check Android runtime permission directly; Capacitor alias state can be stale
-                  // after a user grants the permission from the system Settings screen.
+                  if (Build.VERSION.SDK_INT < 29) {
+                      call.reject("การจับเสียงจากแอปอื่นต้องใช้ Android 10 ขึ้นไป");
+                      return;
+                  }
                   if (!hasRecordAudioPermission()) {
                       requestPermissionForAlias("audio", call, "audioPermissionResult");
                       return;
                   }
-                  startOutputMixVisualizer(call);
+                  requestPlaybackProjection(call);
               }
 
               @PermissionCallback
               private void audioPermissionResult(PluginCall call) {
                   if (call == null) return;
                   if (!hasRecordAudioPermission()) {
-                      call.reject("Android ยังรายงานว่าไม่ได้รับสิทธิ์ RECORD_AUDIO แม้เปิดสิทธิ์ในหน้าตั้งค่าแล้ว กรุณาปิดแอปแล้วเปิดใหม่และตรวจสิทธิ์อีกครั้ง");
+                      call.reject("ยังไม่ได้รับสิทธิ์ RECORD_AUDIO สำหรับจับเสียงจากแอปอื่น");
                       return;
                   }
-                  startOutputMixVisualizer(call);
+                  requestPlaybackProjection(call);
+              }
+
+              private void requestPlaybackProjection(PluginCall call) {
+                  try {
+                      releaseVisualizer();
+                      MediaProjectionManager manager = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                      if (manager == null) throw new IllegalStateException("MediaProjection service unavailable");
+                      startActivityForResult(call, manager.createScreenCaptureIntent(), "playbackCapturePermissionResult");
+                  } catch (Throwable t) {
+                      call.reject("เปิดหน้าขออนุญาตจับเสียงไม่ได้: " + String.valueOf(t.getMessage()));
+                  }
+              }
+
+              @ActivityCallback
+              private void playbackCapturePermissionResult(PluginCall call, ActivityResult result) {
+                  if (call == null) return;
+                  if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                      call.reject("ไม่ได้รับอนุญาตให้จับเสียงภายในเครื่อง");
+                      return;
+                  }
+                  try {
+                      Context ctx = getContext();
+                      Intent service = new Intent(ctx, No12PlaybackCaptureService.class);
+                      service.putExtra("resultCode", result.getResultCode());
+                      service.putExtra("projectionData", result.getData());
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(service);
+                      else ctx.startService(service);
+                      JSObject response = new JSObject();
+                      response.put("captureMode", "media_projection");
+                      response.put("status", "starting");
+                      call.resolve(response);
+                  } catch (Throwable t) {
+                      call.reject("เริ่มระบบจับเสียงไม่ได้: " + String.valueOf(t.getMessage()));
+                  }
               }
 
               private synchronized void startOutputMixVisualizer(PluginCall call) {
@@ -1199,6 +1419,16 @@ jobs:
               @PluginMethod
               public synchronized void stopPlaybackCapture(PluginCall call) {
                   releaseVisualizer();
+                  try {
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
+                          stop.setAction("STOP");
+                          ctx.startService(stop);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Could not stop playback capture service", t);
+                  }
                   outputMixStatus = "stopped";
                   call.resolve();
               }
@@ -1207,7 +1437,7 @@ jobs:
                   try {
                       boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
                       boolean limiter = Boolean.TRUE.equals(call.getBoolean("limiter", true));
-                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, 10.0) : 0.0;
+                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, 15.0) : 0.0;
                       double bassVal = enabled ? safeDouble(call, "bass", 0.0, 0.0, 15.0) : 0.0;
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
 
@@ -1231,16 +1461,16 @@ jobs:
                           }
                       }
 
-                      double lowBandWeight = Math.max(0.45, Math.min(1.0, 1.0 - Math.abs(crossover - 0.25)));
                       int totalBass = enabled
-                          ? (int) Math.round(Math.min(limiter ? 620.0 : 700.0, bassVal * lowBandWeight * 46.0))
+                          ? (int) Math.round(Math.min(limiter ? 620.0 : 700.0, bassVal * 46.0))
                           : 0;
                       int boostMb = enabled
-                          ? (int) Math.round(Math.min(limiter ? 600.0 : 900.0, masterBoost * 85.0))
+                          ? (int) Math.round(Math.min(limiter ? 6000.0 : 15000.0, masterBoost * 1000.0))
                           : 0;
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
-                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb);
+                      double balance = enabled ? safeDouble(call, "balance", 0.0, -1.0, 1.0) : 0.0;
+                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb, balance, limiter);
 
                       // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
@@ -1260,7 +1490,7 @@ jobs:
                       }
                       lastEnabled = enabled;
                       JSObject result = new JSObject();
-                      result.put("success", dspStatus != null && dspStatus.contains("failed=0"));
+                      result.put("success", dspStatus != null && dspStatus.contains("failed=0") && dspStatus.contains("partial=0"));
                       result.put("status", dspStatus == null ? "unknown" : dspStatus);
                       result.put("enabled", enabled);
                       result.put("sessionCount", No12SessionReceiver.snapshot().length);
@@ -1277,14 +1507,26 @@ jobs:
               public void getVisualizerData(PluginCall call) {
                   JSObject ret = new JSObject();
                   org.json.JSONArray values = new org.json.JSONArray();
-                  for (int value : outputMixBins) values.put(value);
+                  String projectionStatus = No12PlaybackCaptureService.captureStatus();
+                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus);
+                  if (projectionWasRequested) {
+                      for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
+                      ret.put("active", No12PlaybackCaptureService.isActive());
+                      ret.put("captureStatus", projectionStatus);
+                      ret.put("captureError", No12PlaybackCaptureService.captureError());
+                      ret.put("readCount", No12PlaybackCaptureService.readCount());
+                      ret.put("inputRms", No12PlaybackCaptureService.inputRms());
+                      ret.put("captureMode", "media_projection");
+                  } else {
+                      for (int value : outputMixBins) values.put(value);
+                      ret.put("active", outputMixActive);
+                      ret.put("captureStatus", outputMixStatus);
+                      ret.put("captureError", outputMixError);
+                      ret.put("readCount", outputMixReadCount);
+                      ret.put("inputRms", outputMixRms);
+                      ret.put("captureMode", "output_mix_visualizer");
+                  }
                   ret.put("spectrum", values);
-                  ret.put("active", outputMixActive);
-                  ret.put("captureStatus", outputMixStatus);
-                  ret.put("captureError", outputMixError);
-                  ret.put("readCount", outputMixReadCount);
-                  ret.put("inputRms", outputMixRms);
-                  ret.put("captureMode", "output_mix");
                   call.resolve(ret);
               }
 
@@ -1480,23 +1722,22 @@ jobs:
 
               @PluginMethod
               public void getDeviceVolume(PluginCall call) {
-                  int pct = 70;
+                  JSObject ret = new JSObject();
                   try {
                       Context ctx = getContext();
-                      if (ctx != null) {
-                          AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                          if (am != null) {
-                              int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-                              int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-                              pct = Math.max(0, Math.min(100, Math.round((cur * 100.0f) / max)));
-                          }
-                      }
+                      if (ctx == null) throw new IllegalStateException("Android context unavailable");
+                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am == null) throw new IllegalStateException("AudioManager unavailable");
+                      int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                      int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                      ret.put("available", true);
+                      ret.put("fixedVolume", am.isVolumeFixed());
+                      ret.put("percent", Math.max(0, Math.min(100, Math.round((cur * 100.0f) / max))));
+                      call.resolve(ret);
                   } catch (Throwable t) {
                       Log.w(TAG, "getDeviceVolume failed", t);
+                      call.reject("อ่านระดับเสียงอุปกรณ์ไม่ได้: " + String.valueOf(t.getMessage()));
                   }
-                  JSObject ret = new JSObject();
-                  ret.put("percent", pct);
-                  call.resolve(ret);
               }
 
               @PluginMethod
@@ -1504,18 +1745,34 @@ jobs:
                   try {
                       int pct = Math.max(0, Math.min(100, call.getInt("percent", 70)));
                       Context ctx = getContext();
-                      if (ctx != null) {
-                          AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                          if (am != null) {
-                              int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                              int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
-                              am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
-                          }
+                      if (ctx == null) throw new IllegalStateException("Android context unavailable");
+                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am == null) throw new IllegalStateException("AudioManager unavailable");
+                      JSObject ret = new JSObject();
+                      if (am.isVolumeFixed()) {
+                          ret.put("success", false);
+                          ret.put("available", true);
+                          ret.put("fixedVolume", true);
+                          ret.put("detail", "อุปกรณ์นี้ล็อกระดับเสียงไว้โดยระบบ");
+                          ret.put("percent", Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0f / Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))));
+                          call.resolve(ret);
+                          return;
                       }
+                      int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                      int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
+                      am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                      int actual = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                      int actualPct = Math.max(0, Math.min(100, Math.round(actual * 100.0f / max)));
+                      ret.put("success", actual == target);
+                      ret.put("available", true);
+                      ret.put("fixedVolume", false);
+                      ret.put("percent", actualPct);
+                      ret.put("detail", actual == target ? "ปรับระดับเสียงแล้ว" : "ระบบปรับระดับเสียงเป็นขั้นตามระดับที่อุปกรณ์รองรับ");
+                      call.resolve(ret);
                   } catch (Throwable t) {
                       Log.w(TAG, "setDeviceVolume failed", t);
+                      call.reject("ปรับระดับเสียงอุปกรณ์ไม่ได้: " + String.valueOf(t.getMessage()));
                   }
-                  call.resolve();
               }
           }
           JAVA_EOF

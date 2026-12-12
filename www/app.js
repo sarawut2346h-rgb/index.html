@@ -101,6 +101,10 @@
       preamp: Number($("preampSlider")?.value || 0),
       masterGain: Number($("masterGainSlider")?.value || 0),
       masterBoost: Number($("masterBoostSlider")?.value || 0),
+      balance: Number($("balanceSlider")?.value || 0) / 100,
+      subEnabled: !!subEnabled,
+      subGain: Number($("subGainSlider")?.value || 0),
+      subCutoff: Number($("subCutoffSlider")?.value || 80),
       crossover: Number($("subCutoffSlider")?.value || 80) / 200,
       limiter: true,
       bandMode: String(bandCount)
@@ -286,9 +290,9 @@ renderAdjustmentStatus();
   }
   function applyPreset(name) {
     if(!presets[name])return;
-    // Increase preset contrast while retaining the existing ±12 dB band limit.
-    // Extra output headroom is calculated separately in applyAudioSettings().
-    gains=presets[name].map(v=>Math.max(-12,Math.min(12,(Number(v)||0)*2.4)));
+    // Preset values are already defined in dB. Do not multiply them;
+    // preserve the published curve and the same gain scale used by manual sliders.
+    gains=presets[name].map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
     activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
     renderBands();
@@ -640,17 +644,17 @@ renderAdjustmentStatus();
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
     const plugin=getPlugin();
     if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
-    setMusicStatus("กำลังเปิด Output Mix Visualizer...");
+    setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
-      setMusicStatus("เปิด Output Mix แล้ว • กำลังรอสัญญาณเสียง");
-      $("musicCaptureHint").textContent="ไม่ต้องเลือกแอปหรือแชร์หน้าจอ • เปิดเพลงจากแอปใดก็ได้ที่เครื่องอนุญาตให้ Visualizer อ่านเสียงรวม";
+      setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
+      $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
       pollPlaybackCapture();
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
       const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
-      setMusicStatus("เริ่ม Output Mix ไม่สำเร็จ: "+detail);
+      setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
       notify("จับเสียงภายในไม่สำเร็จ: "+detail);
       console.error("[No12] startPlaybackCapture failed",err);
     } finally {captureStarting=false;}
@@ -893,6 +897,27 @@ renderAdjustmentStatus();
     document.addEventListener("visibilitychange", () => { if (document.hidden && micStream) stopMicMonitor(); });
   }
 
+  async function refreshDeviceVolume() {
+    const slider = $("deviceVolSlider"), label = $("deviceVolVal"), plugin = getPlugin();
+    if (!slider || !label) return;
+    if (!plugin?.getDeviceVolume || !plugin?.setDeviceVolume) {
+      slider.disabled = true;
+      label.textContent = "ใช้ได้ใน APK Android";
+      return;
+    }
+    try {
+      const result = await plugin.getDeviceVolume();
+      if (!result?.available || !Number.isFinite(Number(result.percent))) throw new Error("Device volume unavailable");
+      slider.value = String(result.percent);
+      slider.disabled = !!result.fixedVolume;
+      label.textContent = result.fixedVolume ? "ล็อกโดยระบบ" : result.percent + "%";
+    } catch (err) {
+      slider.disabled = true;
+      label.textContent = "อ่านระดับเสียงไม่ได้";
+      console.warn("[No12] Initial device volume read failed", err);
+    }
+  }
+
   let bluetoothBatteryTimer = null, bluetoothBatteryBusy = false;
   async function refreshBluetoothBattery() {
     const name = $("bluetoothBatteryName"), value = $("bluetoothBatteryValue");
@@ -997,7 +1022,7 @@ renderAdjustmentStatus();
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
-    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();persist();renderAdjustmentStatus();});
+    $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();syncNative();persist();renderAdjustmentStatus();});
     $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
@@ -1006,7 +1031,8 @@ renderAdjustmentStatus();
     wireSlider("deviceVolSlider","deviceVolVal",v=>v+"%");wireSlider("subCutoffSlider","subCutoffVal",v=>v+" Hz");wireSlider("subGainSlider","subGainVal",v=>"+"+Number(v).toFixed(1)+" dB");
     ["bassBoostSlider","midBoostSlider","trebleBoostSlider","preampSlider","masterGainSlider","masterBoostSlider","subCutoffSlider","subGainSlider"].forEach(id=>$(id).addEventListener("input",applyAudioSettings));
     $("balanceSlider").addEventListener("input",applyAudioSettings);
-    $("deviceVolSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setDeviceVolume)Promise.resolve(plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)})).catch(err=>console.warn("[No12] Device volume update failed",err));});
+    $("deviceVolSlider").addEventListener("input",async()=>{const plugin=getPlugin();if(!plugin?.setDeviceVolume)return;try{const result=await plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)});if(result?.fixedVolume){$("deviceVolSlider").disabled=true;$("deviceVolVal").textContent="ล็อกโดยระบบ";}else if(result?.success===false){$("deviceVolVal").textContent=result.detail||"ปรับไม่ได้";}else if(Number.isFinite(result?.percent)){$("deviceVolSlider").value=String(result.percent);$("deviceVolVal").textContent=result.percent+"%";}}catch(err){$("deviceVolVal").textContent="ปรับไม่ได้";notify("ปรับระดับเสียงไม่ได้: "+String(err?.message||err));console.warn("[No12] Device volume update failed",err);}});
+    refreshDeviceVolume();
     $("refreshSessionBtn").addEventListener("click",async()=>{
       const plugin=getPlugin();
       try{
