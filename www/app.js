@@ -1034,29 +1034,98 @@ renderAdjustmentStatus();
       if(id.toLowerCase().includes("balance"))return Math.round(v);
       return (v>0?"+":"")+(Number.isInteger(v)?v.toFixed(0):v.toFixed(1))+((min<0||max<=20)?" dB":"");
     };
-    const labelFor=(input)=>{const col=input.closest(".band-col");if(col)return col.querySelector(".band-freq")?.textContent.trim()||"EQ";const item=input.closest(".ctrl-item");return item?.querySelector(".ctrl-name")?.textContent.trim()||input.getAttribute("aria-label")||input.id||"ปรับเสียง";};
+    const labelFor=(input)=>{
+      const col=input.closest(".band-col");
+      if(col)return col.querySelector(".band-freq")?.textContent.trim()||"EQ";
+      const item=input.closest(".ctrl-item");
+      return item?.querySelector(".ctrl-name")?.textContent.trim()||input.getAttribute("aria-label")||input.id||"ปรับเสียง";
+    };
     const build=(input)=>{
       if(input.dataset.rotaryMounted==="1"||input.disabled)return;
-      const band=input.closest(".band-col"),item=input.closest(".ctrl-item");if(!band&&!item)return;
+      const band=input.closest(".band-col"),item=input.closest(".ctrl-item");
+      if(!band&&!item)return;
       if(input.id==="spectrumSensitivity"||input.id==="bluetoothBatterySlider")return;
-      input.dataset.rotaryMounted="1";input.classList.add("rotary-source");if(band)band.classList.add("has-rotary");if(item)item.classList.add("has-rotary");
-      const min=Number(input.min||0),max=Number(input.max||100),root=document.createElement("div");root.className="rotary-control";
+      input.dataset.rotaryMounted="1";input.classList.add("rotary-source");
+      if(band)band.classList.add("has-rotary");if(item)item.classList.add("has-rotary");
+      const min=Number(input.min||0),max=Number(input.max||100),step=Number(input.step)||1;
+      const root=document.createElement("div");root.className="rotary-control";
       const dial=document.createElement("div");dial.className="rotary-dial";dial.tabIndex=0;dial.setAttribute("role","slider");dial.setAttribute("aria-label",labelFor(input));
       const ticks=document.createElement("div");ticks.className="rotary-ticks";
       for(let n=0;n<=30;n++){const t=document.createElement("i");if(n%5===0)t.className="major";t.style.transform="rotate("+(-135+n*9)+"deg)";ticks.appendChild(t);}
-      const indicator=document.createElement("span");indicator.className="rotary-indicator";const number=document.createElement("span");number.className="rotary-number";dial.append(ticks,indicator,number);
+      const indicator=document.createElement("span");indicator.className="rotary-indicator";
+      const number=document.createElement("span");number.className="rotary-number";dial.append(ticks,indicator,number);
       const caption=document.createElement("div");caption.className="rotary-caption";caption.textContent=labelFor(input);
-      const range=document.createElement("div");range.className="rotary-range";const lo=document.createElement("span"),hi=document.createElement("span");lo.textContent=min;hi.textContent=max;range.append(lo,hi);root.append(dial,caption,range);
-      const wrap=input.closest(".v-slider-wrap");if(wrap){wrap.insertAdjacentElement("afterend",root);wrap.style.display="none";}else input.insertAdjacentElement("afterend",root);
-      const sync=()=>{const p=Math.max(0,Math.min(1,(Number(input.value)-min)/(max-min||1)));root.style.setProperty("--rotary-p",p);indicator.style.transform="rotate("+(-135+p*270)+"deg)";number.textContent=format(input);dial.setAttribute("aria-valuemin",min);dial.setAttribute("aria-valuemax",max);dial.setAttribute("aria-valuenow",input.value);};
+      const range=document.createElement("div");range.className="rotary-range";
+      const lo=document.createElement("span"),hi=document.createElement("span");lo.textContent=min;hi.textContent=max;range.append(lo,hi);root.append(dial,caption,range);
+      const wrap=input.closest(".v-slider-wrap");
+      if(wrap){wrap.insertAdjacentElement("afterend",root);wrap.style.display="none";}
+      else input.insertAdjacentElement("afterend",root);
+      const sync=()=>{
+        const p=Math.max(0,Math.min(1,(Number(input.value)-min)/(max-min||1)));
+        root.style.setProperty("--rotary-p",p);
+        indicator.style.transform="rotate("+(-135+p*270)+"deg)";
+        number.textContent=format(input);
+        dial.setAttribute("aria-valuemin",min);dial.setAttribute("aria-valuemax",max);
+        dial.setAttribute("aria-valuenow",input.value);
+      };
       input.addEventListener("input",sync);input.addEventListener("change",sync);sync();
-      let lastY=null;const move=ev=>{if(lastY===null)return;const delta=lastY-ev.clientY;lastY=ev.clientY;const step=Number(input.step)||1;const raw=Math.max(min,Math.min(max,Number(input.value)+delta*(max-min)/180));input.value=String(Math.round(raw/step)*step);input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));};
-      dial.addEventListener("pointerdown",ev=>{lastY=ev.clientY;dial.setPointerCapture?.(ev.pointerId);ev.preventDefault();});dial.addEventListener("pointermove",move);
-      const stop=()=>{lastY=null;};dial.addEventListener("pointerup",stop);dial.addEventListener("pointercancel",stop);dial.addEventListener("lostpointercapture",stop);
-      dial.addEventListener("keydown",ev=>{const step=Number(input.step)||1;let v=Number(input.value);if(ev.key==="ArrowUp"||ev.key==="ArrowRight")v+=step;else if(ev.key==="ArrowDown"||ev.key==="ArrowLeft")v-=step;else if(ev.key==="Home")v=min;else if(ev.key==="End")v=max;else return;ev.preventDefault();input.value=String(Math.max(min,Math.min(max,v)));input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));});
+
+      // Stable drag: calculate from the gesture origin, snap to the real input step,
+      // emit input while moving and only one change event when the gesture ends.
+      let activePointer=null,startY=0,startValue=0,lastCommitted=input.value;
+      const applyValue=(raw)=>{
+        const bounded=Math.max(min,Math.min(max,raw));
+        const stepped=min+Math.round((bounded-min)/step)*step;
+        const precision=(String(step).split(".")[1]||"").length;
+        const clean=Number(stepped.toFixed(Math.min(precision+2,6)));
+        if(String(clean)===input.value)return;
+        input.value=String(clean);
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+      };
+      const finish=(ev)=>{
+        if(activePointer===null)return;
+        if(ev&&ev.pointerId!==undefined&&ev.pointerId!==activePointer)return;
+        activePointer=null;
+        dial.classList.remove("is-dragging");
+        try{if(ev&&dial.hasPointerCapture?.(ev.pointerId))dial.releasePointerCapture(ev.pointerId);}catch(_){}
+        if(input.value!==lastCommitted){lastCommitted=input.value;input.dispatchEvent(new Event("change",{bubbles:true}));}
+      };
+      dial.addEventListener("pointerdown",ev=>{
+        if(ev.pointerType==="mouse"&&ev.button!==0)return;
+        activePointer=ev.pointerId;startY=ev.clientY;startValue=Number(input.value);
+        lastCommitted=input.value;dial.classList.add("is-dragging");
+        try{dial.setPointerCapture(ev.pointerId);}catch(_){}
+        ev.preventDefault();
+      });
+      dial.addEventListener("pointermove",ev=>{
+        if(activePointer===null||ev.pointerId!==activePointer)return;
+        const travel=ev.clientY-startY;
+        // A full range takes 260 px; this gives small, predictable steps.
+        applyValue(startValue-(travel/260)*(max-min));
+        ev.preventDefault();
+      });
+      dial.addEventListener("pointerup",finish);
+      dial.addEventListener("pointercancel",finish);
+      dial.addEventListener("lostpointercapture",finish);
+      dial.addEventListener("keydown",ev=>{
+        let v=Number(input.value);
+        if(ev.key==="ArrowUp"||ev.key==="ArrowRight")v+=step;
+        else if(ev.key==="ArrowDown"||ev.key==="ArrowLeft")v-=step;
+        else if(ev.key==="Home")v=min;
+        else if(ev.key==="End")v=max;
+        else return;
+        ev.preventDefault();applyValue(v);
+        if(input.value!==lastCommitted){lastCommitted=input.value;input.dispatchEvent(new Event("change",{bubbles:true}));}
+      });
     };
-    const scan=node=>{if(node.matches?.('input[type="range"]'))build(node);node.querySelectorAll?.('input[type="range"]').forEach(build);};
-    scan(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n);}))).observe(document.body,{childList:true,subtree:true});
+    const scan=node=>{
+      if(node.matches?.('input[type="range"]'))build(node);
+      node.querySelectorAll?.('input[type="range"]').forEach(build);
+    };
+    scan(document);
+    new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{
+      if(node.nodeType===1)scan(node);
+    }))).observe(document.body,{childList:true,subtree:true});
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installRotaryControls,{once:true});else installRotaryControls();
 
