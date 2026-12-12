@@ -999,27 +999,6 @@ renderAdjustmentStatus();
   }
 
   function init() {
-    // Bind appearance/theme controls first, before optional subsystems can throw.
-    // This keeps these controls responsive even if microphone/Bluetooth setup fails.
-    try {
-      document.querySelectorAll("[data-special-mode]").forEach(button => {
-        button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
-      });
-      $("normalSurfaceBtn")?.addEventListener("click", () => setSurfaceMode("normal"));
-      $("liquidSurfaceBtn")?.addEventListener("click", () => setSurfaceMode("liquid"));
-      $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));
-      $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
-      let savedSpecialMode = "off";
-      let savedSurface = "normal";
-      try {
-        savedSpecialMode = localStorage.getItem("no12-special-mode") || "off";
-        savedSurface = localStorage.getItem("no12-surface") || "normal";
-      } catch (_) {}
-      setSpecialMode(savedSpecialMode);
-      setSurfaceMode(savedSurface);
-    } catch (error) {
-      console.error("[Thanadon EQ] Theme controls initialization failed", error);
-    }
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
@@ -1031,6 +1010,20 @@ renderAdjustmentStatus();
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
     restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
+    // Wire the special animated color-mode controls and restore the saved selection.
+    document.querySelectorAll("[data-special-mode]").forEach(button => {
+      button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
+    });
+    let savedSpecialMode = "off";
+    try { savedSpecialMode = localStorage.getItem("no12-special-mode") || "off"; } catch (_) {}
+    setSpecialMode(savedSpecialMode);
+    $("normalSurfaceBtn")?.addEventListener("click", () => setSurfaceMode("normal"));
+    $("liquidSurfaceBtn")?.addEventListener("click", () => setSurfaceMode("liquid"));
+    let savedSurface = "normal";
+    try { savedSurface = localStorage.getItem("no12-surface") || "normal"; } catch (_) {}
+    setSurfaceMode(savedSurface);
+    $("darkModeBtn")?.addEventListener("click", () => setAppearance("dark"));
+    $("lightModeBtn")?.addEventListener("click", () => setAppearance("light"));
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
     $("powerToggleBtn").addEventListener("click",()=>{enabled=!enabled;updatePower();applyAudioSettings();});
     $("resetEqBtn").addEventListener("click",()=>applyPreset("Flat"));
