@@ -624,6 +624,7 @@ jobs:
                   Equalizer eq;
                   DynamicsProcessing dynamics;
                   int dynamicsChannels = 0;
+                  boolean limiterSupported = false;
                   BassBoost bass;
                   LoudnessEnhancer boost;
                   final int[] fail = new int[4];
@@ -633,7 +634,7 @@ jobs:
                       try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
                       try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
                       try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
-                      dynamics = null; dynamicsChannels = 0; eq = null; bass = null; boost = null;
+                      dynamics = null; dynamicsChannels = 0; limiterSupported = false; eq = null; bass = null; boost = null;
                   }
               }
 
@@ -731,6 +732,7 @@ jobs:
                           ));
                           DynamicsProcessing effect = new DynamicsProcessing(0, sid, builder.build());
                           fx.dynamicsChannels = channels;
+                          fx.limiterSupported = true;
                           Log.i(TAG, "DynamicsProcessing created: session=" + sid + ", channels=" + channels);
                           return effect;
                       } catch (Throwable t) {
@@ -802,6 +804,8 @@ jobs:
                       Log.w(TAG, "DynamicsProcessing failed on session " + sid, t);
                       try { if (fx.dynamics != null) fx.dynamics.release(); } catch (Throwable ignored) {}
                       fx.dynamics = null;
+                      fx.dynamicsChannels = 0;
+                      fx.limiterSupported = false;
                       fx.fail[3]++;
                       return false;
                   }
@@ -930,8 +934,8 @@ jobs:
                                       if (dp || legacyEq) eqOk++; else failed++;
                                       if (dp) {
                                           dynamicsOk++;
-                                          limiterOk++;
-                                          if (fx.dynamicsChannels >= 2 || Math.abs(balance) < 0.001) balanceOk++;
+                                          if (!limiterEnabled || fx.limiterSupported) limiterOk++;
+                                          if (fx.dynamicsChannels >= 2) balanceOk++;
                                       } else {
                                           partial++;
                                       }
@@ -946,7 +950,8 @@ jobs:
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
-                          if (enabled && limiterEnabled && dynamicsOk == 0) partial++;
+                          if (enabled && limiterEnabled && limiterOk == 0) partial++;
+                          if (enabled && dynamicsOk > 0 && limiterOk == 0) partial++;
                           if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
                           return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
                               + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";limiter=" + limiterOk
