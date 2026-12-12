@@ -1100,8 +1100,8 @@ renderAdjustmentStatus();
       dial.addEventListener("pointermove",ev=>{
         if(activePointer===null||ev.pointerId!==activePointer)return;
         const travel=ev.clientY-startY;
-        // A full range takes 260 px; this gives small, predictable steps.
-        applyValue(startValue-(travel/260)*(max-min));
+        // A full range takes 140 px: responsive enough for a thumb, still fine-grained by input step.
+        applyValue(startValue-(travel/140)*(max-min));
         ev.preventDefault();
       });
       dial.addEventListener("pointerup",finish);
