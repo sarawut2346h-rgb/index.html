@@ -1,111 +1,56 @@
-<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Studio Pro 15-Band EQ</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,#131c31,#05070c 70%);color:#e2e8f0;padding:18px;min-height:100vh}
-.box{max-width:1040px;margin:auto;background:rgba(13,19,33,.92);border:1px solid rgba(56,189,248,.25);box-shadow:0 20px 50px rgba(0,0,0,.75);border-radius:22px;padding:22px}
-.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid rgba(148,163,184,.15);margin-bottom:16px}
-.brand{display:flex;align-items:center;gap:10px}.badge{background:linear-gradient(135deg,#38bdf8,#818cf8);color:#04070d;font-weight:800;font-size:11px;padding:4px 9px;border-radius:99px}
-button,label.btn{background:#162036;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:9px 14px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
-button:hover,label.btn:hover{border-color:#38bdf8;transform:translateY(-1px)}
-button.on{background:linear-gradient(135deg,#06b6d4,#3b82f6);border-color:transparent;color:#fff;box-shadow:0 0 18px rgba(6,182,212,.45)}
-button.bass-on{background:linear-gradient(135deg,#f59e0b,#ef4444);border-color:transparent;color:#fff;box-shadow:0 0 18px rgba(245,158,11,.45)}
-.meter{background:#060a12;border:1px solid rgba(56,189,248,.2);border-radius:14px;padding:12px 16px;margin-bottom:16px}
-.led-wrap{height:14px;background:#0f172a;border-radius:8px;overflow:hidden;margin-top:8px;padding:2px;border:1px solid #1e293b}
-.bar-fill{height:100%;width:0%;border-radius:6px;background:repeating-linear-gradient(90deg,#10b981 0 10px,transparent 10px 12px),linear-gradient(90deg,#10b981,#facc15,#ef4444);transition:width .05s}
-.tone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-.eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 18px}
-@media(max-width:700px){.tone-grid{grid-template-columns:repeat(2,1fr)}.eq-grid{grid-template-columns:repeat(3,1fr)}}
-.card{background:linear-gradient(180deg,#0f172a,#090e1a);border:1px solid rgba(148,163,184,.16);border-radius:14px;padding:11px;text-align:center}
-.card.tone{border-color:rgba(250,204,21,.28)}
-input[type=range]{width:100%;accent-color:#38bdf8;cursor:pointer}.card.tone input[type=range]{accent-color:#facc15}
-.val{font-size:12px;font-weight:700;color:#38bdf8;margin-top:4px}.card.tone .val{color:#facc15}
-.freq{font-size:11px;letter-spacing:.5px;color:#94a3b8;margin-bottom:6px;font-weight:600}
-</style></head><body><div class="box"><div class="head"><div class="brand"><span class="badge">PRO DSP</span>
-<div><h2 style="margin:0;font-size:21px;background:linear-gradient(90deg,#fff,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Studio Pro 15-Band EQ</h2>
-<small id="status" style="color:#94a3b8">กด "เริ่มเสียงทดสอบ" หรือเลือกไฟล์เพลงจากเครื่อง</small></div></div>
-<div style="display:flex;flex-wrap:wrap;gap:8px"><button id="playBtn" class="on" onclick="toggleTest()">เริ่มเสียงทดสอบ</button>
-<label class="btn">เลือกไฟล์เพลง<input type="file" accept="audio/*" hidden onchange="loadFile(this)"></label>
-<button id="bassBtn" onclick="toggleBass()">Bass Boost: ปิด</button>
-<button onclick="resetAll()">รีเซ็ตทั้งหมด</button></div></div>
-<audio id="player" controls style="width:100%;height:36px;margin-bottom:14px;display:none;border-radius:10px"></audio>
-<div class="meter"><div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
-<span style="color:#cbd5e1;font-weight:600">OUTPUT SIGNAL & CLIPPING METER</span>
-<b id="clipTxt" style="color:#10b981;font-size:14px">0% (ปกติ)</b></div>
-<div class="led-wrap"><div id="clipBar" class="bar-fill"></div></div></div>
-<div class="tone-grid">
-<div class="card tone"><div class="freq">ต่ำ (LOW 120Hz)</div><input id="tLow" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vLow" class="val">0.0 dB</div></div>
-<div class="card tone"><div class="freq">กลาง (MID 1kHz)</div><input id="tMid" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vMid" class="val">0.0 dB</div></div>
-<div class="card tone"><div class="freq">แหลม (HIGH 8kHz)</div><input id="tHigh" type="range" min="-12" max="12" step="0.5" value="0" oninput="setTone()"><div id="vHigh" class="val">0.0 dB</div></div>
-<div class="card tone"><div class="freq">MASTER GAIN</div><input id="tMaster" type="range" min="0" max="200" step="1" value="100" oninput="setTone()"><div id="vMaster" class="val">100%</div></div>
-</div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="font-size:12px;color:#64748b">PRESETS:</span>
-<button onclick="setPreset('flat')">Flat</button><button onclick="setPreset('bass')">Bass Heavy</button>
-<button onclick="setPreset('vocal')">Vocal</button><button onclick="setPreset('rock')">Rock</button>
-<button onclick="setPreset('edm')">EDM</button></div><div id="eqGrid" class="eq-grid"></div>
-<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid rgba(148,163,184,.15);padding-top:14px">
-<span style="color:#94a3b8;font-size:12px">ลิงก์ดาวน์โหลดแอป: <b id="dlText" style="color:#38bdf8">ยังไม่ได้ตั้งค่า</b></span>
-<button onclick="setLink()">ตั้งค่าลิงก์ดาวน์โหลด</button></div></div><script>
-const FREQS=[25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000];
-const PRESETS={flat:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],bass:[9,8,7,5,3,1,0,-1,0,1,2,2,3,2,2],
-vocal:[-3,-2,-1,0,1,2,4,5,5,4,3,2,1,0,-1],rock:[6,5,4,2,1,-1,-1,0,1,2,3,4,5,5,4],edm:[8,7,6,4,2,0,-2,-1,1,2,3,4,6,6,5]};
-let ctx,filters=[],bassFlt,lowFlt,midFlt,highFlt,masterGain,analyser,srcNode,timer,playing=false,bassOn=false;
-const grid=document.getElementById('eqGrid');
-FREQS.forEach((f,i)=>{const d=document.createElement('div');d.className='card';
-d.innerHTML=`<div class="freq">${f>=1000?(f/1000)+'k':f}Hz</div><input id="s${i}" type="range" min="-12" max="12" step="0.5" value="0" oninput="setBand(${i},this.value)"><div id="v${i}" class="val">0.0 dB</div>`;
-grid.appendChild(d);});
-function initAudio(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();
-filters=FREQS.map((f,i)=>{const flt=ctx.createBiquadFilter();flt.type=i===0?'lowshelf':i===14?'highshelf':'peaking';
-flt.frequency.value=f;flt.Q.value=1.8;flt.gain.value=parseFloat(document.getElementById('s'+i).value);return flt;});
-filters.reduce((a,b)=>(a.connect(b),b));
-bassFlt=ctx.createBiquadFilter();bassFlt.type='lowshelf';bassFlt.frequency.value=60;bassFlt.gain.value=bassOn?10:0;
-lowFlt=ctx.createBiquadFilter();lowFlt.type='lowshelf';lowFlt.frequency.value=120;
-midFlt=ctx.createBiquadFilter();midFlt.type='peaking';midFlt.frequency.value=1000;midFlt.Q.value=1;
-highFlt=ctx.createBiquadFilter();highFlt.type='highshelf';highFlt.frequency.value=8000;
-masterGain=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=1024;
-filters[14].connect(bassFlt);bassFlt.connect(lowFlt);lowFlt.connect(midFlt);midFlt.connect(highFlt);
-highFlt.connect(masterGain);masterGain.connect(analyser);analyser.connect(ctx.destination);
-setTone();const plr=document.getElementById('player');
-srcNode=ctx.createMediaElementSource(plr);srcNode.connect(filters[0]);watchClip();}
-function setBand(i,val){const v=parseFloat(val);document.getElementById('v'+i).textContent=(v>0?'+':'')+v.toFixed(1)+' dB';
-if(filters[i]&&ctx)filters[i].gain.setTargetAtTime(v,ctx.currentTime,0.015);}
-function setTone(){const l=+tLow.value,m=+tMid.value,h=+tHigh.value,g=+tMaster.value;
-vLow.textContent=(l>0?'+':'')+l.toFixed(1)+' dB';vMid.textContent=(m>0?'+':'')+m.toFixed(1)+' dB';
-vHigh.textContent=(h>0?'+':'')+h.toFixed(1)+' dB';vMaster.textContent=g+'%';
-if(!ctx)return;lowFlt.gain.setTargetAtTime(l,ctx.currentTime,0.015);midFlt.gain.setTargetAtTime(m,ctx.currentTime,0.015);
-highFlt.gain.setTargetAtTime(h,ctx.currentTime,0.015);masterGain.gain.setTargetAtTime(g/100,ctx.currentTime,0.015);}
-function toggleBass(){bassOn=!bassOn;const b=document.getElementById('bassBtn');b.textContent='Bass Boost: '+(bassOn?'เปิด (+10dB)':'ปิด');
-b.classList.toggle('bass-on',bassOn);if(bassFlt&&ctx)bassFlt.gain.setTargetAtTime(bassOn?10:0,ctx.currentTime,0.02);}
-function setPreset(n){(PRESETS[n]||PRESETS.flat).forEach((v,i)=>{document.getElementById('s'+i).value=v;setBand(i,v);});}
-function resetAll(){setPreset('flat');tLow.value=0;tMid.value=0;tHigh.value=0;tMaster.value=100;setTone();if(bassOn)toggleBass();}
-function playBeat(){if(!ctx||!playing)return;const now=ctx.currentTime,osc=ctx.createOscillator(),g=ctx.createGain();
-osc.type='sawtooth';osc.frequency.setValueAtTime(110,now);osc.frequency.exponentialRampToValueAtTime(48,now+0.2);
-g.gain.setValueAtTime(0.32,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.24);
-osc.connect(g);g.connect(filters[0]);osc.start(now);osc.stop(now+0.25);}
-function toggleTest(){initAudio();if(ctx.state==='suspended')ctx.resume();playing=!playing;
-if(playing){playBtn.textContent='หยุดเสียงทดสอบ';status.textContent='กำลังเล่นเสียงทดสอบ — ลากแถบปรับเสียงสดได้เลย';playBeat();timer=setInterval(playBeat,420);}
-else{playBtn.textContent='เริ่มเสียงทดสอบ';status.textContent='หยุดเสียงทดสอบชั่วคราว';clearInterval(timer);}}
-function loadFile(inp){const f=inp.files[0];if(!f)return;initAudio();if(ctx.state==='suspended')ctx.resume();
-if(playing)toggleTest();const plr=document.getElementById('player');plr.src=URL.createObjectURL(f);plr.style.display='block';plr.play();
-status.textContent='กำลังเล่นไฟล์: '+f.name;}
-function watchClip(){const data=new Float32Array(analyser.fftSize);
-function loop(){analyser.getFloatTimeDomainData(data);let peak=0;for(let i=0;i<data.length;i++){const a=Math.abs(data[i]);if(a>peak)peak=a;}
-const pct=Math.min(150,Math.round(peak*100));clipBar.style.width=Math.min(100,pct)+'%';
-if(pct>=100){clipTxt.textContent=pct+'% ⚠️ CLIPPING! (สัญญาณเกิน ลด Gain ลง)';clipTxt.style.color='#ef4444';}
-else if(pct>=80){clipTxt.textContent=pct+'% (ใกล้จุดพีค)';clipTxt.style.color='#facc15';}
-else{clipTxt.textContent=pct+'% (ปกติ)';clipTxt.style.color='#10b981';}
-requestAnimationFrame(loop);}loop();}
-const saved=localStorage.getItem('eq_dl_url');if(saved)dlText.innerHTML=`<a href="${saved}" target="_blank" style="color:#38bdf8">${saved}</a>`;
-function setLink(){const u=prompt('ใส่ลิงก์ดาวน์โหลดแอป (https://...):',localStorage.getItem('eq_dl_url')||'');
-if(u){localStorage.setItem('eq_dl_url',u);dlText.innerHTML=`<a href="${u}" target="_blank" style="color:#38bdf8">${u}</a>`;}}
-</script></body></html>
-{
-  "background_color": "#2c00c4",
-  "dir": "ltr",
-  "display": "standalone",
-  "name": "Studio Pro EQ",
-  "orientation": "any",
-  "scope": "/",
-  "short_name": "Studio Pro EQ",
-  "start_url": "/",
-  "theme_color": "#0060f0",
-  "id": "Studio Pro EQ",
-  "description": "Real-time 15-Band Audio Equalizer with Web Audio API"
-}
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050b08">
+<meta name="description" content="Thanadon Eq Pro — แอปปรับแต่งเสียง Equalizer สำหรับ Android ดาวน์โหลด APK ได้ที่นี่">
+<title>Thanadon Eq Pro | Official</title>
+<style>
+:root{color-scheme:dark;--green:#48f59a;--text:#f2fff7;--muted:#9db3a5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 8%,#155c3680 0,transparent 42%),linear-gradient(160deg,#07130c,#030705 70%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+.wrap{width:min(900px,calc(100% - 34px));margin:auto}
+.top{padding:24px 0;display:flex;align-items:center;justify-content:center}
+.brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:1px}
+.logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#03140a;background:linear-gradient(145deg,#a1ffc9,#1bc875);font-weight:1000;box-shadow:0 0 30px #35ee9055}
+main{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:48px 0 76px}
+.hero{max-width:760px}.eyebrow{color:var(--green);font-size:12px;font-weight:850;letter-spacing:4px}
+.hero h1{font-size:clamp(42px,9vw,82px);line-height:1.02;letter-spacing:-3px;margin:20px 0 15px}
+.hero h1 span{color:var(--green);text-shadow:0 0 32px #48f59a44}
+.desc{max-width:590px;margin:0 auto;color:#b6c9bd;font-size:clamp(15px,2.5vw,18px);line-height:1.85}
+.tags{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:27px 0 34px}
+.tag{border:1px solid #5cf5a32b;background:#0d2116;border-radius:99px;padding:8px 13px;color:#c9f8d9;font-size:12px}
+.download{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:min(100%,510px);min-height:82px;padding:16px 24px;border-radius:20px;background:linear-gradient(110deg,#9bffc4,#39e98b 55%,#17b96a);color:#03170b;font-size:clamp(20px,4vw,27px);font-weight:950;letter-spacing:.2px;box-shadow:0 12px 45px #22df7a45,0 0 0 1px #c5ffdc;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.download:hover{transform:translateY(-3px);box-shadow:0 17px 55px #22df7a66}.download:active{transform:scale(.985)}
+.arrow{font-size:30px;line-height:1}.sub{color:#a7bbae;font-size:12px;margin-top:15px;min-height:18px}.release{color:#789183;font-size:11px;margin-top:9px}
+footer{border-top:1px solid #8affb21c;padding:20px 0 25px;text-align:center;color:#71877a;font-size:11px}
+@media(max-width:520px){.top{padding:18px 0}.hero h1{letter-spacing:-1.8px}main{padding:35px 0 55px}.download{min-height:76px;border-radius:16px}.tags{gap:7px}.tag{font-size:11px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><span class="logo">TE</span><span>THANADON EQ PRO</span></div></header>
+<main class="wrap"><section class="hero">
+<div class="eyebrow">OFFICIAL ANDROID APP</div>
+<h1>เสียงในแบบคุณ<br><span>Thanadon Eq Pro</span></h1>
+<p class="desc">ยกระดับประสบการณ์การฟังเพลง ด้วยแอป Equalizer ที่ให้คุณปรับแต่งโทนเสียง เบส และสไตล์เสียงได้ตามความชอบ</p>
+<div class="tags"><span class="tag">🎚️ Equalizer</span><span class="tag">🔊 Bass Control</span><span class="tag">〰️ Sound Spectrum</span><span class="tag">🎨 Custom Themes</span></div>
+<a id="download" class="download" href="https://github.com/sarawut2346h-rgb/index.html/releases"><span class="arrow">↓</span><span>ดาวน์โหลด APK</span></a>
+<div class="sub" id="status">ดาวน์โหลดสำหรับ Android · ไฟล์ติดตั้ง APK</div>
+<div class="release" id="version">Thanadon Eq Pro</div>
+</section></main>
+<footer>© <span id="year"></span> Thanadon Eq Pro · Official Website</footer>
+<script>
+const repo='sarawut2346h-rgb/index.html';
+document.getElementById('year').textContent=new Date().getFullYear();
+(async()=>{try{
+ const r=await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+ if(!r.ok)throw Error('No published release');
+ const release=await r.json();const apk=(release.assets||[]).find(a=>a.name.toLowerCase().endsWith('.apk'));
+ if(!apk)throw Error('No APK asset');
+ const link=document.getElementById('download');link.href=apk.browser_download_url;link.setAttribute('download',apk.name);
+ document.getElementById('status').textContent='กดปุ่มสีเขียวเพื่อดาวน์โหลดและติดตั้งบน Android';
+ document.getElementById('version').textContent='รุ่นล่าสุด: '+release.tag_name+' · '+new Date(release.published_at).toLocaleDateString('th-TH');
+}catch(e){document.getElementById('download').href='https://github.com/'+repo+'/releases';document.getElementById('status').textContent='ดาวน์โหลด APK ได้จากหน้า Releases เมื่อมีไฟล์เผยแพร่';document.getElementById('version').textContent='รอ APK รุ่นเผยแพร่ล่าสุด';}})();
+</script>
+</body></html>
