@@ -883,7 +883,8 @@ jobs:
                                           if (!limiterEnabled || fx.limiterSupported) limiterOk++;
                                           if (fx.dynamicsChannels >= 2) balanceOk++;
                                       } else {
-                                          partial++;
+                                          // DynamicsProcessing is intentionally disabled in this build.
+                                          // Legacy Equalizer/BassBoost/LoudnessEnhancer are the supported path.
                                       }
                                       if (dp || bassStr <= 0 || (fx.bass != null && fx.fail[1] < MAX_FAILS)) bassOk++; else failed++;
                                       if (dp || boostMb <= 0 || (fx.boost != null && fx.fail[2] < MAX_FAILS)) loudnessOk++; else failed++;
@@ -896,9 +897,9 @@ jobs:
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
-                          if (enabled && limiterEnabled && limiterOk == 0) partial++;
-                          if (enabled && dynamicsOk > 0 && limiterOk == 0) partial++;
-                          if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
+                          // Limiter, native DynamicsProcessing and L/R balance are disabled controls here.
+                          // Only report partial failure when a supported audio effect actually fails.
+                          if (failed > 0) partial = 1;
                           return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
                               + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";limiter=" + limiterOk
                               + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial
