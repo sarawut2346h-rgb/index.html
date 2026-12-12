@@ -1010,7 +1010,7 @@ renderAdjustmentStatus();
     wireSlider("deviceVolSlider","deviceVolVal",v=>v+"%");wireSlider("subCutoffSlider","subCutoffVal",v=>v+" Hz");wireSlider("subGainSlider","subGainVal",v=>"+"+Number(v).toFixed(1)+" dB");
     ["bassBoostSlider","midBoostSlider","trebleBoostSlider","preampSlider","masterGainSlider","masterBoostSlider","subCutoffSlider","subGainSlider"].forEach(id=>$(id).addEventListener("input",applyAudioSettings));
     $("balanceSlider").addEventListener("input",applyAudioSettings);
-    $("deviceVolSlider").addEventListener("input",()=>{const plugin=getPlugin();if(plugin?.setDeviceVolume)Promise.resolve(plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)})).catch(err=>console.warn("[No12] Device volume update failed",err));});
+    $("deviceVolSlider").addEventListener("input",async()=>{const plugin=getPlugin();if(!plugin?.setDeviceVolume)return;try{const result=await plugin.setDeviceVolume({percent:Number($("deviceVolSlider").value)});if(result?.success===false){notify(result.detail||"อุปกรณ์ไม่อนุญาตให้ปรับระดับเสียง");}else if(Number.isFinite(result?.percent)){$("deviceVolSlider").value=String(result.percent);$("deviceVolVal").textContent=result.percent+"%";}}catch(err){notify("ปรับระดับเสียงไม่ได้: "+String(err?.message||err));console.warn("[No12] Device volume update failed",err);}});
     $("refreshSessionBtn").addEventListener("click",async()=>{
       const plugin=getPlugin();
       try{
