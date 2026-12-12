@@ -567,6 +567,9 @@ jobs:
               f.write(html)
           PY_EOF
 
+      - name: Validate JavaScript syntax
+        run: node --check www/app.js
+
       - name: Initialize Capacitor Android project
         run: |
           set -e
