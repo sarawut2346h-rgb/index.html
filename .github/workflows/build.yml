@@ -103,12 +103,14 @@ jobs:
               } catch (e) { return null; }
             }
 
-            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover"];
-            var STEP = {preamp:0.75, masterGain:0.75, balance:0.05, masterBoost:0.5, bass:0.75, mid:0.75, treble:0.75, crossover:0.05};
+            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover","subGain","subCutoff"];
+            var STEP = {preamp:0.75, masterGain:0.75, balance:0.05, masterBoost:0.5, bass:0.75, mid:0.75, treble:0.75, crossover:0.05, subGain:0.5, subCutoff:5};
 
             var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
-                      bass:0, mid:0, treble:0, crossover:0.5, bandMode:"custom", gains:[] };
-            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5, gains:[] };
+                      bass:0, mid:0, treble:0, crossover:0.5, subEnabled:false, subGain:0, subCutoff:80,
+                      bandMode:"custom", gains:[] };
+            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5,
+                      subEnabled:false, subGain:0, subCutoff:80, gains:[] };
 
             var rampTimer = null, beatTimer = null;
             var nativeBins = null, nativePollBusy = false;
@@ -203,23 +205,23 @@ jobs:
               var out = [];
               if (!T.enabled) { for (var z = 0; z < count; z++) out.push(0); return out; }
 
-              var bassDb = clamp(S.bass, 0, 15);
               var midDb = clamp(S.mid, -15, 15);
               var trebleDb = clamp(S.treble, -15, 15);
               var preDb = clamp(S.preamp, -15, 15) * 0.85;
               var masterDb = clamp(S.masterGain, -15, 15) * 0.85;
-              var xover = clamp(S.crossover, 0, 1);
-              var lowCenter = 0.03 + xover * 0.06;
+              var subDb = T.subEnabled ? clamp(S.subGain, 0, 12) : 0;
+              var subCutoffHz = clamp(S.subCutoff, 40, 120);
 
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var lowW = (pos <= 0.22) ? Math.exp(-Math.pow((pos - lowCenter) / 0.065, 2)) : 0;
                 var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
                 var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
+                var hz = 20 * Math.pow(1000, pos);
+                var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
 
                 var g = raw + preDb + masterDb
-                      + bassDb * lowW + midDb * midW + trebleDb * highW;
+                      + midDb * midW + trebleDb * highW + subDb * subW;
 
                 g = T.limiter ? softCap(g, 9, -12, 3) : clamp(g, -15, 15);
                 out.push(Number.isFinite(g) ? Number(g.toFixed(2)) : 0);
@@ -235,6 +237,10 @@ jobs:
                 gains: buildGains(),
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
                 masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
+                balance: on ? Number(clamp(S.balance, -1, 1).toFixed(3)) : 0,
+                subEnabled: on && !!T.subEnabled,
+                subGain: on ? Number(clamp(S.subGain, 0, 12).toFixed(2)) : 0,
+                subCutoff: Number(clamp(S.subCutoff, 40, 120).toFixed(1)),
                 crossover: Number(clamp(S.crossover, 0, 1).toFixed(3)),
                 limiter: !!T.limiter,
                 bandMode: String(T.bandMode || "custom").slice(0, 40)
@@ -274,6 +280,7 @@ jobs:
               for (var i = 0; i < KEYS.length; i++) {
                 if (Math.abs((S[KEYS[i]] || 0) - (T[KEYS[i]] || 0)) > 0.005) return false;
               }
+              if (!!T.subEnabled !== !!S.subEnabled) return false;
               var len = Math.max(T.gains.length, S.gains.length);
               for (var j = 0; j < len; j++) {
                 if (Math.abs((S.gains[j] || 0) - (T.gains[j] || 0)) > 0.005) return false;
@@ -415,7 +422,9 @@ jobs:
               ["volume",    /\bvol|ระดับเสียง/],
               ["balance",   /balance|สมดุล|\b[lr]\s*\/\s*[lr]\b/],
               ["preamp",    /preamp|พรีแอมป์/],
-              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf/],
+              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf|subcutoff|จุดตัดความถี่/],
+              ["subgain", /sub.?gain|ระดับแรงขับซับ/],
+              ["sub", /\bsub|ซับ/],
               ["bass",      /\bbass|เบส/],
               ["mid",       /\bmid|กลาง/],
               ["treble",    /treble|แหลม/],
@@ -471,7 +480,8 @@ jobs:
                   else if (k === "preamp") T.preamp = normRange(r, -15, 15);
                   else if (k === "boost") T.masterBoost = normRange(r, 0, 10);
                   else if (k === "gain") T.masterGain = normRange(r, -15, 15);
-                  else if (k === "crossover") T.crossover = normRange(r, 0, 1);
+                  else if (k === "crossover") { T.crossover = normRange(r, 0, 1); T.subCutoff = Number(r.value) || T.subCutoff; }
+                  else if (k === "subgain") T.subGain = normRange(r, 0, 12);
                   else if (k === "bass") T.bass = normRange(r, 0, 15);
                   else if (k === "mid") T.mid = normRange(r, -15, 15);
                   else if (k === "treble") T.treble = normRange(r, -15, 15);
@@ -495,6 +505,7 @@ jobs:
 
                 if (ctrl.type === "checkbox") {
                   if (k === "limiter") T.limiter = !!ctrl.checked;
+                  else if (k === "sub") T.subEnabled = !!ctrl.checked;
                   else if (k === "bass") T.bass = ctrl.checked ? Math.max(8, T.bass || 0) : 0;
                   else if (k === "mid") T.mid = ctrl.checked ? Math.max(8, T.mid || 0) : 0;
                   else if (k === "treble") T.treble = ctrl.checked ? Math.max(8, T.treble || 0) : 0;
@@ -505,7 +516,7 @@ jobs:
                 } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
                   if (k === "reset") {
                     ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
-                    T.crossover = 0.5; T.gains = []; T.enabled = true;
+                    T.crossover = 0.5; T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
                     startRamp(true);
                     return;
                   }
