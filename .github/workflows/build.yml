@@ -1674,23 +1674,22 @@ jobs:
 
               @PluginMethod
               public void getDeviceVolume(PluginCall call) {
-                  int pct = 70;
+                  JSObject ret = new JSObject();
                   try {
                       Context ctx = getContext();
-                      if (ctx != null) {
-                          AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                          if (am != null) {
-                              int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-                              int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
-                              pct = Math.max(0, Math.min(100, Math.round((cur * 100.0f) / max)));
-                          }
-                      }
+                      if (ctx == null) throw new IllegalStateException("Android context unavailable");
+                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am == null) throw new IllegalStateException("AudioManager unavailable");
+                      int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                      int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                      ret.put("available", true);
+                      ret.put("fixedVolume", am.isVolumeFixed());
+                      ret.put("percent", Math.max(0, Math.min(100, Math.round((cur * 100.0f) / max))));
+                      call.resolve(ret);
                   } catch (Throwable t) {
                       Log.w(TAG, "getDeviceVolume failed", t);
+                      call.reject("อ่านระดับเสียงอุปกรณ์ไม่ได้: " + String.valueOf(t.getMessage()));
                   }
-                  JSObject ret = new JSObject();
-                  ret.put("percent", pct);
-                  call.resolve(ret);
               }
 
               @PluginMethod
@@ -1698,18 +1697,34 @@ jobs:
                   try {
                       int pct = Math.max(0, Math.min(100, call.getInt("percent", 70)));
                       Context ctx = getContext();
-                      if (ctx != null) {
-                          AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                          if (am != null) {
-                              int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                              int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
-                              am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
-                          }
+                      if (ctx == null) throw new IllegalStateException("Android context unavailable");
+                      AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                      if (am == null) throw new IllegalStateException("AudioManager unavailable");
+                      JSObject ret = new JSObject();
+                      if (am.isVolumeFixed()) {
+                          ret.put("success", false);
+                          ret.put("available", true);
+                          ret.put("fixedVolume", true);
+                          ret.put("detail", "อุปกรณ์นี้ล็อกระดับเสียงไว้โดยระบบ");
+                          ret.put("percent", Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0f / Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))));
+                          call.resolve(ret);
+                          return;
                       }
+                      int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                      int target = Math.max(0, Math.min(max, Math.round((pct / 100.0f) * max)));
+                      am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
+                      int actual = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                      int actualPct = Math.max(0, Math.min(100, Math.round(actual * 100.0f / max)));
+                      ret.put("success", actual == target);
+                      ret.put("available", true);
+                      ret.put("fixedVolume", false);
+                      ret.put("percent", actualPct);
+                      ret.put("detail", actual == target ? "ปรับระดับเสียงแล้ว" : "ระบบปรับระดับเสียงเป็นขั้นตามระดับที่อุปกรณ์รองรับ");
+                      call.resolve(ret);
                   } catch (Throwable t) {
                       Log.w(TAG, "setDeviceVolume failed", t);
+                      call.reject("ปรับระดับเสียงอุปกรณ์ไม่ได้: " + String.valueOf(t.getMessage()));
                   }
-                  call.resolve();
               }
           }
           JAVA_EOF
