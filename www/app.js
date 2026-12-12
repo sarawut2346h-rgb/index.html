@@ -101,6 +101,10 @@
       preamp: Number($("preampSlider")?.value || 0),
       masterGain: Number($("masterGainSlider")?.value || 0),
       masterBoost: Number($("masterBoostSlider")?.value || 0),
+      balance: Number($("balanceSlider")?.value || 0) / 100,
+      subEnabled: !!subEnabled,
+      subGain: Number($("subGainSlider")?.value || 0),
+      subCutoff: Number($("subCutoffSlider")?.value || 80),
       crossover: Number($("subCutoffSlider")?.value || 80) / 200,
       limiter: true,
       bandMode: String(bandCount)
@@ -286,9 +290,9 @@ renderAdjustmentStatus();
   }
   function applyPreset(name) {
     if(!presets[name])return;
-    // Increase preset contrast while retaining the existing ±12 dB band limit.
-    // Extra output headroom is calculated separately in applyAudioSettings().
-    gains=presets[name].map(v=>Math.max(-12,Math.min(12,(Number(v)||0)*2.4)));
+    // Preset values are already defined in dB. Do not multiply them;
+    // preserve the published curve and the same gain scale used by manual sliders.
+    gains=presets[name].map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
     activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
     renderBands();
