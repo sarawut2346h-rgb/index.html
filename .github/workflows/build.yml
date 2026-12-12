@@ -1271,6 +1271,7 @@ jobs:
                       call.reject("ไม่สามารถใช้ DSP ได้: " + String.valueOf(t.getMessage()), t);
                       return;
                   }
+              }
 
               @PluginMethod
               public void getVisualizerData(PluginCall call) {
