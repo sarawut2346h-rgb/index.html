@@ -1039,7 +1039,7 @@ renderAdjustmentStatus();
       if(input.dataset.rotaryMounted==="1"||input.disabled)return;
       const band=input.closest(".band-col"),item=input.closest(".ctrl-item");if(!band&&!item)return;
       if(input.id==="spectrumSensitivity"||input.id==="bluetoothBatterySlider")return;
-      input.dataset.rotaryMounted="1";input.classList.add("rotary-source");
+      input.dataset.rotaryMounted="1";input.classList.add("rotary-source");if(band)band.classList.add("has-rotary");if(item)item.classList.add("has-rotary");
       const min=Number(input.min||0),max=Number(input.max||100),root=document.createElement("div");root.className="rotary-control";
       const dial=document.createElement("div");dial.className="rotary-dial";dial.tabIndex=0;dial.setAttribute("role","slider");dial.setAttribute("aria-label",labelFor(input));
       const ticks=document.createElement("div");ticks.className="rotary-ticks";
