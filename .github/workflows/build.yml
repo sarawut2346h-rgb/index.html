@@ -876,6 +876,9 @@ jobs:
                           if (sessions != null) {
                               for (int s : sessions) if (s > 0) wanted.add(s);
                           }
+                          // Refresh after caching settings to close the race with newly opened sessions.
+                          int[] latestSessions = No12SessionReceiver.snapshot();
+                          for (int s : latestSessions) if (s > 0) wanted.add(s);
                           Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
                           while (it.hasNext()) {
                               Map.Entry<Integer, Fx> e = it.next();
