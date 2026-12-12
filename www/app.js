@@ -644,17 +644,17 @@ renderAdjustmentStatus();
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
     const plugin=getPlugin();
     if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
-    setMusicStatus("กำลังเปิด Output Mix Visualizer...");
+    setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
-      setMusicStatus("เปิด Output Mix แล้ว • กำลังรอสัญญาณเสียง");
-      $("musicCaptureHint").textContent="ไม่ต้องเลือกแอปหรือแชร์หน้าจอ • เปิดเพลงจากแอปใดก็ได้ที่เครื่องอนุญาตให้ Visualizer อ่านเสียงรวม";
+      setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
+      $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
       pollPlaybackCapture();
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
       const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
-      setMusicStatus("เริ่ม Output Mix ไม่สำเร็จ: "+detail);
+      setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
       notify("จับเสียงภายในไม่สำเร็จ: "+detail);
       console.error("[No12] startPlaybackCapture failed",err);
     } finally {captureStarting=false;}
