@@ -580,6 +580,7 @@ jobs:
           import android.content.pm.ServiceInfo;
           import android.media.audiofx.BassBoost;
           import android.media.audiofx.Equalizer;
+          import android.media.audiofx.DynamicsProcessing;
           import android.media.audiofx.LoudnessEnhancer;
           import android.os.Build;
           import android.os.IBinder;
@@ -600,15 +601,17 @@ jobs:
 
               private static class Fx {
                   Equalizer eq;
+                  DynamicsProcessing dynamics;
                   BassBoost bass;
                   LoudnessEnhancer boost;
-                  final int[] fail = new int[3];
+                  final int[] fail = new int[4];
 
                   void release() {
+                      try { if (dynamics != null) { dynamics.setEnabled(false); dynamics.release(); } } catch (Throwable ignored) {}
                       try { if (eq != null) { eq.setEnabled(false); eq.release(); } } catch (Throwable ignored) {}
                       try { if (bass != null) { bass.setEnabled(false); bass.release(); } } catch (Throwable ignored) {}
                       try { if (boost != null) { boost.setEnabled(false); boost.release(); } } catch (Throwable ignored) {}
-                      eq = null; bass = null; boost = null;
+                      dynamics = null; eq = null; bass = null; boost = null;
                   }
               }
 
@@ -675,7 +678,86 @@ jobs:
                   return (short) Math.max(range[0], Math.min(range[1], mb));
               }
 
-              private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb) {
+              private static final float[] DP_CUTOFFS = new float[] {
+                  20f, 25f, 31.5f, 40f, 50f, 63f, 80f, 100f, 125f, 160f,
+                  200f, 250f, 315f, 400f, 500f, 630f, 800f, 1000f, 1250f, 1600f,
+                  2000f, 2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
+              };
+
+              /**
+               * API 28+: use Android DynamicsProcessing for a real 31-band native EQ,
+               * per-channel balance and a real output limiter. Older devices fall back
+               * to the platform Equalizer and report unsupported controls as partial.
+               */
+              private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
+                                                   double balance, boolean limiterEnabled) {
+                  if (Build.VERSION.SDK_INT < 28) return false;
+                  try {
+                      if (fx.dynamics == null) {
+                          DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
+                          for (int i = 0; i < DP_CUTOFFS.length; i++) {
+                              preEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
+                          }
+                          DynamicsProcessing.Config.Builder builder = new DynamicsProcessing.Config.Builder(
+                              DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                              2, true, DP_CUTOFFS.length, false, 0, false, 0, true
+                          );
+                          builder.setPreEqAllChannelsTo(preEq);
+                          builder.setLimiterAllChannelsTo(new DynamicsProcessing.Limiter(
+                              true, true, 0, 5f, 120f, 20f, -1f, 0f
+                          ));
+                          fx.dynamics = new DynamicsProcessing(0, sid, builder.build());
+                      }
+
+                      if (!enabled) {
+                          fx.dynamics.setEnabled(false);
+                          return true;
+                      }
+
+                      for (int channel = 0; channel < 2; channel++) {
+                          for (int bandIndex = 0; bandIndex < DP_CUTOFFS.length; bandIndex++) {
+                              DynamicsProcessing.EqBand band =
+                                  fx.dynamics.getPreEqBandByChannelIndex(channel, bandIndex);
+                              if (band == null) band = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
+                              band.setEnabled(true);
+                              band.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
+                              double gain = gains != null && bandIndex < gains.length ? gains[bandIndex] : 0.0;
+                              if (Double.isNaN(gain) || Double.isInfinite(gain)) gain = 0.0;
+                              band.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
+                              fx.dynamics.setPreEqBandByChannelIndex(channel, bandIndex, band);
+                          }
+
+                          // Balance attenuates only the opposite channel; it never boosts above unity.
+                          double attenuation = channel == 0
+                              ? (balance > 0.0 ? 1.0 - balance : 1.0)
+                              : (balance < 0.0 ? 1.0 + balance : 1.0);
+                          float channelGainDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
+                          fx.dynamics.setInputGainbyChannel(channel, channelGainDb);
+
+                          DynamicsProcessing.Limiter limiter = fx.dynamics.getLimiterByChannelIndex(channel);
+                          if (limiter != null) {
+                              limiter.setEnabled(limiterEnabled);
+                              limiter.setAttackTime(5f);
+                              limiter.setReleaseTime(120f);
+                              limiter.setRatio(20f);
+                              limiter.setThreshold(-1f);
+                              limiter.setPostGain(0f);
+                              fx.dynamics.setLimiterByChannelIndex(channel, limiter);
+                          }
+                      }
+                      fx.dynamics.setEnabled(true);
+                      return true;
+                  } catch (Throwable t) {
+                      Log.w(TAG, "DynamicsProcessing failed on session " + sid, t);
+                      try { if (fx.dynamics != null) fx.dynamics.release(); } catch (Throwable ignored) {}
+                      fx.dynamics = null;
+                      fx.fail[3]++;
+                      return false;
+                  }
+              }
+
+              private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb,
+                                           double balance, boolean limiterEnabled) {
                   Fx fx = FX.get(sid);
                   if (fx == null) {
                       if (!enabled) return;
@@ -683,7 +765,13 @@ jobs:
                       FX.put(sid, fx);
                   }
 
-                  if (fx.fail[0] < MAX_FAILS) {
+                  boolean dynamicsOk = applyDynamics(fx, sid, enabled, gains, balance, limiterEnabled);
+                  if (dynamicsOk) {
+                      if (fx.eq != null) {
+                          try { fx.eq.setEnabled(false); fx.eq.release(); } catch (Throwable ignored) {}
+                          fx.eq = null;
+                      }
+                  } else if (fx.fail[0] < MAX_FAILS) {
                       try {
                           if (fx.eq == null) fx.eq = new Equalizer(0, sid);
                           short n = fx.eq.getNumberOfBands();
@@ -696,7 +784,7 @@ jobs:
                               for (short i = 0; i < n; i++) fx.eq.setBandLevel(i, bandLevel(fx.eq, i, gains, range));
                           }
                       } catch (Throwable t) {
-                          Log.w(TAG, "Equalizer failed on session " + sid, t);
+                          Log.w(TAG, "Equalizer fallback failed on session " + sid, t);
                           fx.fail[0]++;
                           try { if (fx.eq != null) fx.eq.release(); } catch (Throwable ignored) {}
                           fx.eq = null;
@@ -743,11 +831,12 @@ jobs:
               }
 
               /** Applies the settings to every known session plus the global mix (session 0, best-effort). */
-              public static String apply(int[] sessions, boolean enabled, double[] gains, int bassStr, int boostMb) {
+              public static String apply(int[] sessions, boolean enabled, double[] gains, int bassStr,
+                                          int boostMb, double balance, boolean limiterEnabled) {
                   synchronized (FX_LOCK) {
                       try {
                           Set<Integer> wanted = new HashSet<>();
-                          wanted.add(0);
+                          wanted.add(0); // Best-effort legacy global mix; Android deprecates session 0 insert effects.
                           if (sessions != null) {
                               for (int s : sessions) if (s > 0) wanted.add(s);
                           }
@@ -759,23 +848,42 @@ jobs:
                                   it.remove();
                               }
                           }
-                          int eqOk = 0, bassOk = 0, loudnessOk = 0, failed = 0;
+
+                          int eqOk = 0, dynamicsOk = 0, bassOk = 0, loudnessOk = 0;
+                          int limiterOk = 0, balanceOk = 0, failed = 0, partial = 0;
                           for (int sid : wanted) {
                               try {
-                                  applyOne(sid, enabled, gains, bassStr, boostMb);
+                                  applyOne(sid, enabled, gains, bassStr, boostMb, balance, limiterEnabled);
                                   Fx fx = FX.get(sid);
-                                  if (!enabled) { eqOk++; bassOk++; loudnessOk++; }
-                                  else if (fx != null) {
-                                      if (fx.eq != null && fx.fail[0] < MAX_FAILS) eqOk++; else failed++;
-                                      if (fx.bass != null && fx.fail[1] < MAX_FAILS) bassOk++; else if (bassStr > 0) failed++;
-                                      if (fx.boost != null && fx.fail[2] < MAX_FAILS) loudnessOk++; else if (boostMb > 0) failed++;
-                                  } else failed += 3;
+                                  if (!enabled) {
+                                      eqOk++; dynamicsOk++; bassOk++; loudnessOk++; limiterOk++; balanceOk++;
+                                  } else if (fx != null) {
+                                      boolean dp = fx.dynamics != null && fx.fail[3] < MAX_FAILS && fx.dynamics.getEnabled();
+                                      boolean legacyEq = fx.eq != null && fx.fail[0] < MAX_FAILS;
+                                      if (dp || legacyEq) eqOk++; else failed++;
+                                      if (dp) {
+                                          dynamicsOk++;
+                                          limiterOk++;
+                                          balanceOk++;
+                                      } else {
+                                          partial++;
+                                      }
+                                      if (bassStr <= 0 || (fx.bass != null && fx.fail[1] < MAX_FAILS)) bassOk++; else failed++;
+                                      if (boostMb <= 0 || (fx.boost != null && fx.fail[2] < MAX_FAILS)) loudnessOk++; else failed++;
+                                  } else {
+                                      failed += 3;
+                                      partial++;
+                                  }
                               } catch (Throwable t) {
                                   failed++;
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
-                          return "sessions=" + wanted.size() + ";eq=" + eqOk + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";failed=" + failed;
+                          if (enabled && limiterEnabled && dynamicsOk == 0) partial++;
+                          if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
+                          return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
+                              + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";limiter=" + limiterOk
+                              + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial;
                       } catch (Throwable t) {
                           Log.e(TAG, "apply failed", t);
                           return "failed=" + t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
@@ -1240,7 +1348,8 @@ jobs:
                           : 0;
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
-                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb);
+                      double balance = enabled ? safeDouble(call, "balance", 0.0, -1.0, 1.0) : 0.0;
+                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb, balance, limiter);
 
                       // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
@@ -1260,7 +1369,7 @@ jobs:
                       }
                       lastEnabled = enabled;
                       JSObject result = new JSObject();
-                      result.put("success", dspStatus != null && dspStatus.contains("failed=0"));
+                      result.put("success", dspStatus != null && dspStatus.contains("failed=0") && dspStatus.contains("partial=0"));
                       result.put("status", dspStatus == null ? "unknown" : dspStatus);
                       result.put("enabled", enabled);
                       result.put("sessionCount", No12SessionReceiver.snapshot().length);
