@@ -11,7 +11,7 @@
 .wrap{width:min(900px,calc(100% - 34px));margin:auto}.top{padding:24px 0;display:flex;align-items:center;justify-content:center}.brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:1px}.logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#03140a;background:linear-gradient(145deg,#a1ffc9,#1bc875);font-weight:1000;box-shadow:0 0 30px #35ee9055}
 main{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:48px 0 76px}.hero{max-width:760px}.eyebrow{color:var(--green);font-size:12px;font-weight:850;letter-spacing:4px}.hero h1{font-size:clamp(42px,9vw,82px);line-height:1.02;letter-spacing:-3px;margin:20px 0 15px}.hero h1 span{color:var(--green);text-shadow:0 0 32px #48f59a44}.desc{max-width:590px;margin:0 auto;color:#b6c9bd;font-size:clamp(15px,2.5vw,18px);line-height:1.85}
 .tags{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:27px 0 34px}.tag{border:1px solid #5cf5a32b;background:#0d2116;border-radius:99px;padding:8px 13px;color:#c9f8d9;font-size:12px}
-.download{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:min(100%,510px);min-height:82px;padding:16px 24px;border-radius:20px;background:linear-gradient(110deg,#9bffc4,#39e98b 55%,#17b96a);color:#03170b;font-size:clamp(20px,4vw,27px);font-weight:950;letter-spacing:.2px;box-shadow:0 12px 45px #22df7a45,0 0 0 1px #c5ffdc;transition:transform .2s,box-shadow .2s}.download:hover{transform:translateY(-3px);box-shadow:0 17px 55px #22df7a66}.download:active{transform:scale(.985)}.arrow{font-size:30px;line-height:1}.sub{color:#a7bbae;font-size:12px;margin-top:15px;min-height:18px}.release{color:#789183;font-size:11px;margin-top:9px}
+.download{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:min(100%,510px);min-height:82px;padding:16px 24px;border-radius:20px;background:linear-gradient(110deg,#9bffc4,#39e98b 55%,#17b96a);color:#03170b;font-size:clamp(20px,4vw,27px);font-weight:950;letter-spacing:.2px;box-shadow:0 12px 45px #22df7a45,0 0 0 1px #c5ffdc;transition:transform .2s,box-shadow .2s}.download:hover{transform:translateY(-3px);box-shadow:0 17px 55px #22df7a66}.download:active{transform:scale(.985)}.arrow{font-size:30px;line-height:1}.sub{color:#a7bbae;font-size:12px;margin-top:15px;min-height:18px}.release{color:#789183;font-size:11px;margin-top:9px}.version-box{width:min(100%,510px);margin:22px auto 0;text-align:left;padding:15px 17px;border:1px solid #48f59a33;border-radius:16px;background:#09170f}.version-box label{display:block;color:#bce9cc;font-size:12px;font-weight:800;margin-bottom:9px}.version-box select{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #37684b;background:#07110b;color:#f2fff7;font:inherit;font-weight:700;outline:none}.version-box select:focus{border-color:#48f59a;box-shadow:0 0 0 3px #48f59a22}.version-help{font-size:11px;color:#8fa999;margin-top:9px}
 footer{border-top:1px solid #8affb21c;padding:20px 0 25px;text-align:center;color:#71877a;font-size:11px}
 @media(max-width:520px){.top{padding:18px 0}.hero h1{letter-spacing:-1.8px}main{padding:35px 0 55px}.download{min-height:76px;border-radius:16px}.tags{gap:7px}.tag{font-size:11px}}
 </style>
@@ -25,20 +25,50 @@ footer{border-top:1px solid #8affb21c;padding:20px 0 25px;text-align:center;colo
 <div class="tags"><span class="tag">🎚️ Equalizer</span><span class="tag">🔊 Bass Control</span><span class="tag">〰️ Sound Spectrum</span><span class="tag">🎨 Custom Themes</span></div>
 <a id="download" class="download" href="https://github.com/sarawut2346h-rgb/index.html/releases" target="_blank" rel="noopener"><span class="arrow">↓</span><span>ดาวน์โหลด APK</span></a>
 <div class="sub" id="status">ดาวน์โหลดสำหรับ Android · ไฟล์ติดตั้ง APK</div>
-<div class="release" id="version">Thanadon Eq Pro</div>
+<div class="version-box"><label for="versionSelect">เลือกเวอร์ชันที่ต้องการดาวน์โหลด</label><select id="versionSelect" disabled><option>กำลังโหลดรายการเวอร์ชัน…</option></select><div class="version-help" id="versionHelp">เลือกได้ทั้งเวอร์ชันล่าสุดและเวอร์ชันเก่า</div></div><div class="release" id="version">Thanadon Eq Pro</div>
 </section></main>
 <footer>© <span id="year"></span> Thanadon Eq Pro · Official Website</footer>
 <script>
 const repo='sarawut2346h-rgb/index.html';
 document.getElementById('year').textContent=new Date().getFullYear();
-(async()=>{try{
- const r=await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
- if(!r.ok)throw Error('No published release');
- const release=await r.json();const apk=(release.assets||[]).find(a=>a.name.toLowerCase().endsWith('.apk'));
- if(!apk)throw Error('No APK asset');
- const link=document.getElementById('download');link.href=apk.browser_download_url;link.removeAttribute('target');link.setAttribute('download',apk.name);
- document.getElementById('status').textContent='กดปุ่มสีเขียวเพื่อดาวน์โหลดและติดตั้งบน Android';
- document.getElementById('version').textContent='รุ่นล่าสุด: '+release.tag_name+' · '+new Date(release.published_at).toLocaleDateString('th-TH');
-}catch(e){document.getElementById('download').href='https://github.com/'+repo+'/releases';document.getElementById('status').textContent='ดาวน์โหลด APK ได้จากหน้า Releases เมื่อมีไฟล์เผยแพร่';document.getElementById('version').textContent='รอ APK รุ่นเผยแพร่ล่าสุด';}})();
+const select=document.getElementById('versionSelect');
+const download=document.getElementById('download');
+const status=document.getElementById('status');
+const versionLabel=document.getElementById('version');
+const help=document.getElementById('versionHelp');
+let releases=[];
+function chooseRelease(index){
+ const rel=releases[Number(index)];
+ if(!rel)return;
+ const apk=(rel.assets||[]).find(a=>a.name.toLowerCase().endsWith('.apk'));
+ if(!apk){download.href=rel.html_url;download.removeAttribute('download');status.textContent='เวอร์ชันนี้ไม่มีไฟล์ APK ให้ดาวน์โหลด';}
+ else{download.href=apk.browser_download_url;download.setAttribute('download',apk.name);status.textContent='พร้อมดาวน์โหลด '+apk.name;}
+ versionLabel.textContent='เวอร์ชันที่เลือก: '+rel.tag_name+' · '+(rel.published_at?new Date(rel.published_at).toLocaleDateString('th-TH'):'ไม่ระบุวันที่');
+}
+select.addEventListener('change',()=>chooseRelease(select.value));
+(async()=>{
+ try{
+  const r=await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=100',{headers:{Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw Error('โหลดรายการเวอร์ชันไม่สำเร็จ');
+  const data=await r.json();
+  releases=data.filter(x=>!x.draft);
+  if(!releases.length)throw Error('ยังไม่มีเวอร์ชันที่เผยแพร่');
+  select.innerHTML='';
+  releases.forEach((rel,i)=>{
+   const opt=document.createElement('option');opt.value=String(i);
+   const apk=(rel.assets||[]).find(a=>a.name.toLowerCase().endsWith('.apk'));
+   opt.textContent=rel.tag_name+(i===0?' · ล่าสุด':'')+(apk?'':' · ไม่มี APK');
+   select.appendChild(opt);
+  });
+  select.disabled=false;chooseRelease(0);
+  help.textContent='พบ '+releases.length+' เวอร์ชัน · เปลี่ยนรายการเพื่อเลือกไฟล์ APK รุ่นอื่น';
+ }catch(e){
+  select.innerHTML='<option>ยังโหลดรายการเวอร์ชันไม่ได้</option>';
+  select.disabled=true;download.href='https://github.com/'+repo+'/releases';
+  status.textContent='เปิดหน้า Releases เพื่อเลือกดาวน์โหลดเวอร์ชันที่มี';
+  versionLabel.textContent='Thanadon Eq Pro · GitHub Releases';
+  help.textContent='รายการเวอร์ชันจะปรากฏเมื่อมี Release เผยแพร่';
+ }
+})();
 </script>
 </body></html>
