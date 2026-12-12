@@ -1204,6 +1204,24 @@ jobs:
                       call.reject("การจับเสียงจากแอปอื่นต้องใช้ Android 10 ขึ้นไป");
                       return;
                   }
+                  if (!hasRecordAudioPermission()) {
+                      requestPermissionForAlias("audio", call, "audioPermissionResult");
+                      return;
+                  }
+                  requestPlaybackProjection(call);
+              }
+
+              @PermissionCallback
+              private void audioPermissionResult(PluginCall call) {
+                  if (call == null) return;
+                  if (!hasRecordAudioPermission()) {
+                      call.reject("ยังไม่ได้รับสิทธิ์ RECORD_AUDIO สำหรับจับเสียงจากแอปอื่น");
+                      return;
+                  }
+                  requestPlaybackProjection(call);
+              }
+
+              private void requestPlaybackProjection(PluginCall call) {
                   try {
                       releaseVisualizer();
                       MediaProjectionManager manager = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
