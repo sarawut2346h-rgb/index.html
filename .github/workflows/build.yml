@@ -611,6 +611,11 @@ jobs:
               private static final Object FX_LOCK = new Object();
               private static final int MAX_FAILS = 6;
               private static final Map<Integer, Fx> FX = new HashMap<>();
+              private static boolean lastEnabled = false;
+              private static double[] lastGains = new double[0];
+              private static int lastBassStr = 0, lastBoostMb = 0;
+              private static double lastBalance = 0.0;
+              private static boolean lastLimiter = true;
 
               private static class Fx {
                   Equalizer eq;
@@ -860,6 +865,12 @@ jobs:
                                           int boostMb, double balance, boolean limiterEnabled) {
                   synchronized (FX_LOCK) {
                       try {
+                          lastEnabled = enabled;
+                          lastGains = gains == null ? new double[0] : gains.clone();
+                          lastBassStr = bassStr;
+                          lastBoostMb = boostMb;
+                          lastBalance = balance;
+                          lastLimiter = limiterEnabled;
                           Set<Integer> wanted = new HashSet<>();
                           wanted.add(0); // Best-effort legacy global mix; Android deprecates session 0 insert effects.
                           if (sessions != null) {
@@ -916,11 +927,30 @@ jobs:
                   }
               }
 
+              /** Apply the most recent settings when another app opens a new playback session. */
+              public static void applySession(int sid) {
+                  if (sid <= 0) return;
+                  synchronized (FX_LOCK) {
+                      if (!lastEnabled) return;
+                      applyOne(sid, true, lastGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                  }
+              }
+
+              /** Release effects as soon as a playback session closes. */
+              public static void releaseSession(int sid) {
+                  if (sid <= 0) return;
+                  synchronized (FX_LOCK) {
+                      Fx fx = FX.remove(sid);
+                      if (fx != null) fx.release();
+                  }
+              }
+
               @Override
               public void onDestroy() {
                   synchronized (FX_LOCK) {
                       for (Fx fx : FX.values()) fx.release();
                       FX.clear();
+                      lastEnabled = false;
                   }
                   super.onDestroy();
               }
@@ -970,19 +1000,29 @@ jobs:
                       if (sid <= 0) return;
 
                       if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
+                          int evicted = 0;
                           synchronized (SESSIONS) {
-                              if (SESSIONS.size() >= MAX_SESSIONS) {
+                              if (SESSIONS.size() >= MAX_SESSIONS && !SESSIONS.contains(sid)) {
                                   Integer first = SESSIONS.iterator().next();
+                                  evicted = first == null ? 0 : first;
                                   SESSIONS.remove(first);
                               }
                               SESSIONS.add(sid);
                           }
+                          if (evicted > 0) No12EqService.releaseSession(evicted);
                           lastSessionId = sid;
                           String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
                           if (pkg != null && !pkg.trim().isEmpty()) lastPackageName = pkg.trim();
+                          No12EqService.applySession(sid);
                       } else if (AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
-                          synchronized (SESSIONS) { SESSIONS.remove(sid); }
-                          if (lastSessionId == sid) lastSessionId = 0;
+                          synchronized (SESSIONS) {
+                              SESSIONS.remove(sid);
+                              if (lastSessionId == sid) {
+                                  lastSessionId = 0;
+                                  for (Integer remaining : SESSIONS) lastSessionId = remaining;
+                              }
+                          }
+                          No12EqService.releaseSession(sid);
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Session receiver failed", t);
