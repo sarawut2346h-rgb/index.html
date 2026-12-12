@@ -1071,7 +1071,7 @@ jobs:
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1088,6 +1088,8 @@ jobs:
           import android.media.audiofx.Visualizer;
           import android.media.projection.MediaProjectionManager;
           import androidx.activity.result.ActivityResult;
+          import com.getcapacitor.annotation.ActivityCallback;
+          import android.app.Activity;
           import android.content.pm.ServiceInfo;
           import android.os.Build;
           import android.util.Log;
@@ -1198,23 +1200,41 @@ jobs:
 
               @PluginMethod
               public void startPlaybackCapture(PluginCall call) {
-                  // Check Android runtime permission directly; Capacitor alias state can be stale
-                  // after a user grants the permission from the system Settings screen.
-                  if (!hasRecordAudioPermission()) {
-                      requestPermissionForAlias("audio", call, "audioPermissionResult");
+                  if (Build.VERSION.SDK_INT < 29) {
+                      call.reject("การจับเสียงจากแอปอื่นต้องใช้ Android 10 ขึ้นไป");
                       return;
                   }
-                  startOutputMixVisualizer(call);
+                  try {
+                      releaseVisualizer();
+                      MediaProjectionManager manager = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                      if (manager == null) throw new IllegalStateException("MediaProjection service unavailable");
+                      startActivityForResult(call, manager.createScreenCaptureIntent(), "playbackCapturePermissionResult");
+                  } catch (Throwable t) {
+                      call.reject("เปิดหน้าขออนุญาตจับเสียงไม่ได้: " + String.valueOf(t.getMessage()));
+                  }
               }
 
-              @PermissionCallback
-              private void audioPermissionResult(PluginCall call) {
+              @ActivityCallback
+              private void playbackCapturePermissionResult(PluginCall call, ActivityResult result) {
                   if (call == null) return;
-                  if (!hasRecordAudioPermission()) {
-                      call.reject("Android ยังรายงานว่าไม่ได้รับสิทธิ์ RECORD_AUDIO แม้เปิดสิทธิ์ในหน้าตั้งค่าแล้ว กรุณาปิดแอปแล้วเปิดใหม่และตรวจสิทธิ์อีกครั้ง");
+                  if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                      call.reject("ไม่ได้รับอนุญาตให้จับเสียงภายในเครื่อง");
                       return;
                   }
-                  startOutputMixVisualizer(call);
+                  try {
+                      Context ctx = getContext();
+                      Intent service = new Intent(ctx, No12PlaybackCaptureService.class);
+                      service.putExtra("resultCode", result.getResultCode());
+                      service.putExtra("projectionData", result.getData());
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(service);
+                      else ctx.startService(service);
+                      JSObject response = new JSObject();
+                      response.put("captureMode", "media_projection");
+                      response.put("status", "starting");
+                      call.resolve(response);
+                  } catch (Throwable t) {
+                      call.reject("เริ่มระบบจับเสียงไม่ได้: " + String.valueOf(t.getMessage()));
+                  }
               }
 
               private synchronized void startOutputMixVisualizer(PluginCall call) {
@@ -1320,6 +1340,16 @@ jobs:
               @PluginMethod
               public synchronized void stopPlaybackCapture(PluginCall call) {
                   releaseVisualizer();
+                  try {
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
+                          stop.setAction("STOP");
+                          ctx.startService(stop);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Could not stop playback capture service", t);
+                  }
                   outputMixStatus = "stopped";
                   call.resolve();
               }
@@ -1399,14 +1429,26 @@ jobs:
               public void getVisualizerData(PluginCall call) {
                   JSObject ret = new JSObject();
                   org.json.JSONArray values = new org.json.JSONArray();
-                  for (int value : outputMixBins) values.put(value);
+                  String projectionStatus = No12PlaybackCaptureService.captureStatus();
+                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus);
+                  if (projectionWasRequested) {
+                      for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
+                      ret.put("active", No12PlaybackCaptureService.isActive());
+                      ret.put("captureStatus", projectionStatus);
+                      ret.put("captureError", No12PlaybackCaptureService.captureError());
+                      ret.put("readCount", No12PlaybackCaptureService.readCount());
+                      ret.put("inputRms", No12PlaybackCaptureService.inputRms());
+                      ret.put("captureMode", "media_projection");
+                  } else {
+                      for (int value : outputMixBins) values.put(value);
+                      ret.put("active", outputMixActive);
+                      ret.put("captureStatus", outputMixStatus);
+                      ret.put("captureError", outputMixError);
+                      ret.put("readCount", outputMixReadCount);
+                      ret.put("inputRms", outputMixRms);
+                      ret.put("captureMode", "output_mix_visualizer");
+                  }
                   ret.put("spectrum", values);
-                  ret.put("active", outputMixActive);
-                  ret.put("captureStatus", outputMixStatus);
-                  ret.put("captureError", outputMixError);
-                  ret.put("readCount", outputMixReadCount);
-                  ret.put("inputRms", outputMixRms);
-                  ret.put("captureMode", "output_mix");
                   call.resolve(ret);
               }
 
