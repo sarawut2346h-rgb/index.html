@@ -326,6 +326,17 @@ renderAdjustmentStatus();
     } catch (_) {}
   }
 
+  window.addEventListener("no12:dsp-status",ev=>{
+    const detail=ev?.detail||{};
+    const status=$("engineModeLabel");
+    if(status){
+      status.textContent=detail.success
+        ? (enabled?"DSP พร้อมทำงาน":"EQ Bypassed")
+        : "DSP มีข้อผิดพลาด • "+String(detail.status||"ไม่ทราบสาเหตุ").slice(0,90);
+      status.classList.toggle("off",!detail.success);
+    }
+    if(!detail.success)console.error("[Thanadon Eq Pro] DSP status:",detail.status);
+  });
   function updatePower() {
     const b=$("powerToggleBtn");b.classList.toggle("off",!enabled);b.textContent=enabled?"ปิดใช้งาน EQ":"เปิดใช้งาน EQ";
     $("engineDot").classList.toggle("off",!enabled);
