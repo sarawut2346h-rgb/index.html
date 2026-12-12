@@ -625,6 +625,7 @@ jobs:
                   DynamicsProcessing dynamics;
                   int dynamicsChannels = 0;
                   boolean limiterSupported = false;
+                  String dynamicsError = "";
                   BassBoost bass;
                   LoudnessEnhancer boost;
                   final int[] fail = new int[4];
@@ -737,6 +738,8 @@ jobs:
                           return effect;
                       } catch (Throwable t) {
                           last = t;
+                          fx.dynamicsError = "create-" + channels + "ch:" + t.getClass().getSimpleName()
+                              + ":" + String.valueOf(t.getMessage());
                           Log.w(TAG, "DynamicsProcessing " + channels + "ch init failed on session " + sid, t);
                       }
                   }
@@ -801,6 +804,8 @@ jobs:
                       fx.dynamics.setEnabled(true);
                       return true;
                   } catch (Throwable t) {
+                      fx.dynamicsError = "apply:" + t.getClass().getSimpleName()
+                          + ":" + String.valueOf(t.getMessage());
                       Log.w(TAG, "DynamicsProcessing failed on session " + sid, t);
                       try { if (fx.dynamics != null) fx.dynamics.release(); } catch (Throwable ignored) {}
                       fx.dynamics = null;
@@ -955,12 +960,24 @@ jobs:
                           if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
                           return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
                               + ";bass=" + bassOk + ";loudness=" + loudnessOk + ";limiter=" + limiterOk
-                              + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial;
+                              + ";balance=" + balanceOk + ";failed=" + failed + ";partial=" + partial
+                              + ";dspError=" + firstDynamicsError(wanted);
                       } catch (Throwable t) {
                           Log.e(TAG, "apply failed", t);
                           return "failed=" + t.getClass().getSimpleName() + ":" + String.valueOf(t.getMessage());
                       }
                   }
+              }
+
+              private static String firstDynamicsError(Set<Integer> sessions) {
+                  for (Integer sid : sessions) {
+                      Fx fx = FX.get(sid);
+                      if (fx != null && fx.dynamicsError != null && !fx.dynamicsError.isEmpty()) {
+                          String value = fx.dynamicsError.replace(';', ',').replace('\n', ' ').replace('\r', ' ');
+                          return value.length() > 180 ? value.substring(0, 180) : value;
+                      }
+                  }
+                  return "none";
               }
 
               /** Apply the most recent settings when another app opens a new playback session. */
