@@ -982,7 +982,11 @@ renderAdjustmentStatus();
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
-    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
+    restore();
+    // Auto-enable the tight deep-bass profile when no bass profile is selected.
+    // Preserve a user-selected Deep, Soft, or Sub profile across launches.
+    if (bassProfile === "off") { bassProfile = "deep"; bassProfileAmount = 50; persist(); }
+    updateBassProfileUI();renderThemes();renderPresets();renderBands();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
