@@ -86,7 +86,7 @@ public class DeviceToolsPlugin extends Plugin {
     else if ("apps".equals(page)) i = new Intent(Settings.ACTION_APPLICATION_SETTINGS);
     else if ("memory".equals(page)) i = new Intent(Settings.ACTION_APPLICATION_SETTINGS);
     else if ("game".equals(page) && Build.VERSION.SDK_INT >= 31) {
-      try { i = new Intent(Settings.ACTION_GAME_SETTINGS); } catch (Exception ignored) {}
+      try { i = new Intent("android.settings.GAME_SETTINGS"); } catch (Exception ignored) {}
     }
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     getContext().startActivity(i);
