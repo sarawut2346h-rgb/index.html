@@ -1,0 +1,6 @@
+{
+  "appId": "com.thanadon.gamebooster",
+  "appName": "Thanadon Game Booster Pro",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
