@@ -69,16 +69,38 @@ $('brightness').addEventListener('input',e=>$('brightnessValue').textContent=e.t
 $('brightness').addEventListener('change',e=>setBrightness(e.target.value));
 $('brightnessPermission').onclick=async()=>{try{const r=await callNative('requestBrightnessPermission');$('displayStatus').textContent=r.granted?'อนุญาตแล้ว':'เปิดหน้าตั้งค่าสิทธิ์แล้ว กรุณากลับมาอีกครั้ง'}catch(e){$('displayStatus').textContent=e.message}};
 $('boost').onclick=async()=>{ $('boostStatus').textContent='กำลังตรวจสอบระบบ…';await loadStats();$('boostStatus').textContent='ตรวจสอบระบบเสร็จแล้ว • เลือกโปรไฟล์และเปิดเกมได้เลย'};
-document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{document.querySelectorAll('.mode').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('modeStatus').textContent='เลือกโปรไฟล์ '+b.dataset.mode+' แล้ว • ใช้เป็นแนวทางปรับการเล่น ไม่เปลี่ยน clock ของชิป'});
+const profileFps={ประหยัด:'30',สมดุล:'60',ประสิทธิภาพ:'90'};
+function selectProfile(button){
+ document.querySelectorAll('.mode').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-pressed','false')});
+ button.classList.add('active');button.setAttribute('aria-pressed','true');
+ const mode=button.dataset.mode;
+ $('fps').value=profileFps[mode]||'60';
+ $('modeStatus').textContent='เลือกโปรไฟล์ '+mode+' แล้ว • ตั้งเป้าหมาย '+$('fps').value+' FPS สำหรับนำไปปรับในเกมที่รองรับ (ไม่โอเวอร์คล็อก CPU/GPU)';
+}
+document.querySelectorAll('.mode').forEach(b=>{
+ b.type='button';b.setAttribute('aria-pressed',b.classList.contains('active')?'true':'false');
+ b.addEventListener('click',()=>selectProfile(b));
+});
 $('fps').onchange=e=>{$('modeStatus').textContent='ตั้งเป้าหมาย '+e.target.value+' FPS • ตั้งค่า FPS จริงภายในเกมที่รองรับ'};
 $('display').onclick=async()=>{try{await callNative('openSettings',{page:'display'})}catch(e){$('displayStatus').textContent=e.message}};
-$('gameSettings').onclick=async()=>{try{await callNative('openSettings',{page:'game'})}catch(e){$('displayStatus').textContent=e.message}};
+$('gameSettings').onclick=async()=>{
+ $('displayStatus').textContent='กำลังเปิด Game Launcher…';
+ try{const r=await callNative('openGameSettings');$('displayStatus').textContent=r.message||'เปิด Game Launcher แล้ว';}
+ catch(e){$('displayStatus').textContent=e.message||'ไม่พบ Game Launcher ในเครื่องนี้';}
+};
 $('manage').onclick=async()=>{try{await callNative('openSettings',{page:'apps'})}catch(e){$('displayStatus').textContent=e.message}};
 $('memorySettings').onclick=async()=>{try{await callNative('openSettings',{page:'memory'})}catch(e){$('displayStatus').textContent=e.message}};
+let appsLoading=false;
 async function loadApps(){
+ if(appsLoading)return;
+ appsLoading=true;
  const picker=$('appPicker');picker.innerHTML='<option value="">กำลังโหลดรายชื่อแอป…</option>';
+ $('appStatus').textContent='กำลังค้นหาแอปที่เปิดใช้งานได้…';
  try{
-  const result=await callNative('getLaunchableApps');
+  const result=await Promise.race([
+   callNative('getLaunchableApps'),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error('หมดเวลารอรายการแอป กรุณากดโหลดแอปอีกครั้ง')),12000))
+  ]);
   const apps=result.apps||[];
   picker.innerHTML='';
   if(!apps.length){picker.innerHTML='<option value="">ไม่พบแอปที่เปิดได้</option>';$('appStatus').textContent='ไม่พบแอปที่ติดตั้งและเปิดใช้งานได้';return;}
@@ -86,6 +108,7 @@ async function loadApps(){
   apps.forEach(app=>{const option=document.createElement('option');option.value=app.packageName;option.textContent=app.label;picker.appendChild(option);});
   $('appStatus').textContent='พบแอปที่เปิดได้ '+apps.length+' แอป';
  }catch(e){picker.innerHTML='<option value="">โหลดรายชื่อแอปไม่ได้</option>';$('appStatus').textContent=e.message||'ต้องใช้ APK ที่รองรับ';}
+ finally{appsLoading=false;}
 }
 $('reloadApps').onclick=loadApps;
 $('launchSelected').onclick=async()=>{
@@ -121,6 +144,7 @@ async function requestLaunchPermission(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkBrightnessAccess()});
 loadStats();
+loadApps();
 // Ask for Android's special "modify system settings" access only after the
 // Capacitor JS bridge is initialized and the native plugin is callable.
 setTimeout(requestLaunchPermission, 900);
