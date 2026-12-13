@@ -4,12 +4,12 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Display;
-import android.view.WindowManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -21,35 +21,41 @@ import java.io.FileReader;
 @CapacitorPlugin(name = "DeviceTools")
 public class DeviceToolsPlugin extends Plugin {
   @PluginMethod public void getDeviceStats(PluginCall call) {
-    JSObject out = new JSObject();
-    ActivityManager am = (ActivityManager)getContext().getSystemService(Context.ACTIVITY_SERVICE);
-    ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-    am.getMemoryInfo(mi);
-    out.put("totalRamBytes", mi.totalMem);
-    out.put("availableRamBytes", mi.availMem);
-    out.put("cpuCores", Runtime.getRuntime().availableProcessors());
-    int maxMhz = readMaxCpuMhz();
-    if (maxMhz > 0) out.put("cpuMaxMhz", maxMhz);
-    Activity a = getActivity();
-    if (a != null) {
-      Display d = a.getWindowManager().getDefaultDisplay();
-      out.put("refreshRate", Math.round(d.getRefreshRate()));
+    try {
+      JSObject out = new JSObject();
+      ActivityManager am = (ActivityManager)getContext().getSystemService(Context.ACTIVITY_SERVICE);
+      if (am == null) { call.reject("ไม่สามารถอ่านข้อมูลหน่วยความจำระบบได้"); return; }
+      ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+      am.getMemoryInfo(mi);
+      out.put("totalRamBytes", mi.totalMem);
+      out.put("availableRamBytes", mi.availMem);
+      out.put("cpuCores", Runtime.getRuntime().availableProcessors());
+      int maxMhz = readMaxCpuMhz();
+      if (maxMhz > 0) out.put("cpuMaxMhz", maxMhz);
+      Activity a = getActivity();
+      if (a != null) {
+        Display d = a.getWindowManager().getDefaultDisplay();
+        out.put("refreshRate", Math.round(d.getRefreshRate()));
+      }
+      if (Build.VERSION.SDK_INT >= 29) {
+        PowerManager pm = (PowerManager)getContext().getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+          int t = pm.getCurrentThermalStatus();
+          String[] names = {"ปกติ","เล็กน้อย","ปานกลาง","รุนแรง","วิกฤต","ฉุกเฉิน"};
+          out.put("thermalStatus", t >= 0 && t < names.length ? names[t] : "ไม่ทราบ");
+        }
+      } else out.put("thermalStatus", "Android รุ่นนี้ไม่รองรับ");
+      call.resolve(out);
+    } catch (Exception e) {
+      call.reject("อ่านข้อมูลอุปกรณ์ไม่สำเร็จ: " + e.getMessage(), e);
     }
-    if (Build.VERSION.SDK_INT >= 29) {
-      PowerManager pm = (PowerManager)getContext().getSystemService(Context.POWER_SERVICE);
-      int t = pm.getCurrentThermalStatus();
-      String[] names = {"ปกติ","เล็กน้อย","ปานกลาง","รุนแรง","วิกฤต","ฉุกเฉิน"};
-      out.put("thermalStatus", t >= 0 && t < names.length ? names[t] : "ไม่ทราบ");
-    } else out.put("thermalStatus", "Android รุ่นนี้ไม่รองรับ");
-    call.resolve(out);
   }
 
   private int readMaxCpuMhz() {
     int max = 0;
     for (int i = 0; i < Runtime.getRuntime().availableProcessors(); i++) {
-      try {
-        BufferedReader r = new BufferedReader(new FileReader("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq"));
-        String v = r.readLine(); r.close();
+      try (BufferedReader r = new BufferedReader(new FileReader("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq"))) {
+        String v = r.readLine();
         if (v != null) max = Math.max(max, Integer.parseInt(v.trim()) / 1000);
       } catch (Exception ignored) {}
     }
@@ -58,9 +64,16 @@ public class DeviceToolsPlugin extends Plugin {
 
   @PluginMethod public void requestBrightnessPermission(PluginCall call) {
     if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(getContext())) {
-      Intent i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
-      getActivity().startActivity(i);
-      JSObject out = new JSObject(); out.put("granted", false); call.resolve(out);
+      Activity activity = getActivity();
+      if (activity == null) { call.reject("ไม่พบหน้าต่างแอปสำหรับเปิดหน้าขอสิทธิ์"); return; }
+      try {
+        Intent i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+          Uri.parse("package:" + getContext().getPackageName()));
+        activity.startActivity(i);
+        JSObject out = new JSObject(); out.put("granted", false); call.resolve(out);
+      } catch (Exception e) {
+        call.reject("เปิดหน้าสิทธิ์แก้ไขการตั้งค่าระบบไม่ได้: " + e.getMessage(), e);
+      }
     } else {
       JSObject out = new JSObject(); out.put("granted", true); call.resolve(out);
     }
@@ -80,22 +93,47 @@ public class DeviceToolsPlugin extends Plugin {
     Integer rawValue = call.getInt("value");
     int value = rawValue == null ? 50 : rawValue;
     value = Math.max(10, Math.min(100, value));
-    boolean ok = Settings.System.putInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.round(value * 255f / 100f));
-    if (ok) call.resolve(); else call.reject("ไม่สามารถปรับความสว่างได้");
+    try {
+      boolean ok = Settings.System.putInt(getContext().getContentResolver(),
+        Settings.System.SCREEN_BRIGHTNESS, Math.round(value * 255f / 100f));
+      if (ok) call.resolve(); else call.reject("ระบบไม่ยอมรับการเปลี่ยนความสว่าง");
+    } catch (Exception e) {
+      call.reject("ปรับความสว่างไม่สำเร็จ: " + e.getMessage(), e);
+    }
+  }
+
+  private void launchSettings(PluginCall call, Intent preferred, Intent fallback) {
+    try {
+      PackageManager pm = getContext().getPackageManager();
+      Intent target = preferred;
+      if (target.resolveActivity(pm) == null) target = fallback;
+      if (target.resolveActivity(pm) == null) {
+        call.reject("อุปกรณ์นี้ไม่มีหน้าการตั้งค่าที่ร้องขอ");
+        return;
+      }
+      target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      getContext().startActivity(target);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject("เปิดหน้าการตั้งค่าไม่สำเร็จ: " + e.getMessage(), e);
+    }
   }
 
   @PluginMethod public void openSettings(PluginCall call) {
-    String page = call.getString("page");
-    if (page == null) page = "settings";
-    Intent i = new Intent(Settings.ACTION_SETTINGS);
-    if ("display".equals(page)) i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
-    else if ("apps".equals(page)) i = new Intent(Settings.ACTION_APPLICATION_SETTINGS);
-    else if ("memory".equals(page)) i = new Intent(Settings.ACTION_APPLICATION_SETTINGS);
-    else if ("game".equals(page) && Build.VERSION.SDK_INT >= 31) {
-      try { i = new Intent("android.settings.GAME_SETTINGS"); } catch (Exception ignored) {}
+    String page = call.getString("page", "settings");
+    Intent general = new Intent(Settings.ACTION_SETTINGS);
+    if ("display".equals(page)) {
+      launchSettings(call, new Intent(Settings.ACTION_DISPLAY_SETTINGS), general);
+    } else if ("apps".equals(page)) {
+      launchSettings(call, new Intent(Settings.ACTION_APPLICATION_SETTINGS), general);
+    } else if ("memory".equals(page)) {
+      Intent storage = new Intent("android.settings.INTERNAL_STORAGE_SETTINGS");
+      launchSettings(call, storage, new Intent(Settings.ACTION_APPLICATION_SETTINGS));
+    } else if ("game".equals(page)) {
+      Intent game = new Intent("android.settings.GAME_SETTINGS");
+      launchSettings(call, game, general);
+    } else {
+      launchSettings(call, general, general);
     }
-    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-    getContext().startActivity(i);
-    call.resolve();
   }
 }
