@@ -1,8 +1,8 @@
 {
-  "name": "thanadon-game-booster-pro",
+  "name": "tnd-gamebooster",
   "version": "1.0.0",
   "private": true,
-  "description": "Thanadon Game Booster Pro Android app",
+  "description": "TND Gamebooster Android performance companion",
   "scripts": {
     "build": "mkdir -p www && cp src/index.html www/index.html",
     "cap:sync": "npx cap sync android"
