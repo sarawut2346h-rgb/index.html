@@ -1,4 +1,4 @@
-name: Game Booster APK
+name: TND Gamebooster APK
 on:
   workflow_dispatch:
   push:
@@ -26,12 +26,18 @@ jobs:
         run: npm run build
       - name: Create Android project
         run: npx cap add android
+      - name: Install native Android features and TND app icon
+        run: |
+          mkdir -p android/app/src/main/java/com/thanadon/gamebooster
+          cp native/android/com/thanadon/gamebooster/*.java android/app/src/main/java/com/thanadon/gamebooster/
+          cp -R native/android/res/. android/app/src/main/res/
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.WRITE_SETTINGS" />' android/app/src/main/AndroidManifest.xml
       - name: Sync Android
         run: npx cap sync android
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Thanadon-Game-Booster-Pro-debug
+          name: TND-Gamebooster-debug
           path: game-booster/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
