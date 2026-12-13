@@ -166,13 +166,36 @@ public class DeviceToolsPlugin extends Plugin {
     } catch (Exception e) { call.reject("เปิดหน้าการตั้งค่าไม่สำเร็จ: " + e.getMessage(), e); }
   }
 
+  @PluginMethod public void openGameSettings(PluginCall call) {
+    String[] packages = {
+      "com.samsung.android.game.gamehome",
+      "com.samsung.android.game.gametools"
+    };
+    PackageManager pm = getContext().getPackageManager();
+    for (String pkg : packages) {
+      try {
+        Intent launch = pm.getLaunchIntentForPackage(pkg);
+        if (launch != null) {
+          launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          getContext().startActivity(launch);
+          JSObject out = new JSObject();
+          out.put("openedPackage", pkg);
+          out.put("message", "เปิด Samsung Game Launcher / Game Booster แล้ว");
+          call.resolve(out);
+          return;
+        }
+      } catch (Exception ignored) {}
+    }
+    call.reject("ไม่พบ Samsung Game Launcher หรือ Game Booster ที่เปิดได้ในเครื่องนี้");
+  }
+
   @PluginMethod public void openSettings(PluginCall call) {
     String page = call.getString("page", "settings");
     Intent general = new Intent(Settings.ACTION_SETTINGS);
     if ("display".equals(page)) launchSettings(call, new Intent(Settings.ACTION_DISPLAY_SETTINGS), general);
     else if ("apps".equals(page)) launchSettings(call, new Intent(Settings.ACTION_APPLICATION_SETTINGS), general);
     else if ("memory".equals(page)) launchSettings(call, new Intent("android.settings.INTERNAL_STORAGE_SETTINGS"), new Intent(Settings.ACTION_APPLICATION_SETTINGS));
-    else if ("game".equals(page)) launchSettings(call, new Intent("android.settings.GAME_SETTINGS"), general);
+    else if ("game".equals(page)) { call.reject("กรุณาใช้ openGameSettings เพื่อเปิด Game Launcher"); }
     else launchSettings(call, general, general);
   }
 }
