@@ -1,0 +1,17 @@
+{
+  "name": "thanadon-game-booster-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Thanadon Game Booster Pro Android app",
+  "scripts": {
+    "build": "mkdir -p www && cp src/index.html www/index.html",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
