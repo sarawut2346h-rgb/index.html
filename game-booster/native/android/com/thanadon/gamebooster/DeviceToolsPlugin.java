@@ -66,6 +66,12 @@ public class DeviceToolsPlugin extends Plugin {
     }
   }
 
+  @PluginMethod public void checkBrightnessPermission(PluginCall call) {
+    JSObject out = new JSObject();
+    out.put("granted", Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(getContext()));
+    call.resolve(out);
+  }
+
   @PluginMethod public void setBrightness(PluginCall call) {
     if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(getContext())) {
       call.reject("กรุณาอนุญาตแก้ไขการตั้งค่าระบบก่อน");
