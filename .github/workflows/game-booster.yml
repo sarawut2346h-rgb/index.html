@@ -31,7 +31,7 @@ jobs:
           mkdir -p android/app/src/main/java/com/thanadon/gamebooster
           cp native/android/com/thanadon/gamebooster/*.java android/app/src/main/java/com/thanadon/gamebooster/
           cp -R native/android/res/. android/app/src/main/res/
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.WRITE_SETTINGS" />' android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/i\\    <uses-permission android:name="android.permission.WRITE_SETTINGS" />\\n    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />\\n    <queries>\\n        <intent>\\n            <action android:name="android.intent.action.MAIN" />\\n            <category android:name="android.intent.category.LAUNCHER" />\\n        </intent>\\n    </queries>' android/app/src/main/AndroidManifest.xml
       - name: Sync Android
         run: npx cap sync android
       - name: Build debug APK
