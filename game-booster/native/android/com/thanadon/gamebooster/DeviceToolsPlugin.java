@@ -71,14 +71,16 @@ public class DeviceToolsPlugin extends Plugin {
       call.reject("กรุณาอนุญาตแก้ไขการตั้งค่าระบบก่อน");
       return;
     }
-    int value = call.getInt("value", 50);
+    Integer rawValue = call.getInt("value");
+    int value = rawValue == null ? 50 : rawValue;
     value = Math.max(10, Math.min(100, value));
     boolean ok = Settings.System.putInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.round(value * 255f / 100f));
     if (ok) call.resolve(); else call.reject("ไม่สามารถปรับความสว่างได้");
   }
 
   @PluginMethod public void openSettings(PluginCall call) {
-    String page = call.getString("page", "settings");
+    String page = call.getString("page");
+    if (page == null) page = "settings";
     Intent i = new Intent(Settings.ACTION_SETTINGS);
     if ("display".equals(page)) i = new Intent(Settings.ACTION_DISPLAY_SETTINGS);
     else if ("apps".equals(page)) i = new Intent(Settings.ACTION_APPLICATION_SETTINGS);
