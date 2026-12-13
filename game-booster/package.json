@@ -4,7 +4,7 @@
   "private": true,
   "description": "TND Gamebooster Android performance companion",
   "scripts": {
-    "build": "mkdir -p www && cp src/index.html www/index.html",
+    "build": "mkdir -p www && cp src/index.html www/index.html && npx esbuild src/native-bridge.js --bundle --format=iife --outfile=www/native-bridge.js",
     "cap:sync": "npx cap sync android"
   },
   "dependencies": {
@@ -12,6 +12,7 @@
     "@capacitor/core": "^6.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.0.0"
+    "@capacitor/cli": "^6.0.0",
+    "esbuild": "^0.24.0"
   }
 }
