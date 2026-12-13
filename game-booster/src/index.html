@@ -88,5 +88,8 @@ async function requestLaunchPermission(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkBrightnessAccess()});
 loadStats();
+// Ask for Android's special "modify system settings" access only after the
+// Capacitor JS bridge is initialized and the native plugin is callable.
+setTimeout(requestLaunchPermission, 900);
 setInterval(loadStats,5000);
 </script></body></html>
