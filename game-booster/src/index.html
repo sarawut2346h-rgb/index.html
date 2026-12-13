@@ -37,9 +37,10 @@
 <div class="notice"><b>สิทธิ์ขั้นสูงและข้อจำกัดจริงของ Android</b><br>แอปนี้อ่านข้อมูลระบบที่ Android อนุญาต และขอสิทธิ์พิเศษเฉพาะที่จำเป็น เช่น การปรับความสว่างหน้าจอ แต่การบังคับเพิ่มความถี่ CPU/GPU, ล้าง RAM ของเกมอื่น, เปลี่ยนความคมชัดของเกมทั่วระบบ หรือบังคับ FPS ต้องใช้สิทธิ์ระดับผู้ผลิต/ระบบหรือ Root ซึ่ง APK ปกติขอเองไม่ได้ เราจะไม่แสดงปุ่มหลอกว่าได้เร่งแล้ว</div>
 <div class="footer">TND GAMEBOOSTER • BUILT FOR ANDROID GAMING</div>
 </main>
+<script src="./native-bridge.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const native=()=>window.Capacitor?.Plugins?.DeviceTools;
+const native=()=>window.DeviceTools || window.Capacitor?.Plugins?.DeviceTools;
 let currentStats=null;
 async function callNative(method,options={}){const p=native();if(!p||!p[method])throw new Error('ต้องใช้ APK เวอร์ชัน Android');return p[method](options)}
 async function loadStats(){
