@@ -27,12 +27,16 @@
 <div class="two"><button class="action full" id="brightnessPermission">อนุญาตความสว่าง</button><button class="action full" id="gameSettings">Game settings</button></div>
 <div class="small-status" id="displayStatus"></div>
 </div>
-<div class="section"><strong>MEMORY & GAME TOOLS</strong><span>SYSTEM SHORTCUTS</span></div>
+<div class="section"><strong>MEMORY & GAME TOOLS</strong><span>APP LAUNCHER</span></div>
 <div class="panel">
+<div class="row"><div><b>เลือกเกมหรือแอปที่จะเปิด</b><small>แสดงแอปที่ติดตั้งและมีไอคอนเปิดใช้งานได้</small></div><button class="action" id="reloadApps">โหลดแอป</button></div>
+<div class="two"><select class="select" id="appPicker" style="width:100%;min-width:0"><option value="">กำลังโหลดรายชื่อแอป…</option></select><button class="action full" id="launchSelected">เปิดแอปที่เลือก</button></div>
+<div class="small-status" id="appStatus" aria-live="polite"></div>
 <div class="row"><div><b>รีเฟรชข้อมูล RAM / CPU</b><small>อ่านค่าหน่วยความจำและสถานะเครื่องล่าสุด</small></div><button class="action" id="refresh">รีเฟรช</button></div>
 <div class="row"><div><b>จัดการแอปที่ใช้พลังงาน</b><small>เปิดหน้าระบบสำหรับจัดการแอป</small></div><button class="action" id="manage">เปิด</button></div>
 <div class="row"><div><b>ข้อมูล GPU</b><small id="gpuInfo">Android ไม่เปิดเผยค่า GPU load ให้แอปทั่วไป</small></div><span class="pill">LIMITED</span></div>
-<div class="row"><div><b>ล้างหน่วยความจำ</b><small>Android จัดการ RAM ของแอปอื่นเอง</small></div><button class="action" id="memorySettings">จัดการ</button></div>
+<div class="row"><div><b>เคลียร์แอปเบื้องหลัง</b><small>ส่งคำขอปิดโปรเซสเบื้องหลังที่ Android อนุญาต</small></div><button class="action" id="clearMemory">เคลียร์ RAM</button></div>
+<div class="small-status" id="memoryStatus" aria-live="polite"></div>
 </div>
 <div class="notice"><b>สิทธิ์ขั้นสูงและข้อจำกัดจริงของ Android</b><br>แอปนี้อ่านข้อมูลระบบที่ Android อนุญาต และขอสิทธิ์พิเศษเฉพาะที่จำเป็น เช่น การปรับความสว่างหน้าจอ แต่การบังคับเพิ่มความถี่ CPU/GPU, ล้าง RAM ของเกมอื่น, เปลี่ยนความคมชัดของเกมทั่วระบบ หรือบังคับ FPS ต้องใช้สิทธิ์ระดับผู้ผลิต/ระบบหรือ Root ซึ่ง APK ปกติขอเองไม่ได้ เราจะไม่แสดงปุ่มหลอกว่าได้เร่งแล้ว</div>
 <div class="footer">TND GAMEBOOSTER • BUILT FOR ANDROID GAMING</div>
@@ -71,6 +75,35 @@ $('display').onclick=async()=>{try{await callNative('openSettings',{page:'displa
 $('gameSettings').onclick=async()=>{try{await callNative('openSettings',{page:'game'})}catch(e){$('displayStatus').textContent=e.message}};
 $('manage').onclick=async()=>{try{await callNative('openSettings',{page:'apps'})}catch(e){$('displayStatus').textContent=e.message}};
 $('memorySettings').onclick=async()=>{try{await callNative('openSettings',{page:'memory'})}catch(e){$('displayStatus').textContent=e.message}};
+async function loadApps(){
+ const picker=$('appPicker');picker.innerHTML='<option value="">กำลังโหลดรายชื่อแอป…</option>';
+ try{
+  const result=await callNative('getLaunchableApps');
+  const apps=result.apps||[];
+  picker.innerHTML='';
+  if(!apps.length){picker.innerHTML='<option value="">ไม่พบแอปที่เปิดได้</option>';$('appStatus').textContent='ไม่พบแอปที่ติดตั้งและเปิดใช้งานได้';return;}
+  const first=document.createElement('option');first.value='';first.textContent='เลือกเกมหรือแอป';picker.appendChild(first);
+  apps.forEach(app=>{const option=document.createElement('option');option.value=app.packageName;option.textContent=app.label;picker.appendChild(option);});
+  $('appStatus').textContent='พบแอปที่เปิดได้ '+apps.length+' แอป';
+ }catch(e){picker.innerHTML='<option value="">โหลดรายชื่อแอปไม่ได้</option>';$('appStatus').textContent=e.message||'ต้องใช้ APK ที่รองรับ';}
+}
+$('reloadApps').onclick=loadApps;
+$('launchSelected').onclick=async()=>{
+ const packageName=$('appPicker').value;
+ if(!packageName){$('appStatus').textContent='กรุณาเลือกเกมหรือแอปก่อน';return;}
+ try{await callNative('launchApp',{packageName});$('appStatus').textContent='กำลังเปิดแอปที่เลือก…';}
+ catch(e){$('appStatus').textContent=e.message||'เปิดแอปไม่สำเร็จ';}
+};
+$('clearMemory').onclick=async()=>{
+ const btn=$('clearMemory');btn.disabled=true;btn.textContent='กำลังเคลียร์…';$('memoryStatus').textContent='กำลังส่งคำขอปิดแอปเบื้องหลัง';
+ try{
+  const result=await callNative('clearBackgroundApps');
+  const before=(result.freeBeforeBytes/1073741824).toFixed(2),after=(result.freeAfterBytes/1073741824).toFixed(2);
+  $('memoryStatus').textContent='ส่งคำขอแล้ว '+result.attemptedApps+' แอป • RAM ว่างก่อน '+before+' GB / หลัง '+after+' GB • Android เป็นผู้จัดการการคืน RAM';
+  await loadStats();
+ }catch(e){$('memoryStatus').textContent=e.message||'เคลียร์แอปเบื้องหลังไม่สำเร็จ';}
+ finally{btn.disabled=false;btn.textContent='เคลียร์ RAM';}
+};
 $('refresh').onclick=loadStats;
 async function checkBrightnessAccess(){
  try{
