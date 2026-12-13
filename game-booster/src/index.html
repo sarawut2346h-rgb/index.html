@@ -5,7 +5,7 @@
 @media(max-width:370px){.boost-wrap{gap:12px}.ring{width:126px;height:126px}.boost{width:91px;height:91px}.hero-copy b{font-size:15px}.title{font-size:20px}}
 </style></head><body><main>
 <header class="header">
-<svg class="logo" viewBox="0 0 100 100" role="img" aria-label="TND Gamebooster logo"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55eaff"/><stop offset="1" stop-color="#1474ff"/></linearGradient></defs><path d="M50 4 91 27v46L50 96 9 73V27Z" fill="#0b1a31" stroke="url(#g)" stroke-width="4"/><path d="M25 31h50v10H57v31H43V41H25Z" fill="url(#g)"/><path d="m60 48 15 9-15 9" fill="none" stroke="#eafaff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg class="logo" viewBox="0 0 100 100" role="img" aria-label="TND Game Controller"><defs><linearGradient id="padGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5cecff"/><stop offset="1" stop-color="#1474ff"/></linearGradient></defs><path d="M17 48Q20 28 39 29h22q19-1 22 19l5 24q2 12-10 13L63 73H37L22 85Q10 88 12 72Z" fill="#0b2442" stroke="url(#padGlow)" stroke-width="4"/><path d="M31 40h8v9h9v8h-9v9h-8v-9h-9v-8h9z" fill="#eafaff"/><g fill="#54dcff"><circle cx="69" cy="42" r="5"/><circle cx="80" cy="53" r="5"/><circle cx="58" cy="53" r="5"/><circle cx="69" cy="64" r="5"/></g></svg>
 <div><div class="brand">TND PERFORMANCE LAB</div><div class="title">TND Gamebooster</div><div class="label">Gaming performance companion</div></div><span class="tag">ANDROID</span>
 </header>
 <section class="hero"><div class="hero-top"><span class="eyebrow">ONE-TAP GAME SESSION</span><span class="ready" id="ready">● DEVICE READY</span></div><div class="boost-wrap"><div class="ring"><div class="ring-inner"><button class="boost" id="boost">BOOST<br>NOW</button></div></div><div class="hero-copy"><b>เตรียมเครื่อง<br>ก่อนเข้าเกม</b><span>ตรวจสภาพเครื่อง เปิดเครื่องมือระบบ และใช้โปรไฟล์ที่เลือก</span></div></div><div class="hero-foot" id="boostStatus">พร้อมตรวจสอบอุปกรณ์ • ไม่แสดงผลการเร่งที่ระบบไม่ได้อนุญาต</div></section>
@@ -70,5 +70,23 @@ $('display').onclick=async()=>{try{await callNative('openSettings',{page:'displa
 $('gameSettings').onclick=async()=>{try{await callNative('openSettings',{page:'game'})}catch(e){$('displayStatus').textContent=e.message}};
 $('manage').onclick=async()=>{try{await callNative('openSettings',{page:'apps'})}catch(e){$('displayStatus').textContent=e.message}};
 $('memorySettings').onclick=async()=>{try{await callNative('openSettings',{page:'memory'})}catch(e){$('displayStatus').textContent=e.message}};
-$('refresh').onclick=loadStats;loadStats();setInterval(loadStats,5000);
+$('refresh').onclick=loadStats;
+async function checkBrightnessAccess(){
+ try{
+  const r=await callNative('checkBrightnessPermission');
+  if(r.granted){$('brightnessHint').textContent='ได้รับอนุญาตแล้ว • ปรับความสว่างได้';$('displayStatus').textContent='สิทธิ์ปรับความสว่างพร้อมใช้งาน'}
+  else{$('brightnessHint').textContent='ยังไม่ได้อนุญาต • เปิดสิทธิ์เพื่อใช้ตัวปรับความสว่าง';}
+ }catch(e){$('brightnessHint').textContent='ตรวจสอบสิทธิ์ได้เมื่อเปิดผ่าน APK'}
+}
+async function requestLaunchPermission(){
+ try{
+  const r=await callNative('requestBrightnessPermission');
+  if(r.granted){$('brightnessHint').textContent='ได้รับอนุญาตแล้ว • ปรับความสว่างได้'}
+  else{$('brightnessHint').textContent='กรุณาเปิดอนุญาตแก้ไขการตั้งค่าระบบ แล้วกลับมาแอป';$('displayStatus').textContent='เปิดหน้าสิทธิ์พิเศษแล้ว • อนุญาต TND Gamebooster เพื่อใช้ปรับความสว่าง';}
+ }catch(e){$('brightnessHint').textContent='ต้องเปิดผ่าน APK เพื่อขอสิทธิ์ระบบ'}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkBrightnessAccess()});
+loadStats();
+requestLaunchPermission();
+setInterval(loadStats,5000);
 </script></body></html>
