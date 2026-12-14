@@ -1569,7 +1569,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 .band-col:has(> .rotary-control){flex:0 0 100px!important;width:100px!important;min-width:100px!important;overflow:visible!important}
 .band-col>.rotary-control{--rotary-size:76px!important;width:100%!important}
 .tool-band-col>.rotary-control{--rotary-size:76px!important}
-.rotary-dial{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.rotary-dial{touch-action:pan-y!important;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .rotary-dial.is-dragging{filter:drop-shadow(0 0 10px var(--accent-highlight));transform:scale(1.025)}
 @media(max-width:380px){
  .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex-basis:106px!important;width:106px!important;min-width:106px!important;max-width:106px!important}
@@ -1721,7 +1721,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     padding:8px 8px 16px!important; gap:12px!important;
     -webkit-overflow-scrolling:touch!important;
     overscroll-behavior-x:contain!important;
-    touch-action:pan-x!important;
+    touch-action:pan-x pan-y!important;
     scroll-snap-type:x proximity!important;
   }
   .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item,
@@ -1737,7 +1737,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
   }
   .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item .rotary-dial,
   .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item .rotary-dial {
-    touch-action:none!important;
+    touch-action:pan-y!important;
   }
 }
 @media (max-width:380px) {
