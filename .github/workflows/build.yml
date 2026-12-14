@@ -104,13 +104,13 @@ jobs:
               } catch (e) { return null; }
             }
 
-            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover","subGain","subCutoff"];
+            var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","subGain","subCutoff"];
             var STEP = {preamp:0.75, masterGain:0.75, balance:0.05, masterBoost:0.5, bass:0.75, mid:0.75, treble:0.75, crossover:0.05, subGain:0.5, subCutoff:5};
 
             var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
-                      bass:0, mid:0, treble:0, crossover:0.5, subEnabled:false, subGain:0, subCutoff:80,
+                      bass:0, mid:0, treble:0, subEnabled:false, subGain:0, subCutoff:80,
                       bandMode:"custom", gains:[] };
-            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5,
+            var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0,
                       subEnabled:false, subGain:0, subCutoff:80, gains:[] };
 
             var rampTimer = null, beatTimer = null;
@@ -213,8 +213,7 @@ jobs:
               var subDb = S.subEnabled ? clamp(S.subGain, 0, 12) : 0;
               // Crossover is a normalized control centered at 0.5 (neutral).
               // It trims the selected sub cutoff smoothly instead of being a stored-but-unused setting.
-              var crossoverScale = 0.75 + clamp(S.crossover, 0, 1) * 0.5;
-              var subCutoffHz = clamp(S.subCutoff * crossoverScale, 30, 180);
+              var subCutoffHz = clamp(S.subCutoff, 40, 120);
 
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
@@ -246,8 +245,7 @@ jobs:
                 subEnabled: on && !!S.subEnabled,
                 subGain: on ? Number(clamp(S.subGain, 0, 12).toFixed(2)) : 0,
                 subCutoff: Number(clamp(S.subCutoff, 40, 120).toFixed(1)),
-                crossover: Number(clamp(S.crossover, 0, 1).toFixed(3)),
-                limiter: !!T.limiter,
+                                limiter: !!T.limiter,
                 bandMode: String(T.bandMode || "custom").slice(0, 40)
               };
             }
@@ -487,7 +485,7 @@ jobs:
                   else if (k === "preamp") T.preamp = normRange(r, -15, 15);
                   else if (k === "boost") T.masterBoost = normRange(r, 0, 15);
                   else if (k === "gain") T.masterGain = normRange(r, -15, 15);
-                  else if (k === "crossover") { T.crossover = normRange(r, 0, 1); T.subCutoff = Number(r.value) || T.subCutoff; }
+                  else if (k === "crossover") { T.subCutoff = Number(r.value) || T.subCutoff; }
                   else if (k === "subgain") T.subGain = normRange(r, 0, 12);
                   else if (k === "bass") T.bass = normRange(r, 0, 15);
                   else if (k === "mid") T.mid = normRange(r, -15, 15);
@@ -523,7 +521,7 @@ jobs:
                 } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
                   if (k === "reset") {
                     ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
-                    T.crossover = 0.5; T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
+                    T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
                     startRamp(true);
                     return;
                   }
@@ -1455,7 +1453,6 @@ jobs:
                       boolean limiter = Boolean.TRUE.equals(call.getBoolean("limiter", true));
                       double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, 15.0) : 0.0;
                       double bassVal = enabled ? safeDouble(call, "bass", 0.0, 0.0, 15.0) : 0.0;
-                      double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
 
                       double[] gainsArr = new double[0];
                       if (enabled) {
