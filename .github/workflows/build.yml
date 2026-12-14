@@ -1091,7 +1091,7 @@ jobs:
                 readCount++;double rms=0;
                 for(int i=0;i<n;i++){double v=samples[i]/32768.0;rms+=v*v;}
                 rms=Math.sqrt(rms/n);inputRms=rms;
-                if(rms<0.00025){bins=new int[bandCount];continue;}
+                if(rms<0.00005){bins=new int[bandCount];continue;}
                 java.util.Arrays.fill(re,0);java.util.Arrays.fill(im,0);
                 for(int i=0;i<size;i++){
                   double v=(i<n?samples[i]/32768.0:0.0);
@@ -1126,7 +1126,7 @@ jobs:
                   for(int k=first;k<=last;k++)power+=re[k]*re[k]+im[k]*im[k];
                   double bandRms=(last>=first)?Math.sqrt(2.0*power)/windowSum:0.0;
                   double db=20.0*Math.log10(Math.max(1.0e-7,bandRms));
-                  out[band]=(int)Math.max(0,Math.min(100,Math.round((db+72.0)*(100.0/60.0))));
+                  out[band]=(int)Math.max(0,Math.min(100,Math.round((db+90.0)*(100.0/78.0))));
                 }
                 bins=out;
               }
