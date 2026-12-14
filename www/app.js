@@ -1136,17 +1136,19 @@ renderAdjustmentStatus();
         const dx=ev.clientX-startX,dy=ev.clientY-startY;
         if(gestureMode===null){
           if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
-          if(Math.abs(dx)>Math.abs(dy)){
+          if(Math.abs(dy)>=Math.abs(dx)){
+            // Let the browser handle vertical page scrolling from the dial area.
             gestureMode="scroll";
             return;
           }
+          // Horizontal drag adjusts the rotary value; vertical movement scrolls the page.
           gestureMode="value";
           try{dial.setPointerCapture(ev.pointerId);}catch(_){}
           dial.classList.add("is-dragging");
         }
         if(gestureMode==="value"){
           // Vertical drag adjusts the value; horizontal gestures remain native scrolls.
-          applyValue(startValue-(dy/140)*(max-min));
+          applyValue(startValue+(dx/140)*(max-min));
           ev.preventDefault();
         }
       });
