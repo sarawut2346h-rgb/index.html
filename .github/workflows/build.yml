@@ -571,6 +571,22 @@ jobs:
               f.write(html)
           PY_EOF
 
+      - name: Validate JavaScript syntax
+        run: |
+          set -e
+          node --check www/app.js
+          python3 - << 'PY_EOF'
+          import re
+          from pathlib import Path
+          html = Path("www/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>', html, re.I)
+          bridge = next((s for s in scripts if "window.no12SetFullDsp" in s), None)
+          if bridge is None:
+              raise SystemExit("Injected No12 native bridge script was not found")
+          Path("/tmp/no12-native-bridge.js").write_text(bridge, encoding="utf-8")
+          PY_EOF
+          node --check /tmp/no12-native-bridge.js
+
       - name: Initialize Capacitor Android project
         run: |
           set -e
@@ -1479,8 +1495,11 @@ jobs:
                       int totalBass = enabled
                           ? (int) Math.round(Math.min(1200.0, bassVal * 100.0))
                           : 0;
+                      // Keep the full 0–15 dB range when the real DynamicsProcessing
+                      // limiter is available; cap legacy fallback gain to reduce clipping risk.
+                      double boostLimitMb = (Build.VERSION.SDK_INT >= 28 && limiter) ? 15000.0 : 6000.0;
                       int boostMb = enabled
-                          ? (int) Math.round(Math.min(limiter ? 6000.0 : 15000.0, masterBoost * 1000.0))
+                          ? (int) Math.round(Math.min(boostLimitMb, masterBoost * 1000.0))
                           : 0;
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
