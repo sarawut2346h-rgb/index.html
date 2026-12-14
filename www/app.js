@@ -1366,30 +1366,58 @@ renderAdjustmentStatus();
     if($("speakerTestStatus"))$("speakerTestStatus").textContent="สั่งหยุดเสียงแล้ว";
   }
   async function startFrequencySweep(){
-    const requestId=++testGeneration;
     stopAnalyzerTones();
     const generation=testGeneration;
+    let osc=null,gain=null;
     try{
       const ctx=await ensureTestAudio();
       if(generation!==testGeneration)return;
-      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      // Resume again after the async boundary; Android WebView can suspend a
+      // newly-created context even when the button was tapped by the user.
+      if(ctx.state!=="running")await ctx.resume();
+      if(ctx.state!=="running")throw new Error("ระบบเสียงยังไม่พร้อม (AudioContext ไม่ทำงาน)");
+      const nyquist=ctx.sampleRate/2;
+      const maxFrequency=Math.min(16000,nyquist*0.9);
+      if(maxFrequency<=35)throw new Error("อัตราสุ่มเสียงของอุปกรณ์ไม่รองรับช่วงความถี่นี้");
+      const now=ctx.currentTime;
+      const duration=10;
+      osc=ctx.createOscillator();
+      gain=ctx.createGain();
       osc.type="sine";
-      osc.frequency.setValueAtTime(35,ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(Math.min(16000,ctx.sampleRate/2-100),ctx.currentTime+12);
-      gain.gain.setValueAtTime(0,ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(.018,ctx.currentTime+.08);
-      gain.gain.setValueAtTime(.018,ctx.currentTime+11.8);
-      gain.gain.linearRampToValueAtTime(0,ctx.currentTime+12);
-      osc.connect(gain);gain.connect(ctx.destination);
-      testOscillator=osc;testGain=gain;testNodes=[osc,gain];
+      osc.frequency.setValueAtTime(35,now);
+      osc.frequency.exponentialRampToValueAtTime(maxFrequency,now+duration);
+      // The previous 0.018 amplitude was too quiet on many Android outputs.
+      // Keep a conservative level and ramp smoothly to avoid clicks.
+      gain.gain.setValueAtTime(0,now);
+      gain.gain.linearRampToValueAtTime(0.06,now+0.12);
+      gain.gain.setValueAtTime(0.06,now+duration-0.12);
+      gain.gain.linearRampToValueAtTime(0,now+duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      testOscillator=osc;testGain=gain;testPanner=null;testNodes=[osc,gain];
       osc.onended=()=>{
         try{osc.disconnect();gain.disconnect();}catch(_){}
-        if(testOscillator===osc){testOscillator=null;testGain=null;testNodes=[];if($("speakerTestStatus"))$("speakerTestStatus").textContent="Sweep เสร็จแล้ว";if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("startSweepBtn"))$("startSweepBtn").disabled=false;}
+        if(testOscillator===osc){
+          testOscillator=null;testGain=null;testNodes=[];
+          if($("speakerTestStatus"))$("speakerTestStatus").textContent="Sweep เสร็จแล้ว";
+          if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;
+          if($("startSweepBtn"))$("startSweepBtn").disabled=false;
+        }
       };
-      osc.start();osc.stop(ctx.currentTime+12.05);
-      $("startSweepBtn").disabled=true;$("stopAnalyzerToneBtn").disabled=false;
-      $("speakerTestStatus").textContent="กำลังไล่ความถี่ 35 Hz–"+Math.round(Math.min(16000,ctx.sampleRate/2-100))+" Hz";
-    }catch(err){if(generation===testGeneration)stopAnalyzerTones();notify("เริ่ม Sweep ไม่สำเร็จ: "+(err?.message||err));}
+      osc.start(now);
+      osc.stop(now+duration+0.05);
+      if($("startSweepBtn"))$("startSweepBtn").disabled=true;
+      if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=false;
+      if($("speakerTestStatus"))$("speakerTestStatus").textContent="กำลังไล่ความถี่ 35 Hz–"+Math.round(maxFrequency)+" Hz • 10 วินาที";
+    }catch(err){
+      try{if(osc)osc.stop();}catch(_){}
+      try{if(osc)osc.disconnect();if(gain)gain.disconnect();}catch(_){}
+      if(generation===testGeneration)stopAnalyzerTones();
+      const message="เริ่ม Sweep ไม่สำเร็จ: "+(err?.message||"ตรวจสอบระบบเสียง");
+      if($("speakerTestStatus"))$("speakerTestStatus").textContent=message;
+      notify(message);
+      console.warn("[Thanadon] Frequency sweep failed",err);
+    }
   }
   async function startStereoTest(side){
     stopAnalyzerTones();
