@@ -1448,6 +1448,139 @@ renderAdjustmentStatus();
       $("speakerTestStatus").textContent=(side==="left"?"กำลังทดสอบช่องซ้าย":"กำลังทดสอบช่องขวา")+" 440 Hz • สัญญาณ "+(side==="left"?"L เท่านั้น":"R เท่านั้น")+" • Output "+routeChannels+" ช่อง";
     }catch(err){if(generation===testGeneration)stopAnalyzerTones();notify("ทดสอบช่องเสียงไม่สำเร็จ: "+(err?.message||err));}
   }
+  // Advanced measurement tools: relative acoustic measurements through the phone microphone.
+  const responseFrequencies=[40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,12500];
+  let measurementStream=null,measurementContext=null,measurementSource=null,measurementAnalyser=null;
+  let measurementOscillator=null,measurementGain=null,measurementRunId=0,measurementBusy=false;
+  const measurementSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function prepareMeasurement(){
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ctx=new Ctx();
+    try{
+      if(ctx.state!=="running")await ctx.resume();
+      const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
+      analyser.fftSize=8192;analyser.smoothingTimeConstant=0;
+      source.connect(analyser);
+      measurementStream=stream;measurementContext=ctx;measurementSource=source;measurementAnalyser=analyser;
+      return {ctx,analyser};
+    }catch(err){stream.getTracks().forEach(t=>t.stop());try{await ctx.close();}catch(_){}throw err;}
+  }
+  function readMeasurementDb(analyser,frequency){
+    const data=new Float32Array(analyser.frequencyBinCount);
+    analyser.getFloatFrequencyData(data);
+    const rate=measurementContext?.sampleRate||48000;
+    const center=Math.round(frequency*analyser.fftSize/rate);
+    let power=0,count=0;
+    for(let i=Math.max(1,center-1);i<=Math.min(data.length-2,center+1);i++){
+      if(Number.isFinite(data[i])){power+=Math.pow(10,data[i]/10);count++;}
+    }
+    return count?10*Math.log10(Math.max(power/count,1e-12)):-120;
+  }
+  function drawFrequencyResponse(values){
+    const canvas=$("frequencyResponseCanvas");if(!canvas)return;
+    const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.max(320,Math.round(rect.width*dpr)),h=Math.max(180,Math.round(rect.height*dpr));
+    canvas.width=w;canvas.height=h;
+    const c=canvas.getContext("2d");if(!c)return;
+    const left=42,right=12,top=14,bottom=34,pw=w-left-right,ph=h-top-bottom;
+    c.clearRect(0,0,w,h);c.font=(11*dpr)+"px sans-serif";c.lineWidth=1*dpr;
+    for(let n=0;n<=4;n++){const y=top+ph*n/4;c.strokeStyle="rgba(150,165,190,.22)";c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.fillStyle="rgba(180,190,210,.8)";c.fillText((-10*n)+" dB",3*dpr,y+4*dpr);}
+    const min=Math.min(...values.map(v=>v.db)),max=Math.max(...values.map(v=>v.db));
+    const span=Math.max(12,max-min),floor=max-span;
+    const pts=values.map((v,i)=>({x:left+(Math.log10(v.freq/responseFrequencies[0])/Math.log10(responseFrequencies.at(-1)/responseFrequencies[0]))*pw,y:top+ph-(v.db-floor)/span*ph}));
+    c.strokeStyle="rgba(34,211,238,.95)";c.lineWidth=2.5*dpr;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.stroke();
+    c.fillStyle="rgba(255,106,43,.95)";pts.forEach(p=>{c.beginPath();c.arc(p.x,p.y,3*dpr,0,Math.PI*2);c.fill();});
+    [40,100,1000,10000].forEach(f=>{const x=left+(Math.log10(f/40)/Math.log10(12500/40))*pw;c.fillStyle="rgba(180,190,210,.85)";c.fillText(f>=1000?(f/1000)+"k":String(f),x-9*dpr,h-9*dpr);});
+  }
+  async function releaseMeasurement(){
+    const osc=measurementOscillator,gain=measurementGain,source=measurementSource,stream=measurementStream,ctx=measurementContext;
+    measurementOscillator=null;measurementGain=null;measurementSource=null;measurementStream=null;measurementContext=null;measurementAnalyser=null;
+    try{if(gain)gain.gain.setValueAtTime(0,ctx?.currentTime||0);}catch(_){}
+    try{if(osc)osc.stop();}catch(_){}
+    try{if(osc)osc.disconnect();if(gain)gain.disconnect();if(source)source.disconnect();}catch(_){}
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(ctx&&ctx.state!=="closed"){try{await ctx.close();}catch(_){}}
+    measurementBusy=false;
+    if($("stopAdvancedAnalysisBtn"))$("stopAdvancedAnalysisBtn").disabled=true;
+    if($("frequencyResponseBtn"))$("frequencyResponseBtn").disabled=false;
+    if($("thdAnalyzerBtn"))$("thdAnalyzerBtn").disabled=false;
+  }
+  async function stopAdvancedMeasurement(){
+    ++measurementRunId;
+    await releaseMeasurement();
+    if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="หยุดการวิเคราะห์แล้ว";
+    if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="หยุดการวิเคราะห์แล้ว";
+  }
+  async function startFrequencyResponseAnalysis(){
+    if(measurementBusy)return;
+    measurementBusy=true;const run=++measurementRunId;
+    $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
+    $("frequencyResponseStatus").textContent="กำลังขอสิทธิ์ไมโครโฟน…";
+    try{
+      const {ctx,analyser}=await prepareMeasurement();
+      if(run!==measurementRunId)return;
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type="sine";osc.frequency.value=responseFrequencies[0];gain.gain.value=0;
+      osc.connect(gain);gain.connect(ctx.destination);measurementOscillator=osc;measurementGain=gain;
+      osc.start();gain.gain.setTargetAtTime(.025,ctx.currentTime,.04);
+      const results=[];
+      for(const frequency of responseFrequencies){
+        if(run!==measurementRunId)return;
+        osc.frequency.setTargetAtTime(frequency,ctx.currentTime,.025);
+        await measurementSleep(260);
+        if(run!==measurementRunId)return;
+        let total=0;
+        for(let n=0;n<3;n++){total+=readMeasurementDb(analyser,frequency);await measurementSleep(45);}
+        results.push({freq:frequency,db:total/3});
+        $("frequencyResponseStatus").textContent="กำลังวัด "+frequency+" Hz ("+results.length+"/"+responseFrequencies.length+")";
+      }
+      const reference=Math.max(...results.map(x=>x.db));
+      const normalized=results.map(x=>({freq:x.freq,db:x.db-reference}));
+      drawFrequencyResponse(normalized);
+      const low=normalized.filter(x=>x.freq<=160),mid=normalized.filter(x=>x.freq>=400&&x.freq<=2500),high=normalized.filter(x=>x.freq>=4000);
+      const avg=a=>a.length?a.reduce((s,x)=>s+x.db,0)/a.length:0;
+      $("frequencyResponseSummary").textContent="เทียบระดับสูงสุดในรอบนี้: เบส "+avg(low).toFixed(1)+" dB • กลาง "+avg(mid).toFixed(1)+" dB • แหลม "+avg(high).toFixed(1)+" dB (เป็นค่าคร่าว ๆ)";
+      $("frequencyResponseStatus").textContent="วิเคราะห์ครบแล้ว • กราฟปรับฐานเทียบจุดที่ดังสุดเป็น 0 dB";
+    }catch(err){
+      if(run===measurementRunId)$("frequencyResponseStatus").textContent="วิเคราะห์ไม่สำเร็จ: "+(err?.message||"ตรวจสอบไมโครโฟน");
+    }finally{if(run===measurementRunId)await releaseMeasurement();}
+  }
+  async function startThdAnalysis(){
+    if(measurementBusy)return;
+    measurementBusy=true;const run=++measurementRunId;
+    $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
+    $("thdAnalyzerStatus").textContent="กำลังเตรียมไมโครโฟนและโทนทดสอบ…";
+    try{
+      const {ctx,analyser}=await prepareMeasurement();
+      if(run!==measurementRunId)return;
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type="sine";osc.frequency.value=1000;gain.gain.value=.025;
+      osc.connect(gain);gain.connect(ctx.destination);measurementOscillator=osc;measurementGain=gain;osc.start();
+      await measurementSleep(1200);
+      if(run!==measurementRunId)return;
+      const fundamentalDb=readMeasurementDb(analyser,1000);
+      let harmonicPower=0;
+      const harmonicLevels=[];
+      for(let harmonic=2;harmonic<=5;harmonic++){
+        const db=readMeasurementDb(analyser,1000*harmonic);
+        harmonicLevels.push(db);
+        harmonicPower+=Math.pow(10,db/10);
+      }
+      const fundamentalPower=Math.pow(10,fundamentalDb/10);
+      const ratio=Math.sqrt(harmonicPower/Math.max(fundamentalPower,1e-12));
+      const percent=ratio*100;
+      $("thdPercent").textContent=Number.isFinite(percent)?percent.toFixed(2)+" %":"วัดไม่ได้";
+      $("thdFundamental").textContent=fundamentalDb.toFixed(1)+" dBFS";
+      $("thdDetail").textContent="ฮาร์มอนิก 2–5: "+harmonicLevels.map((v,i)=>(i+2)+"× "+v.toFixed(1)+" dBFS").join(" • ")+" | ค่าประเมินจากไมค์ อาจรวมเสียงห้องและการประมวลผลของ Android";
+      $("thdAnalyzerStatus").textContent="ประเมินเสร็จแล้ว • ไม่ใช่ค่า THD มาตรฐาน";
+    }catch(err){
+      if(run===measurementRunId)$("thdAnalyzerStatus").textContent="วัดไม่สำเร็จ: "+(err?.message||"ตรวจสอบไมโครโฟน");
+    }finally{if(run===measurementRunId)await releaseMeasurement();}
+  }
+
   function setupSpeakerAnalyzerTools(){
     $("startSpeakerAnalyzerBtn")?.addEventListener("click",startSpeakerAnalyzer);
     $("stopSpeakerAnalyzerBtn")?.addEventListener("click",stopSpeakerAnalyzer);
@@ -1455,7 +1588,10 @@ renderAdjustmentStatus();
     $("testLeftBtn")?.addEventListener("click",()=>startStereoTest("left"));
     $("testRightBtn")?.addEventListener("click",()=>startStereoTest("right"));
     $("stopAnalyzerToneBtn")?.addEventListener("click",stopAnalyzerTones);
-    document.addEventListener("visibilitychange",()=>{if(document.hidden){stopSpeakerAnalyzer();stopAnalyzerTones();}});
+    $("frequencyResponseBtn")?.addEventListener("click",startFrequencyResponseAnalysis);
+    $("thdAnalyzerBtn")?.addEventListener("click",startThdAnalysis);
+    $("stopAdvancedAnalysisBtn")?.addEventListener("click",stopAdvancedMeasurement);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden){stopSpeakerAnalyzer();stopAnalyzerTones();stopAdvancedMeasurement();}});
   }
 
   function init() {
