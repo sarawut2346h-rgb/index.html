@@ -223,6 +223,22 @@
     d-=arc;if(d<straightH)return{x,y:y+h-r-d};
     d-=straightH;const a=Math.PI+d/r;return{x:x+r+Math.cos(a)*r,y:y+r+Math.sin(a)*r};
   }
+  // CanvasRenderingContext2D.roundRect is missing in some Android WebView builds.
+  // Draw the same rounded path with quadratic curves for broad WebView compatibility.
+  function beatLightRoundRectPath(ctx,x,y,w,h,r){
+    const radius=Math.max(0,Math.min(r,w/2,h/2));
+    ctx.beginPath();
+    ctx.moveTo(x+radius,y);
+    ctx.lineTo(x+w-radius,y);
+    ctx.quadraticCurveTo(x+w,y,x+w,y+radius);
+    ctx.lineTo(x+w,y+h-radius);
+    ctx.quadraticCurveTo(x+w,y+h,x+w-radius,y+h);
+    ctx.lineTo(x+radius,y+h);
+    ctx.quadraticCurveTo(x,y+h,x,y+h-radius);
+    ctx.lineTo(x,y+radius);
+    ctx.quadraticCurveTo(x,y,x+radius,y);
+    ctx.closePath();
+  }
   function drawBeatLight(timestamp){
     beatLightFrame=0;
     if(beatLightMode==="off"||document.hidden)return;
@@ -234,16 +250,21 @@
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):30;beatLightLastTime=timestamp;
-    beatLightPhase=(beatLightPhase+dt*.00016*beatLightSpeed)%1;
-    beatLightFlashPhase=(beatLightFlashPhase+dt*beatLightFlashRate*.006283)%6.283185;
-    beatLightBass+=(beatLightLevel-beatLightBass)*.22;
+    // Advance the animation only while captured audio is present. When playback
+    // stops, the lights settle instead of continuing to run on a timer.
+    beatLightBass+=(beatLightLevel-beatLightBass)*(beatLightLevel>beatLightBass?.42:.16);
+    const audioActive=beatLightBass>.018;
+    if(audioActive){
+      beatLightPhase=(beatLightPhase+dt*.00016*beatLightSpeed)%1;
+      beatLightFlashPhase=(beatLightFlashPhase+dt*beatLightFlashRate*.006283)%6.283185;
+    }
     const flashMix=beatLightFlash/100;
     const strobe=1-flashMix*.72+flashMix*.28*(.5+.5*Math.sin(beatLightFlashPhase));
     const beatPop=1+beatLightBass*flashMix*.7;
     const x=7,y=7,pw=Math.max(10,w-14),ph=Math.max(10,h-14),r=Math.min(24,pw/2,ph/2);
     const pulse=.16+beatLightBass*.84;
     const sizeScale=beatLightSize;
-    const drawRoundRect=()=>{ctx.beginPath();ctx.roundRect(x,y,pw,ph,r);};
+    const drawRoundRect=()=>beatLightRoundRectPath(ctx,x,y,pw,ph,r);
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="pulse"){
       drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=(3+beatLightBass*7)*sizeScale;
@@ -296,9 +317,17 @@
   function updateBeatLightSignal(values,hasSignal){
     const bins=Array.isArray(values)?values:[];
     if(!hasSignal||!bins.length){beatLightLevel=0;return;}
-    const n=Math.max(1,Math.min(6,Math.ceil(bins.length*.18)));
-    let sum=0;for(let i=0;i<n;i++)sum+=Math.max(0,Math.min(100,Number(bins[i])||0));
-    beatLightLevel=Math.min(1,(sum/n)/62);
+    // Weight the low-frequency bins more heavily so the border reacts to bass,
+    // while retaining a little energy from nearby bands for kick/snare impact.
+    const n=Math.max(1,Math.min(10,Math.ceil(bins.length*.22)));
+    let weighted=0,totalWeight=0;
+    for(let i=0;i<n;i++){
+      const weight=1-(i/n)*.42;
+      const value=Math.max(0,Math.min(100,Number(bins[i])||0));
+      weighted+=value*weight;totalWeight+=weight;
+    }
+    const level=totalWeight?weighted/totalWeight:0;
+    beatLightLevel=Math.max(0,Math.min(1,(level-1.5)/54));
   }
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
