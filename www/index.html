@@ -1644,7 +1644,35 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
  .glass-card:has(#preampSlider) .ctrl-item>.rotary-control{--rotary-size:76px!important}
 }
 
-</style>
+
+    /* Scroll performance: temporarily remove expensive blur/shadows while the user scrolls. */
+    @media (max-width: 768px) {
+      body.is-scrolling .glass-card {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        box-shadow: 0 2px 8px rgba(0,0,0,.12) !important;
+      }
+      body.is-scrolling[data-surface="liquid"] .glass-card,
+      body.is-scrolling[data-surface="liquid"] .brand-mark,
+      body.is-scrolling[data-surface="liquid"] .seg-group,
+      body.is-scrolling[data-surface="liquid"] .theme-btn,
+      body.is-scrolling[data-surface="liquid"] .preset-chip,
+      body.is-scrolling[data-surface="liquid"] .band-col,
+      body.is-scrolling[data-surface="liquid"] .stat-box,
+      body.is-scrolling[data-surface="liquid"] .ctrl-item,
+      body.is-scrolling[data-surface="liquid"] .curve-box,
+      body.is-scrolling[data-surface="liquid"] .music-spectrum-box,
+      body.is-scrolling[data-surface="liquid"] .meter-track,
+      body.is-scrolling[data-surface="liquid"] .mini-btn,
+      body.is-scrolling[data-surface="liquid"] .pill-badge {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+      }
+      body.is-scrolling[data-special]::before { animation-play-state: paused !important; }
+      body.is-scrolling .app-page { animation: none !important; }
+    }
+
+  </style>
 </head>
 <body data-theme="flame">
   <div class="app-shell">
