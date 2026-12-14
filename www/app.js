@@ -1004,22 +1004,8 @@ renderAdjustmentStatus();
   }
 
 
-  // Keep mobile scrolling responsive by temporarily disabling costly visual compositing.
-  function setupScrollPerformance() {
-    let settleTimer = 0;
-    const markScrolling = () => {
-      document.body.classList.add("is-scrolling");
-      if (settleTimer) clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
-        document.body.classList.remove("is-scrolling");
-        settleTimer = 0;
-      }, 140);
-    };
-    document.addEventListener("scroll", markScrolling, { passive: true, capture: true });
-  }
 
   function init() {
-    setupScrollPerformance();
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
