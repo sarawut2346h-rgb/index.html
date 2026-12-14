@@ -1254,8 +1254,8 @@ renderAdjustmentStatus();
 
   // Speaker & headphone acoustic tools. Reuse buffers to avoid per-frame allocations.
   let analyzerStream=null, analyzerContext=null, analyzerSource=null, analyzerNode=null, analyzerFrame=0;
-  let analyzerMicBusy=false, analyzerRmsBuffer=null, analyzerFreqBuffer=null;
-  let testAudioContext=null, testOscillator=null, testGain=null, testPanner=null, testStopTimer=null;
+  let analyzerMicBusy=false, analyzerRmsBuffer=null, analyzerFreqBuffer=null, analyzerGeneration=0;
+  let testAudioContext=null, testOscillator=null, testGain=null, testPanner=null, testNodes=[], testGeneration=0;
   const analyzerFmt = value => Number.isFinite(value) ? value.toFixed(1) : "—";
   function updateAnalyzerMeter(){
     if(!analyzerNode||!analyzerContext)return;
@@ -1282,38 +1282,51 @@ renderAdjustmentStatus();
   async function startSpeakerAnalyzer(){
     if(analyzerMicBusy||analyzerStream)return;
     analyzerMicBusy=true;
+    const requestId=++analyzerGeneration;
     const status=$("speakerAnalyzerStatus");
     if(status)status.textContent="กำลังขออนุญาตไมโครโฟน…";
     try{
       if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
-      analyzerStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+      // Keep constraints minimal: some Android WebViews reject channelCount and
+      // advanced processing flags even when microphone permission is available.
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(requestId!==analyzerGeneration){stream.getTracks().forEach(t=>t.stop());return;}
+      analyzerStream=stream;
       const Ctx=window.AudioContext||window.webkitAudioContext;
-      analyzerContext=new Ctx();
-      if(analyzerContext.state==="suspended")await analyzerContext.resume();
-      analyzerSource=analyzerContext.createMediaStreamSource(analyzerStream);
-      analyzerNode=analyzerContext.createAnalyser();
-      analyzerNode.fftSize=4096;analyzerNode.smoothingTimeConstant=.78;
+      if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
+      const ctx=new Ctx();
+      analyzerContext=ctx;
+      if(ctx.state==="suspended")await ctx.resume();
+      if(requestId!==analyzerGeneration)throw new Error("ยกเลิกการวิเคราะห์แล้ว");
+      analyzerSource=ctx.createMediaStreamSource(stream);
+      analyzerNode=ctx.createAnalyser();
+      analyzerNode.fftSize=2048;
+      analyzerNode.smoothingTimeConstant=.65;
       analyzerRmsBuffer=new Float32Array(analyzerNode.fftSize);
       analyzerFreqBuffer=new Float32Array(analyzerNode.frequencyBinCount);
       analyzerSource.connect(analyzerNode);
-      $("startSpeakerAnalyzerBtn").disabled=true;
-      $("stopSpeakerAnalyzerBtn").disabled=false;
+      if($("startSpeakerAnalyzerBtn"))$("startSpeakerAnalyzerBtn").disabled=true;
+      if($("stopSpeakerAnalyzerBtn"))$("stopSpeakerAnalyzerBtn").disabled=false;
       if(status)status.textContent="เปิดไมค์แล้ว • วางมือถือห่างลำโพงประมาณ 30–50 ซม.";
       updateAnalyzerMeter();
     }catch(err){
       if(analyzerStream)analyzerStream.getTracks().forEach(t=>t.stop());
       analyzerStream=null;analyzerSource=null;analyzerNode=null;analyzerRmsBuffer=null;analyzerFreqBuffer=null;
       if(analyzerContext){try{await analyzerContext.close();}catch(_){}analyzerContext=null;}
-      if(status)status.textContent="เปิดตัววิเคราะห์ไม่ได้: "+(err?.message||"ตรวจสอบสิทธิ์ไมโครโฟน");
+      if(status&&requestId===analyzerGeneration)status.textContent="เปิดตัววิเคราะห์ไม่ได้: "+(err?.message||"ตรวจสอบสิทธิ์ไมโครโฟน");
       console.warn("[Thanadon] Speaker analyzer failed",err);
     }finally{analyzerMicBusy=false;}
   }
   async function stopSpeakerAnalyzer(){
-    if(analyzerFrame)cancelAnimationFrame(analyzerFrame);analyzerFrame=0;
-    if(analyzerSource){try{analyzerSource.disconnect();}catch(_){}}
-    if(analyzerStream)analyzerStream.getTracks().forEach(t=>t.stop());
-    if(analyzerContext){try{await analyzerContext.close();}catch(_){}}
-    analyzerStream=null;analyzerContext=null;analyzerSource=null;analyzerNode=null;analyzerRmsBuffer=null;analyzerFreqBuffer=null;
+    ++analyzerGeneration;
+    if(analyzerFrame)cancelAnimationFrame(analyzerFrame);
+    analyzerFrame=0;
+    const source=analyzerSource,stream=analyzerStream,ctx=analyzerContext;
+    analyzerSource=null;analyzerStream=null;analyzerContext=null;analyzerNode=null;
+    analyzerRmsBuffer=null;analyzerFreqBuffer=null;
+    if(source){try{source.disconnect();}catch(_){}}
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(ctx&&ctx.state!=="closed"){try{await ctx.close();}catch(_){}}
     if($("startSpeakerAnalyzerBtn"))$("startSpeakerAnalyzerBtn").disabled=false;
     if($("stopSpeakerAnalyzerBtn"))$("stopSpeakerAnalyzerBtn").disabled=true;
     if($("speakerAnalyzerStatus"))$("speakerAnalyzerStatus").textContent="ปิดไมโครโฟนวิเคราะห์แล้ว";
@@ -1321,68 +1334,87 @@ renderAdjustmentStatus();
     if($("analyzerLevelBar"))$("analyzerLevelBar").style.width="0%";
   }
   async function ensureTestAudio(){
-    if(testAudioContext&&testAudioContext.state!=="closed")return testAudioContext;
+    if(testAudioContext&&testAudioContext.state!=="closed"){
+      if(testAudioContext.state==="suspended")await testAudioContext.resume();
+      return testAudioContext;
+    }
     const Ctx=window.AudioContext||window.webkitAudioContext;
     if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
-    testAudioContext=new Ctx({latencyHint:"interactive"});
-    if(testAudioContext.state==="suspended")await testAudioContext.resume();
-    return testAudioContext;
+    const ctx=new Ctx();
+    testAudioContext=ctx;
+    if(ctx.state==="suspended")await ctx.resume();
+    return ctx;
   }
   function stopAnalyzerTones(){
-    if(testStopTimer){clearTimeout(testStopTimer);testStopTimer=null;}
-    const ctx=testAudioContext, now=ctx&&!ctx.closed?ctx.currentTime:0;
-    if(testGain&&ctx){
-      try{testGain.gain.cancelScheduledValues(now);testGain.gain.setTargetAtTime(0,now,.012);}catch(_){}
+    ++testGeneration;
+    const nodes=testNodes.slice();
+    const osc=testOscillator;
+    testNodes=[];testOscillator=null;testGain=null;testPanner=null;
+    // Set gain to zero synchronously, then stop every source immediately.
+    for(const node of nodes){
+      try{
+        if(node&&node.gain){node.gain.cancelScheduledValues(0);node.gain.value=0;}
+        if(node&&typeof node.stop==="function")node.stop();
+      }catch(_){}
     }
-    const oldOsc=testOscillator,oldGain=testGain,oldPanner=testPanner;
-    testOscillator=null;testGain=null;testPanner=null;
-    if(oldOsc){try{oldOsc.stop(now+.06);}catch(_){}}
-    testStopTimer=setTimeout(()=>{
-      try{oldOsc?.disconnect();}catch(_){}
-      try{oldGain?.disconnect();}catch(_){}
-      try{oldPanner?.disconnect();}catch(_){}
-      testStopTimer=null;
-    },100);
+    // Disconnect regardless of whether onended fires (some WebViews delay it).
+    for(const node of nodes){try{node.disconnect();}catch(_){}}
     if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;
     if($("startSweepBtn"))$("startSweepBtn").disabled=false;
     if($("testLeftBtn"))$("testLeftBtn").disabled=false;
     if($("testRightBtn"))$("testRightBtn").disabled=false;
-    if($("speakerTestStatus"))$("speakerTestStatus").textContent="หยุดเสียงทดสอบแล้ว";
+    if($("speakerTestStatus"))$("speakerTestStatus").textContent="สั่งหยุดเสียงแล้ว";
   }
   async function startFrequencySweep(){
+    const requestId=++testGeneration;
+    stopAnalyzerTones();
+    const generation=testGeneration;
     try{
-      stopAnalyzerTones();
       const ctx=await ensureTestAudio();
+      if(generation!==testGeneration)return;
       const osc=ctx.createOscillator(),gain=ctx.createGain();
-      osc.type="sine";osc.frequency.setValueAtTime(35,ctx.currentTime);
+      osc.type="sine";
+      osc.frequency.setValueAtTime(35,ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(Math.min(16000,ctx.sampleRate/2-100),ctx.currentTime+12);
-      gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.025,ctx.currentTime+.08);
-      gain.gain.setValueAtTime(.025,ctx.currentTime+11.8);gain.gain.linearRampToValueAtTime(0,ctx.currentTime+12);
+      gain.gain.setValueAtTime(0,ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(.018,ctx.currentTime+.08);
+      gain.gain.setValueAtTime(.018,ctx.currentTime+11.8);
+      gain.gain.linearRampToValueAtTime(0,ctx.currentTime+12);
       osc.connect(gain);gain.connect(ctx.destination);
-      testOscillator=osc;testGain=gain;
-      osc.onended=()=>{if(testOscillator===osc){testOscillator=null;testGain=null;try{gain.disconnect();}catch(_){}if($("speakerTestStatus"))$("speakerTestStatus").textContent="Sweep เสร็จแล้ว";if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("startSweepBtn"))$("startSweepBtn").disabled=false;}};
+      testOscillator=osc;testGain=gain;testNodes=[osc,gain];
+      osc.onended=()=>{
+        try{osc.disconnect();gain.disconnect();}catch(_){}
+        if(testOscillator===osc){testOscillator=null;testGain=null;testNodes=[];if($("speakerTestStatus"))$("speakerTestStatus").textContent="Sweep เสร็จแล้ว";if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("startSweepBtn"))$("startSweepBtn").disabled=false;}
+      };
       osc.start();osc.stop(ctx.currentTime+12.05);
       $("startSweepBtn").disabled=true;$("stopAnalyzerToneBtn").disabled=false;
-      $("speakerTestStatus").textContent="กำลังไล่ความถี่ 35 Hz–"+Math.round(Math.min(16000,ctx.sampleRate/2-100))+" Hz • ลดเสียงก่อนเริ่ม";
-    }catch(err){stopAnalyzerTones();notify("เริ่ม Sweep ไม่สำเร็จ: "+(err?.message||err));}
+      $("speakerTestStatus").textContent="กำลังไล่ความถี่ 35 Hz–"+Math.round(Math.min(16000,ctx.sampleRate/2-100))+" Hz";
+    }catch(err){if(generation===testGeneration)stopAnalyzerTones();notify("เริ่ม Sweep ไม่สำเร็จ: "+(err?.message||err));}
   }
   async function startStereoTest(side){
+    stopAnalyzerTones();
+    const generation=testGeneration;
     try{
-      stopAnalyzerTones();
       const ctx=await ensureTestAudio();
-      if(typeof ctx.createStereoPanner!=="function")throw new Error("อุปกรณ์ไม่รองรับการแยกเสียงสเตอริโอ");
-      const osc=ctx.createOscillator(),gain=ctx.createGain(),panner=ctx.createStereoPanner();
-      panner.channelCount=2;panner.channelCountMode="explicit";panner.channelInterpretation="speakers";
-      panner.pan.setValueAtTime(side==="left"?-1:1,ctx.currentTime);
+      if(generation!==testGeneration)return;
+      if(typeof ctx.createChannelMerger!=="function")throw new Error("อุปกรณ์ไม่รองรับเอาต์พุตสเตอริโอ");
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),merger=ctx.createChannelMerger(2);
+      merger.channelCount=2;merger.channelCountMode="explicit";merger.channelInterpretation="speakers";
       osc.type="sine";osc.frequency.value=440;
-      gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.025,ctx.currentTime+.06);
-      osc.connect(gain);gain.connect(panner);panner.connect(ctx.destination);
-      testOscillator=osc;testGain=gain;testPanner=panner;
-      osc.onended=()=>{if(testOscillator===osc){testOscillator=null;testGain=null;testPanner=null;try{gain.disconnect();panner.disconnect();}catch(_){}if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("testLeftBtn"))$("testLeftBtn").disabled=false;if($("testRightBtn"))$("testRightBtn").disabled=false;}};
+      gain.gain.setValueAtTime(.018,ctx.currentTime);
+      osc.connect(gain);
+      // Feed only the requested channel; the other merger input remains silent.
+      gain.connect(merger,0,side==="left"?0:1);
+      merger.connect(ctx.destination);
+      testOscillator=osc;testGain=gain;testPanner=merger;testNodes=[osc,gain,merger];
+      osc.onended=()=>{
+        try{osc.disconnect();gain.disconnect();merger.disconnect();}catch(_){}
+        if(testOscillator===osc){testOscillator=null;testGain=null;testPanner=null;testNodes=[];if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("testLeftBtn"))$("testLeftBtn").disabled=false;if($("testRightBtn"))$("testRightBtn").disabled=false;}
+      };
       osc.start();
       $("testLeftBtn").disabled=true;$("testRightBtn").disabled=true;$("stopAnalyzerToneBtn").disabled=false;
-      $("speakerTestStatus").textContent=side==="left"?"กำลังทดสอบช่องซ้าย 440 Hz • ควรได้ยินเฉพาะซ้าย":"กำลังทดสอบช่องขวา 440 Hz • ควรได้ยินเฉพาะขวา";
-    }catch(err){stopAnalyzerTones();notify("ทดสอบช่องเสียงไม่สำเร็จ: "+(err?.message||err));}
+      $("speakerTestStatus").textContent=side==="left"?"กำลังทดสอบช่องซ้าย 440 Hz • ส่งสัญญาณเฉพาะช่อง L":"กำลังทดสอบช่องขวา 440 Hz • ส่งสัญญาณเฉพาะช่อง R";
+    }catch(err){if(generation===testGeneration)stopAnalyzerTones();notify("ทดสอบช่องเสียงไม่สำเร็จ: "+(err?.message||err));}
   }
   function setupSpeakerAnalyzerTools(){
     $("startSpeakerAnalyzerBtn")?.addEventListener("click",startSpeakerAnalyzer);
