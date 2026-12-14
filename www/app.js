@@ -252,7 +252,7 @@
     const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):30;beatLightLastTime=timestamp;
     // Advance the animation only while captured audio is present. When playback
     // stops, the lights settle instead of continuing to run on a timer.
-    beatLightBass+=(beatLightLevel-beatLightBass)*(beatLightLevel>beatLightBass?.42:.16);
+    beatLightBass+=(beatLightLevel-beatLightBass)*(beatLightLevel > beatLightBass ? 0.42 : 0.16);
     const audioActive=beatLightBass>.018;
     if(audioActive){
       beatLightPhase=(beatLightPhase+dt*.00016*beatLightSpeed)%1;
