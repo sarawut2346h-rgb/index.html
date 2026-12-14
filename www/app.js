@@ -1019,6 +1019,7 @@ renderAdjustmentStatus();
   }
 
   function init() {
+    setupScrollPerformance();
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
