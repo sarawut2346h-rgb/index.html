@@ -1252,35 +1252,31 @@ renderAdjustmentStatus();
 
 
 
-  // Speaker & headphone acoustic tools. Microphone readings are relative unless calibrated.
+  // Speaker & headphone acoustic tools. Reuse buffers to avoid per-frame allocations.
   let analyzerStream=null, analyzerContext=null, analyzerSource=null, analyzerNode=null, analyzerFrame=0;
-  let analyzerMicBusy=false, analyzerSignalSeen=false, analyzerSweepOsc=null, analyzerSweepGain=null, analyzerSweepTimer=null, stereoTestOsc=null, stereoTestGain=null;
+  let analyzerMicBusy=false, analyzerRmsBuffer=null, analyzerFreqBuffer=null;
+  let testAudioContext=null, testOscillator=null, testGain=null, testPanner=null, testStopTimer=null;
   const analyzerFmt = value => Number.isFinite(value) ? value.toFixed(1) : "—";
   function updateAnalyzerMeter(){
     if(!analyzerNode||!analyzerContext)return;
-    const bins=new Float32Array(analyzerNode.frequencyBinCount);
-    const wave=new Float32Array(analyzerNode.fftSize);
-    analyzerNode.getFloatFrequencyData(bins);
-    analyzerNode.getFloatTimeDomainData(wave);
-    let sum=0;for(let i=0;i<wave.length;i++)sum+=wave[i]*wave[i];
-    const rms=Math.sqrt(sum/wave.length);
+    analyzerNode.getFloatFrequencyData(analyzerFreqBuffer);
+    analyzerNode.getFloatTimeDomainData(analyzerRmsBuffer);
+    let sum=0;for(let i=0;i<analyzerRmsBuffer.length;i++)sum+=analyzerRmsBuffer[i]*analyzerRmsBuffer[i];
+    const rms=Math.sqrt(sum/analyzerRmsBuffer.length);
     const dbfs=rms>0?20*Math.log10(rms):-120;
     const nyquist=analyzerContext.sampleRate/2;
     const bandDb=(lo,hi)=>{
-      const start=Math.max(1,Math.floor(lo/nyquist*bins.length));
-      const end=Math.min(bins.length-1,Math.ceil(hi/nyquist*bins.length));
+      const start=Math.max(1,Math.floor(lo/nyquist*analyzerFreqBuffer.length));
+      const end=Math.min(analyzerFreqBuffer.length-1,Math.ceil(hi/nyquist*analyzerFreqBuffer.length));
       let power=0,count=0;
-      for(let i=start;i<=end;i++){const db=bins[i];if(Number.isFinite(db)&&db>-120){power+=Math.pow(10,db/10);count++;}}
+      for(let i=start;i<=end;i++){const db=analyzerFreqBuffer[i];if(Number.isFinite(db)&&db>-120){power+=Math.pow(10,db/10);count++;}}
       return count?10*Math.log10(power/count):-120;
     };
-    const bass=bandDb(30,250),mid=bandDb(250,4000),treble=bandDb(4000,16000);
     const set=(id,value)=>{const el=$(id);if(el)el.textContent=analyzerFmt(value)+" dBFS";};
-    set("analyzerRms",dbfs);set("analyzerBass",bass);set("analyzerMid",mid);set("analyzerTreble",treble);
+    set("analyzerRms",dbfs);set("analyzerBass",bandDb(30,250));set("analyzerMid",bandDb(250,4000));set("analyzerTreble",bandDb(4000,Math.min(16000,nyquist)));
     const level=$("analyzerLevelBar");if(level)level.style.width=Math.max(0,Math.min(100,(dbfs+90)/90*100))+"%";
     const status=$("speakerAnalyzerStatus");
-    const active=dbfs>-75;
-    if(status)status.textContent=active?"กำลังวิเคราะห์เสียงจากไมโครโฟน":"เปิดไมค์แล้ว • รอรับเสียง";
-    analyzerSignalSeen=analyzerSignalSeen||active;
+    if(status)status.textContent=dbfs>-75?"กำลังวิเคราะห์เสียงจากไมโครโฟน":"เปิดไมค์แล้ว • รอรับเสียง";
     analyzerFrame=requestAnimationFrame(updateAnalyzerMeter);
   }
   async function startSpeakerAnalyzer(){
@@ -1290,22 +1286,24 @@ renderAdjustmentStatus();
     if(status)status.textContent="กำลังขออนุญาตไมโครโฟน…";
     try{
       if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
-      analyzerStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      analyzerStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
       const Ctx=window.AudioContext||window.webkitAudioContext;
       analyzerContext=new Ctx();
       if(analyzerContext.state==="suspended")await analyzerContext.resume();
       analyzerSource=analyzerContext.createMediaStreamSource(analyzerStream);
       analyzerNode=analyzerContext.createAnalyser();
-      analyzerNode.fftSize=8192;analyzerNode.smoothingTimeConstant=.72;
+      analyzerNode.fftSize=4096;analyzerNode.smoothingTimeConstant=.78;
+      analyzerRmsBuffer=new Float32Array(analyzerNode.fftSize);
+      analyzerFreqBuffer=new Float32Array(analyzerNode.frequencyBinCount);
       analyzerSource.connect(analyzerNode);
-      analyzerSignalSeen=false;
       $("startSpeakerAnalyzerBtn").disabled=true;
       $("stopSpeakerAnalyzerBtn").disabled=false;
       if(status)status.textContent="เปิดไมค์แล้ว • วางมือถือห่างลำโพงประมาณ 30–50 ซม.";
       updateAnalyzerMeter();
     }catch(err){
       if(analyzerStream)analyzerStream.getTracks().forEach(t=>t.stop());
-      analyzerStream=null;analyzerSource=null;analyzerNode=null;
+      analyzerStream=null;analyzerSource=null;analyzerNode=null;analyzerRmsBuffer=null;analyzerFreqBuffer=null;
+      if(analyzerContext){try{await analyzerContext.close();}catch(_){}analyzerContext=null;}
       if(status)status.textContent="เปิดตัววิเคราะห์ไม่ได้: "+(err?.message||"ตรวจสอบสิทธิ์ไมโครโฟน");
       console.warn("[Thanadon] Speaker analyzer failed",err);
     }finally{analyzerMicBusy=false;}
@@ -1315,19 +1313,36 @@ renderAdjustmentStatus();
     if(analyzerSource){try{analyzerSource.disconnect();}catch(_){}}
     if(analyzerStream)analyzerStream.getTracks().forEach(t=>t.stop());
     if(analyzerContext){try{await analyzerContext.close();}catch(_){}}
-    analyzerStream=null;analyzerContext=null;analyzerSource=null;analyzerNode=null;
+    analyzerStream=null;analyzerContext=null;analyzerSource=null;analyzerNode=null;analyzerRmsBuffer=null;analyzerFreqBuffer=null;
     if($("startSpeakerAnalyzerBtn"))$("startSpeakerAnalyzerBtn").disabled=false;
     if($("stopSpeakerAnalyzerBtn"))$("stopSpeakerAnalyzerBtn").disabled=true;
     if($("speakerAnalyzerStatus"))$("speakerAnalyzerStatus").textContent="ปิดไมโครโฟนวิเคราะห์แล้ว";
     ["analyzerRms","analyzerBass","analyzerMid","analyzerTreble"].forEach(id=>{if($(id))$(id).textContent="— dBFS";});
     if($("analyzerLevelBar"))$("analyzerLevelBar").style.width="0%";
   }
+  async function ensureTestAudio(){
+    if(testAudioContext&&testAudioContext.state!=="closed")return testAudioContext;
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
+    testAudioContext=new Ctx({latencyHint:"interactive"});
+    if(testAudioContext.state==="suspended")await testAudioContext.resume();
+    return testAudioContext;
+  }
   function stopAnalyzerTones(){
-    if(analyzerSweepTimer){clearTimeout(analyzerSweepTimer);analyzerSweepTimer=null;}
-    if(analyzerSweepOsc){try{analyzerSweepOsc.stop();}catch(_){}analyzerSweepOsc=null;}
-    if(analyzerSweepGain){try{analyzerSweepGain.disconnect();}catch(_){}analyzerSweepGain=null;}
-    if(stereoTestOsc){try{stereoTestOsc.stop();}catch(_){}stereoTestOsc=null;}
-    if(stereoTestGain){try{stereoTestGain.disconnect();}catch(_){}stereoTestGain=null;}
+    if(testStopTimer){clearTimeout(testStopTimer);testStopTimer=null;}
+    const ctx=testAudioContext, now=ctx&&!ctx.closed?ctx.currentTime:0;
+    if(testGain&&ctx){
+      try{testGain.gain.cancelScheduledValues(now);testGain.gain.setTargetAtTime(0,now,.012);}catch(_){}
+    }
+    const oldOsc=testOscillator,oldGain=testGain,oldPanner=testPanner;
+    testOscillator=null;testGain=null;testPanner=null;
+    if(oldOsc){try{oldOsc.stop(now+.06);}catch(_){}}
+    testStopTimer=setTimeout(()=>{
+      try{oldOsc?.disconnect();}catch(_){}
+      try{oldGain?.disconnect();}catch(_){}
+      try{oldPanner?.disconnect();}catch(_){}
+      testStopTimer=null;
+    },100);
     if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;
     if($("startSweepBtn"))$("startSweepBtn").disabled=false;
     if($("testLeftBtn"))$("testLeftBtn").disabled=false;
@@ -1337,30 +1352,36 @@ renderAdjustmentStatus();
   async function startFrequencySweep(){
     try{
       stopAnalyzerTones();
-      const ctx=ensureAudio();if(ctx.state==="suspended")await ctx.resume();
-      analyzerSweepOsc=ctx.createOscillator();analyzerSweepGain=ctx.createGain();
-      analyzerSweepOsc.type="sine";analyzerSweepOsc.frequency.setValueAtTime(35,ctx.currentTime);
-      analyzerSweepOsc.frequency.exponentialRampToValueAtTime(16000,ctx.currentTime+12);
-      analyzerSweepGain.gain.value=.035;
-      analyzerSweepOsc.connect(analyzerSweepGain);analyzerSweepGain.connect(nodes.input);
-      analyzerSweepOsc.onended=()=>{analyzerSweepOsc=null;analyzerSweepGain=null;stopAnalyzerTones();if($("speakerTestStatus"))$("speakerTestStatus").textContent="Sweep 35 Hz–16 kHz เสร็จแล้ว";};
-      analyzerSweepOsc.start();analyzerSweepOsc.stop(ctx.currentTime+12.1);
+      const ctx=await ensureTestAudio();
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type="sine";osc.frequency.setValueAtTime(35,ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(Math.min(16000,ctx.sampleRate/2-100),ctx.currentTime+12);
+      gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.025,ctx.currentTime+.08);
+      gain.gain.setValueAtTime(.025,ctx.currentTime+11.8);gain.gain.linearRampToValueAtTime(0,ctx.currentTime+12);
+      osc.connect(gain);gain.connect(ctx.destination);
+      testOscillator=osc;testGain=gain;
+      osc.onended=()=>{if(testOscillator===osc){testOscillator=null;testGain=null;try{gain.disconnect();}catch(_){}if($("speakerTestStatus"))$("speakerTestStatus").textContent="Sweep เสร็จแล้ว";if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("startSweepBtn"))$("startSweepBtn").disabled=false;}};
+      osc.start();osc.stop(ctx.currentTime+12.05);
       $("startSweepBtn").disabled=true;$("stopAnalyzerToneBtn").disabled=false;
-      $("speakerTestStatus").textContent="กำลังไล่ความถี่ 35 Hz–16 kHz • ลดเสียงก่อนเริ่ม";
-    }catch(err){notify("เริ่ม Sweep ไม่สำเร็จ: "+(err?.message||err));}
+      $("speakerTestStatus").textContent="กำลังไล่ความถี่ 35 Hz–"+Math.round(Math.min(16000,ctx.sampleRate/2-100))+" Hz • ลดเสียงก่อนเริ่ม";
+    }catch(err){stopAnalyzerTones();notify("เริ่ม Sweep ไม่สำเร็จ: "+(err?.message||err));}
   }
   async function startStereoTest(side){
     try{
       stopAnalyzerTones();
-      const ctx=ensureAudio();if(ctx.state==="suspended")await ctx.resume();
-      const panner=ctx.createStereoPanner();panner.pan.value=side==="left"?-1:1;
-      stereoTestOsc=ctx.createOscillator();stereoTestGain=ctx.createGain();
-      stereoTestOsc.type="sine";stereoTestOsc.frequency.value=440;stereoTestGain.gain.value=.035;
-      stereoTestOsc.connect(stereoTestGain);stereoTestGain.connect(panner);panner.connect(nodes.input);
-      stereoTestOsc.start();stereoTestOsc.onended=()=>{try{panner.disconnect();}catch(_){}};
+      const ctx=await ensureTestAudio();
+      if(typeof ctx.createStereoPanner!=="function")throw new Error("อุปกรณ์ไม่รองรับการแยกเสียงสเตอริโอ");
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),panner=ctx.createStereoPanner();
+      panner.pan.setValueAtTime(side==="left"?-1:1,ctx.currentTime);
+      osc.type="sine";osc.frequency.value=440;
+      gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.025,ctx.currentTime+.06);
+      osc.connect(gain);gain.connect(panner);panner.connect(ctx.destination);
+      testOscillator=osc;testGain=gain;testPanner=panner;
+      osc.onended=()=>{if(testOscillator===osc){testOscillator=null;testGain=null;testPanner=null;try{gain.disconnect();panner.disconnect();}catch(_){}if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("testLeftBtn"))$("testLeftBtn").disabled=false;if($("testRightBtn"))$("testRightBtn").disabled=false;}};
+      osc.start();
       $("testLeftBtn").disabled=true;$("testRightBtn").disabled=true;$("stopAnalyzerToneBtn").disabled=false;
-      $("speakerTestStatus").textContent=side==="left"?"กำลังทดสอบช่องซ้าย 440 Hz":"กำลังทดสอบช่องขวา 440 Hz";
-    }catch(err){notify("ทดสอบช่องเสียงไม่สำเร็จ: "+(err?.message||err));}
+      $("speakerTestStatus").textContent=side==="left"?"กำลังทดสอบช่องซ้าย 440 Hz • ควรได้ยินเฉพาะซ้าย":"กำลังทดสอบช่องขวา 440 Hz • ควรได้ยินเฉพาะขวา";
+    }catch(err){stopAnalyzerTones();notify("ทดสอบช่องเสียงไม่สำเร็จ: "+(err?.message||err));}
   }
   function setupSpeakerAnalyzerTools(){
     $("startSpeakerAnalyzerBtn")?.addEventListener("click",startSpeakerAnalyzer);
