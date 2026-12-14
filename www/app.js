@@ -189,6 +189,7 @@
   function beatLightColor(position){
     const colors=beatLightColors;
     const phase=((position%1)+1)%1;
+    if(beatLightAutoColorMode==="manual") return beatLightSelectedColor;
     if(beatLightAutoColorMode==="cycle") return colors[Math.floor((beatLightPhase*8)%colors.length)];
     if(beatLightAutoColorMode==="random"){
       const step=Math.floor(beatLightPhase*18);
@@ -303,7 +304,7 @@
   function setupBeatLightControls(){
     const autoPicker=$("beatLightAutoColorPicker");
     if(autoPicker){
-      const allowed=["spectrum","cycle","random","duo"];
+      const allowed=["spectrum","cycle","random","duo","manual"];
       const savedMode=(()=>{try{return localStorage.getItem("no12-beatLightAutoColorMode");}catch(_){return null;}})();
       if(allowed.includes(savedMode))beatLightAutoColorMode=savedMode;
       const paintAuto=()=>autoPicker.querySelectorAll("[data-auto-color]").forEach(button=>{
@@ -333,8 +334,10 @@
       picker.addEventListener("click",event=>{
         const button=event.target.closest("[data-beat-color]");if(!button)return;
         beatLightSelectedColor=button.dataset.beatColor;
-        try{localStorage.setItem("no12-beatLightColor",beatLightSelectedColor);}catch(_){}
+        beatLightAutoColorMode="manual";
+        try{localStorage.setItem("no12-beatLightColor",beatLightSelectedColor);localStorage.setItem("no12-beatLightAutoColorMode","manual");}catch(_){}
         paint();
+        autoPicker?.querySelectorAll("[data-auto-color]").forEach(item=>item.classList.remove("active"));
       });
       paint();
     }
