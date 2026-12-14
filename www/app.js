@@ -1397,23 +1397,27 @@ renderAdjustmentStatus();
     try{
       const ctx=await ensureTestAudio();
       if(generation!==testGeneration)return;
-      if(typeof ctx.createChannelMerger!=="function")throw new Error("อุปกรณ์ไม่รองรับเอาต์พุตสเตอริโอ");
-      const osc=ctx.createOscillator(),gain=ctx.createGain(),merger=ctx.createChannelMerger(2);
-      merger.channelCount=2;merger.channelCountMode="explicit";merger.channelInterpretation="speakers";
-      osc.type="sine";osc.frequency.value=440;
-      gain.gain.setValueAtTime(.018,ctx.currentTime);
-      osc.connect(gain);
-      // Feed only the requested channel; the other merger input remains silent.
-      gain.connect(merger,0,side==="left"?0:1);
-      merger.connect(ctx.destination);
-      testOscillator=osc;testGain=gain;testPanner=merger;testNodes=[osc,gain,merger];
-      osc.onended=()=>{
-        try{osc.disconnect();gain.disconnect();merger.disconnect();}catch(_){}
-        if(testOscillator===osc){testOscillator=null;testGain=null;testPanner=null;testNodes=[];if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("testLeftBtn"))$("testLeftBtn").disabled=false;if($("testRightBtn"))$("testRightBtn").disabled=false;}
+      // Ask Android/WebView for a two-channel destination where the route permits it.
+      try{ctx.destination.channelCount=2;ctx.destination.channelCountMode="explicit";ctx.destination.channelInterpretation="speakers";}catch(_){}
+      // A real 2-channel AudioBuffer is more reliable than relying on a
+      // ChannelMerger whose channelCount behavior differs across WebViews.
+      const frameCount=ctx.sampleRate;
+      const buffer=ctx.createBuffer(2,frameCount,ctx.sampleRate);
+      const activeChannel=side==="left"?0:1;
+      const channelData=buffer.getChannelData(activeChannel);
+      for(let i=0;i<frameCount;i++)channelData[i]=Math.sin(2*Math.PI*440*i/ctx.sampleRate)*.035;
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;source.loop=true;
+      source.connect(ctx.destination);
+      testOscillator=source;testGain=null;testPanner=null;testNodes=[source];
+      source.onended=()=>{
+        try{source.disconnect();}catch(_){}
+        if(testOscillator===source){testOscillator=null;testNodes=[];if($("stopAnalyzerToneBtn"))$("stopAnalyzerToneBtn").disabled=true;if($("testLeftBtn"))$("testLeftBtn").disabled=false;if($("testRightBtn"))$("testRightBtn").disabled=false;}
       };
-      osc.start();
+      source.start();
       $("testLeftBtn").disabled=true;$("testRightBtn").disabled=true;$("stopAnalyzerToneBtn").disabled=false;
-      $("speakerTestStatus").textContent=side==="left"?"กำลังทดสอบช่องซ้าย 440 Hz • ส่งสัญญาณเฉพาะช่อง L":"กำลังทดสอบช่องขวา 440 Hz • ส่งสัญญาณเฉพาะช่อง R";
+      const routeChannels=ctx.destination.channelCount;
+      $("speakerTestStatus").textContent=(side==="left"?"กำลังทดสอบช่องซ้าย":"กำลังทดสอบช่องขวา")+" 440 Hz • สัญญาณ "+(side==="left"?"L เท่านั้น":"R เท่านั้น")+" • Output "+routeChannels+" ช่อง";
     }catch(err){if(generation===testGeneration)stopAnalyzerTones();notify("ทดสอบช่องเสียงไม่สำเร็จ: "+(err?.message||err));}
   }
   function setupSpeakerAnalyzerTools(){
