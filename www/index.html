@@ -938,6 +938,36 @@
     #nowPlayingCard .mini-btn.accent{background:linear-gradient(110deg,var(--np-accent),var(--np-accent-2));border-color:transparent}
     #nowPlayingPermissionBtn[hidden]{display:none!important}
     @media(max-width:420px){.now-playing-row{padding:12px;gap:11px}.now-playing-art{width:62px;height:62px;flex-basis:62px;border-radius:15px}.now-playing-title{font-size:14px}.now-playing-sub{font-size:11px}}
+    
+    /* Now Playing premium enlargement */
+    #nowPlayingCard{padding:20px 20px 18px;border-radius:26px}
+    #nowPlayingCard .section-head{margin-bottom:16px;align-items:center}
+    #nowPlayingCard .section-title{font-size:1.02rem;font-weight:850;letter-spacing:1px}
+    #nowPlayingCard .section-note{font-size:.82rem;margin-top:4px}
+    .now-playing-row{gap:18px;margin:16px 0;padding:18px;min-height:136px;border-radius:22px}
+    .now-playing-art{width:108px;height:108px;flex:0 0 108px;border-radius:20px;font-size:38px}
+    .now-playing-title{font-size:19px;line-height:1.4}
+    .now-playing-sub{font-size:13px;margin-top:7px;line-height:1.35}
+    .now-playing-state{font-size:11px;padding:7px 11px}
+    .now-playing-controls{padding-top:3px;gap:12px}
+    #nowPlayingCard .now-playing-controls .section-note{font-size:.8rem}
+    #nowPlayingCard .now-playing-controls .mini-btn{min-height:42px;padding:10px 15px;border-radius:13px}
+    @media(max-width:700px){
+      #nowPlayingCard{padding:17px;border-radius:23px}
+      .now-playing-row{gap:15px;padding:15px;min-height:116px;border-radius:20px}
+      .now-playing-art{width:94px;height:94px;flex-basis:94px;border-radius:18px}
+      .now-playing-title{font-size:17px}
+      .now-playing-sub{font-size:12px;margin-top:6px}
+    }
+    @media(max-width:420px){
+      #nowPlayingCard{padding:15px}
+      .now-playing-row{padding:13px;gap:12px;min-height:108px}
+      .now-playing-art{width:86px;height:86px;flex-basis:86px;border-radius:16px}
+      .now-playing-title{font-size:16px}
+      .now-playing-sub{font-size:11px;margin-top:5px}
+      .now-playing-state{font-size:9px;padding:6px 8px}
+      #nowPlayingCard .now-playing-controls .mini-btn{font-size:.72rem;padding:9px 11px}
+    }
 
 
     /* Mobile WebView performance: lighter glass compositing on phones */
