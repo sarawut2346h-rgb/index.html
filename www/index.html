@@ -1731,6 +1731,35 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <button class="power-btn" id="powerToggleBtn" type="button">ปิดใช้งาน EQ</button>
       </div>
     </header>
+
+    <!-- Now Playing: Android media session metadata -->
+    <section class="glass-card" id="nowPlayingCard">
+      <div class="section-head">
+        <div>
+          <div class="section-title">NOW PLAYING • กำลังเล่น</div>
+          <div class="section-note" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
+        </div>
+        <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
+      </div>
+      <div class="now-playing-row">
+        <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
+        <div class="now-playing-meta">
+          <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
+          <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
+          <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
+          <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
+          <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
+        </div>
+      </div>
+      <div class="now-playing-controls">
+        <label class="toggle-switch" style="display:flex;align-items:center;gap:9px;">
+          <input type="checkbox" id="nowPlayingToggle" checked />
+          <span class="toggle-slider"></span>
+          <span class="section-note">แสดงข้อมูลเพลง</span>
+        </label>
+        <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตอ่านข้อมูลเพลง</button>
+      </div>
+    </section>
     <nav class="page-nav glass-card" aria-label="หน้าฟังก์ชัน">
       <button class="page-tab active" type="button" data-page-target="0" aria-current="page"><span>🎚️</span> EQ หลัก</button>
       <button class="page-tab" type="button" data-page-target="1"><span>🎧</span> เครื่องมือเสียง</button>
@@ -1853,34 +1882,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     </section>
 
 
-    <!-- Now Playing: Android media session metadata -->
-    <section class="glass-card" id="nowPlayingCard">
-      <div class="section-head">
-        <div>
-          <div class="section-title">NOW PLAYING • กำลังเล่น</div>
-          <div class="section-note" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
-        </div>
-        <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
-      </div>
-      <div class="now-playing-row">
-        <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
-        <div class="now-playing-meta">
-          <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
-          <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
-          <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
-          <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
-          <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
-        </div>
-      </div>
-      <div class="now-playing-controls">
-        <label class="toggle-switch" style="display:flex;align-items:center;gap:9px;">
-          <input type="checkbox" id="nowPlayingToggle" checked />
-          <span class="toggle-slider"></span>
-          <span class="section-note">แสดงข้อมูลเพลง</span>
-        </label>
-        <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตอ่านข้อมูลเพลง</button>
-      </div>
-    </section>
+
 
 
     <!-- Clipping Meter + Tone & Volume -->
