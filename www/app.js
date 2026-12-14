@@ -59,9 +59,12 @@
     const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
     return amount * (6 * body - 1.8 * rumble);
   }
+  // A gentle 1.2x response makes EQ changes and presets easier to hear
+  // without turning moderate slider values into aggressive boosts.
+  const EQ_RESPONSE_SCALE = 1.2;
   function getEffectiveGains() {
     return gains.map((value, i) => Math.max(-12, Math.min(12,
-      (Number(value) || 0) + bassProfileGainAtHz(frequencies[i])
+      ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i])) * EQ_RESPONSE_SCALE
     )));
   }
   function updateBassProfileUI() {
