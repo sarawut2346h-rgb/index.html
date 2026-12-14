@@ -1372,6 +1372,7 @@ renderAdjustmentStatus();
       const ctx=await ensureTestAudio();
       if(typeof ctx.createStereoPanner!=="function")throw new Error("อุปกรณ์ไม่รองรับการแยกเสียงสเตอริโอ");
       const osc=ctx.createOscillator(),gain=ctx.createGain(),panner=ctx.createStereoPanner();
+      panner.channelCount=2;panner.channelCountMode="explicit";panner.channelInterpretation="speakers";
       panner.pan.setValueAtTime(side==="left"?-1:1,ctx.currentTime);
       osc.type="sine";osc.frequency.value=440;
       gain.gain.setValueAtTime(0,ctx.currentTime);gain.gain.linearRampToValueAtTime(.025,ctx.currentTime+.06);
