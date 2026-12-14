@@ -314,7 +314,7 @@
     }
     beatLightFrame=requestAnimationFrame(drawBeatLight);
   }
-  function updateBeatLightSignal(values,hasSignal){
+  function updateBeatLightSignal(values,hasSignal,inputRms=0){
     const bins=Array.isArray(values)?values:[];
     if(!hasSignal||!bins.length){beatLightLevel=0;return;}
     // Weight the low-frequency bins more heavily so the border reacts to bass,
@@ -326,8 +326,11 @@
       const value=Math.max(0,Math.min(100,Number(bins[i])||0));
       weighted+=value*weight;totalWeight+=weight;
     }
-    const level=totalWeight?weighted/totalWeight:0;
-    beatLightLevel=Math.max(0,Math.min(1,(level-1.5)/54));
+    const spectrumLevel=totalWeight?weighted/totalWeight:0;
+    const rmsDb=20*Math.log10(Math.max(1e-7,Number(inputRms)||0));
+    const rmsLevel=Math.max(0,Math.min(100,(rmsDb+90)*1.5));
+    const level=Math.max(spectrumLevel,rmsLevel*.65);
+    beatLightLevel=Math.max(0,Math.min(1,(level-0.8)/42));
   }
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
@@ -845,12 +848,13 @@ renderAdjustmentStatus();
       const result=await plugin.getVisualizerData();
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
-      const signal=active&&values.some(v=>Number(v)>=2);
+      const inputRms=Number(result?.inputRms)||0;
+      const signal=active&&(inputRms>0.00005||values.some(v=>Number(v)>=1));
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestSignal = signal;
-      updateBeatLightSignal(values,signal);
+      updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.textContent!=="ไฟกำลังตอบสนองตามจังหวะเพลง")beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";
       startSpectrumRender();
