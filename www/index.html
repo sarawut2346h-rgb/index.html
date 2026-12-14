@@ -1785,6 +1785,34 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         </div>
         <div class="music-status"><span class="music-status-dot" id="musicStatusDot"></span><span id="musicStatusText">ยังไม่ได้เริ่มจับเสียง</span></div>
       </div>
+      <div id="musicSpectrumVisual">
+        <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
+        <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
+      </div>
+      <div class="spectrum-tools">
+        <button class="mini-btn" id="spectrumVisibilityBtn" type="button" aria-pressed="true">ซ่อนคลื่นเสียง</button>
+        <div class="tool-fader-stage tool-fader-compact">
+          <div class="band-col tool-band-col">
+            <div class="band-val" id="spectrumSensitivityValue">1.8×</div>
+            <div class="v-slider-wrap">
+              <input class="v-slider" id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความแรงคลื่นเสียง">
+            </div>
+            <div class="band-freq">SENS</div>
+          </div>
+        </div>
+      </div>
+      <div class="action-row">
+        <div class="section-note" id="musicCaptureHint">กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ</div>
+        <div class="music-actions">
+          <button class="mini-btn accent" id="startMusicCaptureBtn" type="button">เริ่มจับเสียงภายใน</button>
+          <button class="mini-btn" id="stopMusicCaptureBtn" type="button" disabled>หยุดจับเสียงภายใน</button>
+        </div>
+      </div>
+    </section>
+
+      </div>
+      <div class="app-page" data-page="1">
+    <!-- Output device, microphone and battery controls remain on their original page -->
       <div class="audio-output-status" id="audioOutputStatus" role="status" aria-live="polite">
         <div class="audio-output-icon" id="audioOutputIcon" aria-hidden="true">📱</div>
         <div class="audio-output-copy">
@@ -1825,33 +1853,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <div class="section-note" id="bluetoothBatteryExtra" style="margin-top:7px;line-height:1.7;">สถานะการเชื่อมต่อ: กำลังตรวจสอบ<br>แหล่งข้อมูลแบตเตอรี่: กำลังตรวจสอบ<br>แรงดันไฟฟ้า / อุณหภูมิ / สุขภาพแบตเตอรี่: รอข้อมูลจากอุปกรณ์</div>
         <button class="mini-btn" id="refreshBluetoothBatteryBtn" type="button" style="margin-top:8px;">ตรวจแบตเตอรี่อีกครั้ง</button>
       </div>
-      <div id="musicSpectrumVisual">
-        <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
-        <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
-      </div>
-      <div class="spectrum-tools">
-        <button class="mini-btn" id="spectrumVisibilityBtn" type="button" aria-pressed="true">ซ่อนคลื่นเสียง</button>
-        <div class="tool-fader-stage tool-fader-compact">
-          <div class="band-col tool-band-col">
-            <div class="band-val" id="spectrumSensitivityValue">1.8×</div>
-            <div class="v-slider-wrap">
-              <input class="v-slider" id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความแรงคลื่นเสียง">
-            </div>
-            <div class="band-freq">SENS</div>
-          </div>
-        </div>
-      </div>
-      <div class="action-row">
-        <div class="section-note" id="musicCaptureHint">กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ</div>
-        <div class="music-actions">
-          <button class="mini-btn accent" id="startMusicCaptureBtn" type="button">เริ่มจับเสียงภายใน</button>
-          <button class="mini-btn" id="stopMusicCaptureBtn" type="button" disabled>หยุดจับเสียงภายใน</button>
-        </div>
-      </div>
-    </section>
 
-      </div>
-      <div class="app-page" data-page="1">
     <!-- Clipping Meter + Tone & Volume -->
     <div class="grid-2">
       <!-- Clipping Meter & Tone Boost -->
