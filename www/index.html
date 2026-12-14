@@ -1756,6 +1756,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       </div>
 
       <div class="preset-grid" id="presetGrid"></div>
+      <div class="action-row" style="margin-top:10px;"><button class="mini-btn accent" id="autoEqBtn" type="button">AUTO-EQ • ปรับ EQ อัตโนมัติให้สมดุลที่สุด</button><span class="section-note" id="autoEqStatus" role="status">ปรับกราฟ EQ 31 แบนด์อัตโนมัติ โดยไม่ต้องใช้ไมโครโฟน</span></div>
 
       <div class="action-row">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2096,10 +2097,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       <div style="border:1px solid var(--border-subtle);border-radius:14px;padding:12px;margin-bottom:12px;">
         <div class="section-title" style="margin-bottom:6px;">1. Frequency Response Analyzer</div>
         <div class="section-note" style="margin-bottom:10px;">ไล่เสียงทีละความถี่และอ่านระดับที่ไมค์รับได้ เพื่อดูย่านที่เด่นหรืออ่อน</div>
-        <button class="mini-btn accent" id="frequencyResponseBtn" type="button">เริ่มวิเคราะห์ Frequency Response</button>
-        <button class="mini-btn" id="autoEqBtn" type="button" style="margin-top:8px;">AUTO-EQ • วิเคราะห์และปรับอัตโนมัติ</button>
-        <div class="section-note" id="autoEqStatus" role="status" style="margin-top:8px;">ยังไม่ได้ใช้ AUTO-EQ • วัดด้วยไมค์ก่อนนำค่าชดเชยไปปรับ EQ 31 แถบ</div>
-        <div id="frequencyResponseStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม</div>
+        <button class="mini-btn accent" id="frequencyResponseBtn" type="button">เริ่มวิเคราะห์ Frequency Response</button>        <div id="frequencyResponseStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม</div>
         <canvas id="frequencyResponseCanvas" width="900" height="300" aria-label="กราฟ Frequency Response" style="display:block;width:100%;height:180px;margin-top:8px;border-radius:10px;background:rgba(0,0,0,.16);"></canvas>
         <div id="frequencyResponseSummary" class="section-note" style="margin-top:8px;">ยังไม่มีผลการวิเคราะห์</div>
       </div>
