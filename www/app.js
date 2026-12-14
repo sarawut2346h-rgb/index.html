@@ -250,6 +250,9 @@
     let sum=0;for(let i=0;i<n;i++)sum+=Math.max(0,Math.min(100,Number(bins[i])||0));
     beatLightLevel=Math.min(1,(sum/n)/62);
   }
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+  });
   function setSpecialMode(mode) {
     const allowed = ["flow","pulse","equalizer","comet"];
     const selected = allowed.includes(mode) ? mode : "off";
@@ -709,6 +712,8 @@ renderAdjustmentStatus();
       spectrumLatestValues = values;
       spectrumLatestSignal = signal;
       updateBeatLightSignal(values,signal);
+      const beatStatus=$("beatLightStatus");
+      if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.textContent!=="ไฟกำลังตอบสนองตามจังหวะเพลง")beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";
       startSpectrumRender();
       if(nativeFailed){
         capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
