@@ -922,6 +922,7 @@ renderAdjustmentStatus();
   async function refreshBluetoothBattery() {
     const name = $("bluetoothBatteryName"), value = $("bluetoothBatteryValue");
     const detail = $("bluetoothBatteryDetail"), bar = $("bluetoothBatteryBar");
+    const extra = $("bluetoothBatteryExtra");
     const plugin = getPlugin();
     if (!name || !value || !detail || !bar) return;
     if (!plugin?.getBluetoothBatteryLevel) {
@@ -934,6 +935,18 @@ renderAdjustmentStatus();
     bluetoothBatteryBusy = true;
     try {
       const result = await plugin.getBluetoothBatteryLevel();
+      if (extra) {
+        const connectedText = result?.connected ? "เชื่อมต่ออยู่" : "ไม่ได้เชื่อมต่อ";
+        const sourceText = result?.batterySource || "อุปกรณ์ไม่ได้ส่งข้อมูลระดับแบตเตอรี่";
+        const connectionText = result?.connectionType || "Bluetooth";
+        extra.textContent = "สถานะการเชื่อมต่อ: " + connectedText
+          + " • ประเภท: " + connectionText
+          + " | แหล่งข้อมูลแบตเตอรี่: " + sourceText
+          + " | แรงดันไฟฟ้า: ไม่มีข้อมูลจากอุปกรณ์"
+          + " | อุณหภูมิแบตเตอรี่: ไม่มีข้อมูลจากอุปกรณ์"
+          + " | สถานะชาร์จ: ไม่มีข้อมูลจากอุปกรณ์"
+          + " | สุขภาพแบตเตอรี่: ไม่มีข้อมูลจากอุปกรณ์";
+      }
       if (result?.permissionRequired) {
         name.textContent = "ต้องอนุญาตสิทธิ์อุปกรณ์ใกล้เคียง";
         value.textContent = "—%";
@@ -943,7 +956,7 @@ renderAdjustmentStatus();
         const pct = Math.max(0, Math.min(100, Number(result.percent)));
         name.textContent = result.name || "อุปกรณ์ Bluetooth";
         value.textContent = pct + "%";
-        detail.textContent = result.supported ? "ระดับแบตเตอรี่ที่อุปกรณ์รายงาน" : "ไม่สามารถยืนยันระดับแบตเตอรี่ได้";
+        detail.textContent = result.supported ? "ระดับแบตเตอรี่ที่อุปกรณ์รายงานจริง" : "ไม่สามารถยืนยันระดับแบตเตอรี่ได้";
         bar.style.width = pct + "%";
       } else {
         name.textContent = result?.connected ? (result.name || "เชื่อมต่อ Bluetooth") : "ยังไม่พบอุปกรณ์ Bluetooth";
