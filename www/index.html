@@ -2049,6 +2049,41 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     </section>
 
 
+
+    <!-- Speaker & Bluetooth acoustic analyzer tools -->
+    <section class="glass-card" id="speakerAnalyzerCard">
+      <div class="section-head">
+        <div class="section-title">Speaker &amp; Headphone Analyzer</div>
+        <div class="section-note">เครื่องมือวิเคราะห์เสียงจากไมโครโฟนมือถือ</div>
+      </div>
+      <div class="section-note" style="margin-bottom:10px;">เปิดไมโครโฟนแล้ววางมือถือห่างลำโพงประมาณ 30–50 ซม. ค่าที่แสดงเป็น dBFS จากไมค์ ไม่ใช่ dB SPL มาตรฐาน และขึ้นกับไมค์/ระยะ/ห้อง</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <button class="mini-btn accent" id="startSpeakerAnalyzerBtn" type="button">เริ่มวิเคราะห์ด้วยไมค์</button>
+        <button class="mini-btn" id="stopSpeakerAnalyzerBtn" type="button" disabled>หยุดวิเคราะห์</button>
+      </div>
+      <div id="speakerAnalyzerStatus" class="section-note" role="status">ปิดไมโครโฟนวิเคราะห์อยู่</div>
+      <div style="height:8px;border-radius:99px;background:rgba(128,128,128,.2);overflow:hidden;margin:10px 0;"><div id="analyzerLevelBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s;"></div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;">
+        <div class="clip-stat"><span>Mic RMS</span><strong id="analyzerRms">— dBFS</strong></div>
+        <div class="clip-stat"><span>Bass 30–250 Hz</span><strong id="analyzerBass">— dBFS</strong></div>
+        <div class="clip-stat"><span>Mid 250 Hz–4 kHz</span><strong id="analyzerMid">— dBFS</strong></div>
+        <div class="clip-stat"><span>Treble 4–16 kHz</span><strong id="analyzerTreble">— dBFS</strong></div>
+      </div>
+    </section>
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">Speaker Test Generator</div>
+        <div class="section-note">สร้างเสียงทดสอบส่งออกไปยังอุปกรณ์ที่เชื่อมต่อ</div>
+      </div>
+      <div class="section-note" style="margin-bottom:10px;">ลดระดับเสียงก่อนเริ่มทุกครั้ง • Sweep ใช้เสียงไซน์ไล่ 35 Hz–16 kHz • การทดสอบซ้าย/ขวาเป็นการฟังยืนยัน ไม่ใช่การวัดแยกช่องด้วยไมค์โมโน</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="mini-btn accent" id="startSweepBtn" type="button">Frequency Sweep 35 Hz–16 kHz</button>
+        <button class="mini-btn" id="testLeftBtn" type="button">ทดสอบซ้าย</button>
+        <button class="mini-btn" id="testRightBtn" type="button">ทดสอบขวา</button>
+        <button class="mini-btn" id="stopAnalyzerToneBtn" type="button" disabled>หยุดเสียง</button>
+      </div>
+      <div id="speakerTestStatus" class="section-note" style="margin-top:10px;" role="status">พร้อมทดสอบ • แนะนำเริ่มระดับเสียงต่ำ</div>
+    </section>
       </div>
       <div class="app-page" data-page="2">
     <!-- Theme Selector (collapsed by default) -->
