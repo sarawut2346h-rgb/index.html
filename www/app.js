@@ -1521,7 +1521,7 @@ renderAdjustmentStatus();
     $("frequencyResponseStatus").textContent="กำลังขอสิทธิ์ไมโครโฟน…";
     try{
       const {ctx,analyser}=await prepareMeasurement();
-      if(run!==measurementRunId)return;
+      if(run!==measurementRunId){await releaseMeasurement();return;}
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type="sine";osc.frequency.value=responseFrequencies[0];gain.gain.value=0;
       osc.connect(gain);gain.connect(ctx.destination);measurementOscillator=osc;measurementGain=gain;
