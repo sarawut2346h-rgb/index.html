@@ -1514,42 +1514,35 @@ renderAdjustmentStatus();
     if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="หยุดการวิเคราะห์แล้ว";
     if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="หยุดการวิเคราะห์แล้ว";
   }
-  function applyAutoEqCurve(results){
-    if(!Array.isArray(results)||results.length<6)throw new Error("ข้อมูลความถี่ไม่เพียงพอสำหรับ AUTO-EQ");
-    const midPoints=results.filter(x=>x.freq>=400&&x.freq<=2500);
-    const reference=midPoints.reduce((sum,x)=>sum+x.db,0)/Math.max(1,midPoints.length);
-    // A gentle downward target tilt avoids an unnaturally bright correction.
-    const measured=results.map(x=>({oct:Math.log2(x.freq),db:x.db,target:reference-0.65*Math.log2(x.freq/1000)}));
-    const corrections=frequencies.map(hz=>{
-      const oct=Math.log2(hz);let weighted=0,weightSum=0;
-      measured.forEach(point=>{
-        const w=Math.exp(-0.5*Math.pow((oct-point.oct)/0.72,2));
-        weighted+=(point.target-point.db)*w;weightSum+=w;
-      });
-      const raw=weightSum?weighted/weightSum:0;
-      // Conservative correction: cuts are preferred over large boosts.
-      return Math.max(-3,Math.min(2,raw));
+  function applyAutomaticEq(){
+    // Build a smooth, conservative target curve from the user's tone controls.
+    // No microphone sweep: this is an EQ optimizer, not a room/speaker measurement.
+    const bass=Number($("bassBoostSlider")?.value||0);
+    const mid=Number($("midBoostSlider")?.value||0);
+    const treble=Number($("trebleBoostSlider")?.value||0);
+    const amount=Math.max(0,Math.min(1,bassProfileAmount/100));
+    const profileLift=bassProfile==="deep"?1.15*amount:bassProfile==="soft"?.75*amount:bassProfile==="sub"?1.0*amount:0;
+    const gaussian=(hz,center,width)=>Math.exp(-0.5*Math.pow(Math.log2(hz/center)/width,2));
+    const curve=frequencies.map(hz=>{
+      const lowShelf=1.65*gaussian(hz,72,.95)+profileLift*gaussian(hz,bassProfile==="soft"?105:55,.8);
+      const warmth=-.85*gaussian(hz,280,.72);
+      const vocal=.85*gaussian(hz,1250,.9);
+      const air=.65*gaussian(hz,8500,1.05);
+      const toneBass=Math.max(-2,Math.min(2,bass*.22))*gaussian(hz,85,1.0);
+      const toneMid=Math.max(-1.5,Math.min(1.5,mid*.2))*gaussian(hz,1100,1.05);
+      const toneTreble=Math.max(-1.5,Math.min(1.5,treble*.18))*gaussian(hz,7000,1.0);
+      const subsonic=hz<=25?-1.0:0;
+      return Math.max(-6,Math.min(5,lowShelf+warmth+vocal+air+toneBass+toneMid+toneTreble+subsonic));
     });
-    gains=gains.map((value,i)=>Math.max(-12,Math.min(12,(Number(value)||0)+corrections[i])));
+    gains=curve;
     presets["กำหนดเอง"]=gains.slice();
     activePreset="กำหนดเอง";
-    $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: AUTO-EQ • บันทึกเป็นกำหนดเอง";
-    applyAudioSettings();syncNative();persist();renderBands();renderAdjustmentStatus();
-    const avg=corrections.reduce((a,b)=>a+b,0)/corrections.length;
-    $("autoEqStatus").textContent="ปรับ AUTO-EQ แล้ว • ชดเชยเฉลี่ย "+(avg>=0?"+":"")+avg.toFixed(1)+" dB • จำกัดการปรับ -3 ถึง +2 dB";
-    notify("AUTO-EQ ปรับเสียงให้สมดุลขึ้นแล้ว");
+    $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: AUTO-EQ • สมดุลอัตโนมัติ";
+    renderBands();renderPresets();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+    $("autoEqStatus").textContent="ปรับ EQ 31 แบนด์แล้ว • เบสแน่น กลางชัด แหลมไม่บาดหู • ระบบเผื่อ Headroom ป้องกันเสียงแตก";
+    notify("AUTO-EQ ปรับกราฟ EQ อัตโนมัติแล้ว");
   }
-  async function startAutoEq(){
-    if(measurementBusy)return;
-    $("autoEqBtn").disabled=true;
-    $("autoEqStatus").textContent="กำลังวัดเสียงเพื่อคำนวณ AUTO-EQ…";
-    try{
-      await startFrequencyResponseAnalysis(true);
-    }finally{
-      if($("autoEqBtn"))$("autoEqBtn").disabled=false;
-    }
-  }
-  async function startFrequencyResponseAnalysis(applyAuto=false){
+  async function startFrequencyResponseAnalysis(){
     if(measurementBusy)return;
     measurementBusy=true;const run=++measurementRunId;
     $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
@@ -1575,7 +1568,6 @@ renderAdjustmentStatus();
       const reference=Math.max(...results.map(x=>x.db));
       const normalized=results.map(x=>({freq:x.freq,db:x.db-reference}));
       drawFrequencyResponse(normalized);
-      if(applyAuto)applyAutoEqCurve(results);
       const low=normalized.filter(x=>x.freq<=160),mid=normalized.filter(x=>x.freq>=400&&x.freq<=2500),high=normalized.filter(x=>x.freq>=4000);
       const avg=a=>a.length?a.reduce((s,x)=>s+x.db,0)/a.length:0;
       $("frequencyResponseSummary").textContent="เทียบระดับสูงสุดในรอบนี้: เบส "+avg(low).toFixed(1)+" dB • กลาง "+avg(mid).toFixed(1)+" dB • แหลม "+avg(high).toFixed(1)+" dB (เป็นค่าคร่าว ๆ)";
@@ -1626,7 +1618,7 @@ renderAdjustmentStatus();
     $("testRightBtn")?.addEventListener("click",()=>startStereoTest("right"));
     $("stopAnalyzerToneBtn")?.addEventListener("click",stopAnalyzerTones);
     $("frequencyResponseBtn")?.addEventListener("click",startFrequencyResponseAnalysis);
-    $("autoEqBtn")?.addEventListener("click",startAutoEq);
+    $("autoEqBtn")?.addEventListener("click",applyAutomaticEq);
     $("thdAnalyzerBtn")?.addEventListener("click",startThdAnalysis);
     $("stopAdvancedAnalysisBtn")?.addEventListener("click",stopAdvancedMeasurement);
     document.addEventListener("visibilitychange",()=>{if(document.hidden){stopSpeakerAnalyzer();stopAnalyzerTones();stopAdvancedMeasurement();}});
