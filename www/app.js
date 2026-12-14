@@ -174,6 +174,8 @@
   let beatLightSpeed = 2, beatLightFlash = 35, beatLightFlashRate = 2;
   let beatLightFlashPhase = 0;
   const beatLightPalette = ["#ff3b7a","#ffbd45","#48f5c5","#36a8ff","#a56bff"];
+  const beatLightColors = ["#ff3158","#ff7a18","#ffd633","#8be04e","#12d6a0","#20d9df","#2585ff","#684bff","#bd55ff","#ff4fc3","#ffffff","#ff4b35"];
+  let beatLightSelectedColor = "#ff3158";
   function ensureBeatLightCanvas(){
     let canvas=$("beatLightCanvas");
     if(!canvas){
@@ -184,6 +186,7 @@
     return canvas;
   }
   function beatLightColor(position){
+    if(beatLightMode!=="flow") return beatLightSelectedColor;
     const scaled=((position%1)+1)%1*(beatLightPalette.length-1);
     const index=Math.floor(scaled),mix=scaled-index;
     const a=beatLightPalette[index],b=beatLightPalette[Math.min(index+1,beatLightPalette.length-1)];
@@ -225,8 +228,30 @@
     const drawRoundRect=()=>{ctx.beginPath();ctx.roundRect(x,y,pw,ph,r);};
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="pulse"){
-      drawRoundRect();ctx.strokeStyle="#ff3b62";ctx.lineWidth=3+beatLightBass*7;
-      ctx.shadowColor="#ff3b62";ctx.shadowBlur=12+beatLightBass*34;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
+      drawRoundRect();ctx.strokeStyle=beatLightSelectedColor;ctx.lineWidth=3+beatLightBass*7;
+      ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=12+beatLightBass*34;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
+      ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }else if(beatLightMode==="strobe"){
+      const flashOn=Math.sin(beatLightFlashPhase)>Math.max(-.95,.55-flashMix*.9);
+      drawRoundRect();ctx.strokeStyle=beatLightSelectedColor;ctx.lineWidth=4+beatLightBass*5;
+      ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=18+beatLightBass*28;
+      ctx.globalAlpha=flashOn?Math.min(1,.25+flashMix*.75+beatLightBass*.25):.035;ctx.stroke();
+      ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }else if(beatLightMode==="chase"){
+      drawRoundRect();ctx.strokeStyle=beatLightSelectedColor;ctx.lineWidth=4+beatLightBass*3;
+      ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=20;ctx.globalAlpha=Math.min(1,.55+beatLightBass*.45);
+      ctx.setLineDash([Math.max(18,w*.075),Math.max(18,w*.055)]);ctx.lineDashOffset=-beatLightPhase*(w+h)*10;ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }else if(beatLightMode==="sparkle"){
+      const count=70,bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      for(let i=0;i<count;i++){
+        const t=(i/count+beatLightPhase*.22)%1,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
+        const v=bins.length?Math.max(0,Math.min(1,(Number(bins[i%bins.length])||0)/100)):0;
+        const twinkle=.25+.75*Math.abs(Math.sin(beatLightFlashPhase+i*2.399));
+        const size=1.2+twinkle*(1+v*3);
+        ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fillStyle=beatLightSelectedColor;
+        ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=6+twinkle*15;ctx.globalAlpha=Math.min(1,twinkle*(.35+v*.65));ctx.fill();
+      }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="equalizer"){
       const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
@@ -239,7 +264,8 @@
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else{
       const gradient=ctx.createLinearGradient(0,0,w,h);
-      beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
+      if(beatLightMode==="flow") beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
+      else { gradient.addColorStop(0,beatLightSelectedColor);gradient.addColorStop(1,"#ffffff"); }
       drawRoundRect();ctx.strokeStyle=gradient;ctx.lineWidth=beatLightMode==="comet"?3.5:3;
       ctx.shadowColor=beatLightMode==="comet"?"#48dfff":"#a56bff";
       ctx.shadowBlur=beatLightMode==="comet"?22:12+beatLightBass*22;
@@ -260,6 +286,25 @@
     if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
   });
   function setupBeatLightControls(){
+    const picker=$("beatLightColorPicker");
+    if(picker){
+      let savedColor=null;try{savedColor=localStorage.getItem("no12-beatLightColor");}catch(_){}
+      if(beatLightColors.includes(savedColor))beatLightSelectedColor=savedColor;
+      const paint=()=>picker.querySelectorAll("[data-beat-color]").forEach(button=>{
+        const active=button.dataset.beatColor===beatLightSelectedColor;
+        button.style.borderColor=active?"#ffffff":"rgba(255,255,255,.22)";
+        button.style.boxShadow=active?"0 0 0 2px "+beatLightSelectedColor+",0 0 18px "+beatLightSelectedColor+"aa":"0 0 13px "+button.dataset.beatColor+"55";
+      });
+      picker.addEventListener("click",event=>{
+        const button=event.target.closest("[data-beat-color]");if(!button)return;
+        beatLightSelectedColor=button.dataset.beatColor;
+        try{localStorage.setItem("no12-beatLightColor",beatLightSelectedColor);}catch(_){}
+        paint();
+      });
+      paint();
+    }
+    $("beatLightCaptureBtn")?.addEventListener("click",startPlaybackCapture);
+    $("beatLightStopCaptureBtn")?.addEventListener("click",stopPlaybackCapture);
     const controls=[
       ["beatLightSpeed","beatLightSpeedValue",v=>v.toFixed(1)+"x",v=>beatLightSpeed=v],
       ["beatLightFlash","beatLightFlashValue",v=>Math.round(v)+"%",v=>beatLightFlash=v],
@@ -278,7 +323,7 @@
     });
   }
   function setSpecialMode(mode) {
-    const allowed = ["flow","pulse","equalizer","comet"];
+    const allowed = ["flow","pulse","equalizer","comet","strobe","chase","sparkle"];
     const selected = allowed.includes(mode) ? mode : "off";
     beatLightMode=selected;
     if (selected === "off") {
