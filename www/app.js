@@ -172,6 +172,7 @@
   let beatLightFrame = 0, beatLightMode = "off", beatLightBass = 0, beatLightLevel = 0;
   let beatLightLastTime = 0, beatLightPhase = 0;
   let beatLightSpeed = 2, beatLightFlash = 35, beatLightFlashRate = 2;
+  let beatLightSize = 1;
   let beatLightFlashPhase = 0;
   const beatLightPalette = ["#ff3b7a","#ffbd45","#48f5c5","#36a8ff","#a56bff"];
   const beatLightColors = ["#ff3158","#ff7a18","#ffd633","#8be04e","#12d6a0","#20d9df","#2585ff","#684bff","#bd55ff","#ff4fc3","#ffffff","#ff4b35"];
@@ -241,21 +242,22 @@
     const beatPop=1+beatLightBass*flashMix*.7;
     const x=7,y=7,pw=Math.max(10,w-14),ph=Math.max(10,h-14),r=Math.min(24,pw/2,ph/2);
     const pulse=.16+beatLightBass*.84;
+    const sizeScale=beatLightSize;
     const drawRoundRect=()=>{ctx.beginPath();ctx.roundRect(x,y,pw,ph,r);};
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="pulse"){
-      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=3+beatLightBass*7;
-      ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=12+beatLightBass*34;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
+      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=(3+beatLightBass*7)*sizeScale;
+      ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=(12+beatLightBass*34)*sizeScale;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="strobe"){
       const flashOn=Math.sin(beatLightFlashPhase)>Math.max(-.95,.55-flashMix*.9);
-      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=4+beatLightBass*5;
-      ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=18+beatLightBass*28;
+      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=(4+beatLightBass*5)*sizeScale;
+      ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=(18+beatLightBass*28)*sizeScale;
       ctx.globalAlpha=flashOn?Math.min(1,.25+flashMix*.75+beatLightBass*.25):.035;ctx.stroke();
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="chase"){
-      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=4+beatLightBass*3;
-      ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=20;ctx.globalAlpha=Math.min(1,.55+beatLightBass*.45);
+      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=(4+beatLightBass*3)*sizeScale;
+      ctx.shadowColor=beatLightColor(.5);ctx.shadowBlur=20*sizeScale;ctx.globalAlpha=Math.min(1,.55+beatLightBass*.45);
       ctx.setLineDash([Math.max(18,w*.075),Math.max(18,w*.055)]);ctx.lineDashOffset=-beatLightPhase*(w+h)*10;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="sparkle"){
@@ -264,9 +266,9 @@
         const t=(i/count+beatLightPhase*.22)%1,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[i%bins.length])||0)/100)):0;
         const twinkle=.25+.75*Math.abs(Math.sin(beatLightFlashPhase+i*2.399));
-        const size=1.2+twinkle*(1+v*3);
+        const size=(1.2+twinkle*(1+v*3))*sizeScale;
         ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fillStyle=beatLightColor(t);
-        ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=6+twinkle*15;ctx.globalAlpha=Math.min(1,twinkle*(.35+v*.65));ctx.fill();
+        ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=(6+twinkle*15)*sizeScale;ctx.globalAlpha=Math.min(1,twinkle*(.35+v*.65));ctx.fill();
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="equalizer"){
@@ -274,17 +276,17 @@
       for(let i=0;i<count;i++){
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[Math.floor(i/count*bins.length)])||0)/100)):0;
         const lit=Math.max(.07,v*1.35)*(.4+beatLightBass*.8),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
-        ctx.beginPath();ctx.arc(pt.x,pt.y,1.2+lit*2.5,0,Math.PI*2);
-        ctx.fillStyle=beatLightColor(t+beatLightPhase*.7);ctx.globalAlpha=Math.min(1,(.2+lit*.9)*strobe);ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=5+lit*12;ctx.fill();
+        ctx.beginPath();ctx.arc(pt.x,pt.y,(1.2+lit*2.5)*sizeScale,0,Math.PI*2);
+        ctx.fillStyle=beatLightColor(t+beatLightPhase*.7);ctx.globalAlpha=Math.min(1,(.2+lit*.9)*strobe);ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=(5+lit*12)*sizeScale;ctx.fill();
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else{
       const gradient=ctx.createLinearGradient(0,0,w,h);
       if(beatLightMode==="flow") beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
       else { gradient.addColorStop(0,beatLightColor(0));gradient.addColorStop(1,beatLightColor(.72)); }
-      drawRoundRect();ctx.strokeStyle=gradient;ctx.lineWidth=beatLightMode==="comet"?3.5:3;
+      drawRoundRect();ctx.strokeStyle=gradient;ctx.lineWidth=(beatLightMode==="comet"?3.5:3)*sizeScale;
       ctx.shadowColor=beatLightColor(.5);
-      ctx.shadowBlur=beatLightMode==="comet"?22:12+beatLightBass*22;
+      ctx.shadowBlur=(beatLightMode==="comet"?22:12+beatLightBass*22)*sizeScale;
       ctx.globalAlpha=Math.min(1,(.3+beatLightBass*.65)*strobe*beatPop);ctx.setLineDash(beatLightMode==="comet"?[Math.max(30,w*.16),Math.max(90,(w+h)*.85)]:[Math.max(48,w*.22),Math.max(12,w*.045)]);
       ctx.lineDashOffset=-beatLightPhase*(w+h)*7;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
@@ -344,6 +346,7 @@
     $("beatLightCaptureBtn")?.addEventListener("click",startPlaybackCapture);
     $("beatLightStopCaptureBtn")?.addEventListener("click",stopPlaybackCapture);
     const controls=[
+      ["beatLightSize","beatLightSizeValue",v=>Math.round(v)+"%",v=>beatLightSize=v/100],
       ["beatLightSpeed","beatLightSpeedValue",v=>v.toFixed(1)+"x",v=>beatLightSpeed=v],
       ["beatLightFlash","beatLightFlashValue",v=>Math.round(v)+"%",v=>beatLightFlash=v],
       ["beatLightFlashRate","beatLightFlashRateValue",v=>Number(v).toFixed(1)+" Hz",v=>beatLightFlashRate=v]
