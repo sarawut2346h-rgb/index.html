@@ -1702,42 +1702,48 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     }
 
   
-/* FIX: the Preamp/Master/Balance/Device Volume row must overflow horizontally.
-   Keep each control card at a fixed width so the strip has real scrollable content. */
+/* Mobile width containment + true horizontal control strips.
+   The cards stay full-size; only the control row scrolls, never the page/card. */
 @media (max-width: 768px) {
-  .glass-card:has(#preampSlider) {
-    min-width: 0 !important;
-    max-width: 100% !important;
-    overflow: visible !important;
+  html, body { width:100%; max-width:100%; overflow-x:hidden!important; }
+  .app-shell, .page-viewport, .app-page, .app-page > .glass-card {
+    box-sizing:border-box!important; width:100%!important; min-width:0!important; max-width:100%!important;
   }
+  .app-shell { padding-left:10px!important; padding-right:10px!important; }
+  .glass-card { box-sizing:border-box!important; min-width:0!important; max-width:100%!important; }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list,
   .glass-card:has(#preampSlider) > .ctrl-list {
-    display: flex !important;
-    flex-flow: row nowrap !important;
-    justify-content: flex-start !important;
-    align-items: stretch !important;
-    gap: 12px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    touch-action: pan-x !important;
-    -webkit-overflow-scrolling: touch !important;
-    overscroll-behavior-x: contain !important;
-    scroll-snap-type: x proximity !important;
-    padding: 8px 18px 16px 8px !important;
-    box-sizing: border-box !important;
+    display:flex!important; flex-direction:row!important; flex-wrap:nowrap!important;
+    justify-content:flex-start!important; align-items:stretch!important;
+    width:100%!important; min-width:0!important; max-width:100%!important;
+    box-sizing:border-box!important;
+    overflow-x:auto!important; overflow-y:hidden!important;
+    padding:8px 8px 16px!important; gap:12px!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;
+    touch-action:pan-x!important;
+    scroll-snap-type:x proximity!important;
   }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item,
   .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item {
-    flex: 0 0 160px !important;
-    width: 160px !important;
-    min-width: 160px !important;
-    max-width: 160px !important;
-    box-sizing: border-box !important;
-    scroll-snap-align: start !important;
+    flex:0 0 160px!important; width:160px!important;
+    min-width:160px!important; max-width:160px!important;
+    box-sizing:border-box!important; min-height:300px!important;
+    height:auto!important; scroll-snap-align:start!important;
   }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item .rotary-control,
   .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item .rotary-control {
-    touch-action: pan-x !important;
+    max-width:100%!important;
+  }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item .rotary-dial,
+  .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item .rotary-dial {
+    touch-action:none!important;
+  }
+}
+@media (max-width:380px) {
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item,
+  .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item {
+    flex-basis:148px!important; width:148px!important; min-width:148px!important; max-width:148px!important;
   }
 }
 
