@@ -171,6 +171,8 @@
 
   let beatLightFrame = 0, beatLightMode = "off", beatLightBass = 0, beatLightLevel = 0;
   let beatLightLastTime = 0, beatLightPhase = 0;
+  let beatLightSpeed = 2, beatLightFlash = 35, beatLightFlashRate = 2;
+  let beatLightFlashPhase = 0;
   const beatLightPalette = ["#ff3b7a","#ffbd45","#48f5c5","#36a8ff","#a56bff"];
   function ensureBeatLightCanvas(){
     let canvas=$("beatLightCanvas");
@@ -212,23 +214,27 @@
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):30;beatLightLastTime=timestamp;
-    beatLightPhase=(beatLightPhase+dt*.00016)%1;
+    beatLightPhase=(beatLightPhase+dt*.00016*beatLightSpeed)%1;
+    beatLightFlashPhase=(beatLightFlashPhase+dt*beatLightFlashRate*.006283)%6.283185;
     beatLightBass+=(beatLightLevel-beatLightBass)*.22;
+    const flashMix=beatLightFlash/100;
+    const strobe=1-flashMix*.72+flashMix*.28*(.5+.5*Math.sin(beatLightFlashPhase));
+    const beatPop=1+beatLightBass*flashMix*.7;
     const x=7,y=7,pw=Math.max(10,w-14),ph=Math.max(10,h-14),r=Math.min(24,pw/2,ph/2);
     const pulse=.16+beatLightBass*.84;
     const drawRoundRect=()=>{ctx.beginPath();ctx.roundRect(x,y,pw,ph,r);};
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="pulse"){
-      drawRoundRect();ctx.strokeStyle="#ff3b62";ctx.lineWidth=3+beatLightBass*5;
-      ctx.shadowColor="#ff3b62";ctx.shadowBlur=10+beatLightBass*28;ctx.globalAlpha=pulse;ctx.stroke();
+      drawRoundRect();ctx.strokeStyle="#ff3b62";ctx.lineWidth=3+beatLightBass*7;
+      ctx.shadowColor="#ff3b62";ctx.shadowBlur=12+beatLightBass*34;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="equalizer"){
       const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
       for(let i=0;i<count;i++){
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[Math.floor(i/count*bins.length)])||0)/100)):0;
-        const lit=Math.max(.07,v*1.25)*(.45+beatLightBass*.55),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
-        ctx.beginPath();ctx.arc(pt.x,pt.y,1.1+lit*2.1,0,Math.PI*2);
-        ctx.fillStyle=beatLightColor(t);ctx.globalAlpha=.18+lit*.82;ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=4+lit*8;ctx.fill();
+        const lit=Math.max(.07,v*1.35)*(.4+beatLightBass*.8),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
+        ctx.beginPath();ctx.arc(pt.x,pt.y,1.2+lit*2.5,0,Math.PI*2);
+        ctx.fillStyle=beatLightColor(t+beatLightPhase*.7);ctx.globalAlpha=Math.min(1,(.2+lit*.9)*strobe);ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=5+lit*12;ctx.fill();
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else{
@@ -236,9 +242,9 @@
       beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
       drawRoundRect();ctx.strokeStyle=gradient;ctx.lineWidth=beatLightMode==="comet"?3.5:3;
       ctx.shadowColor=beatLightMode==="comet"?"#48dfff":"#a56bff";
-      ctx.shadowBlur=beatLightMode==="comet"?16:8+beatLightBass*16;
-      ctx.globalAlpha=.22+beatLightBass*.55;ctx.setLineDash(beatLightMode==="comet"?[Math.max(24,w*.12),Math.max(120,(w+h)*1.2)]:[Math.max(38,w*.18),Math.max(18,w*.08)]);
-      ctx.lineDashOffset=-beatLightPhase*(w+h)*4;ctx.stroke();
+      ctx.shadowBlur=beatLightMode==="comet"?22:12+beatLightBass*22;
+      ctx.globalAlpha=Math.min(1,(.3+beatLightBass*.65)*strobe*beatPop);ctx.setLineDash(beatLightMode==="comet"?[Math.max(30,w*.16),Math.max(90,(w+h)*.85)]:[Math.max(48,w*.22),Math.max(12,w*.045)]);
+      ctx.lineDashOffset=-beatLightPhase*(w+h)*7;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }
     beatLightFrame=requestAnimationFrame(drawBeatLight);
@@ -253,6 +259,24 @@
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
   });
+  function setupBeatLightControls(){
+    const controls=[
+      ["beatLightSpeed","beatLightSpeedValue",v=>v.toFixed(1)+"x",v=>beatLightSpeed=v],
+      ["beatLightFlash","beatLightFlashValue",v=>Math.round(v)+"%",v=>beatLightFlash=v],
+      ["beatLightFlashRate","beatLightFlashRateValue",v=>Number(v).toFixed(1)+" Hz",v=>beatLightFlashRate=v]
+    ];
+    controls.forEach(([id,out,format,apply])=>{
+      const input=$(id),label=$(out);if(!input||!label)return;
+      const key="no12-"+id;
+      let saved=null;try{saved=localStorage.getItem(key);}catch(_){}
+      if(saved!==null&&Number.isFinite(Number(saved)))input.value=String(Math.max(Number(input.min),Math.min(Number(input.max),Number(saved))));
+      const update=()=>{
+        const value=Number(input.value);apply(value);label.textContent=format(value);
+        try{localStorage.setItem(key,String(value));}catch(_){}
+      };
+      input.addEventListener("input",update);update();
+    });
+  }
   function setSpecialMode(mode) {
     const allowed = ["flow","pulse","equalizer","comet"];
     const selected = allowed.includes(mode) ? mode : "off";
@@ -1169,6 +1193,7 @@ renderAdjustmentStatus();
     }
 
     setupAudioOutputMonitor();
+    setupBeatLightControls();
     setupNowPlaying();
     updatePower();applyAudioSettings();renderAdjustmentStatus();
     if(!getPlugin()) $("sessionStatusText").textContent="Thanadon DSP • EQ ใช้กับเสียงทดสอบภายในแอป";
