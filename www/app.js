@@ -1125,37 +1125,46 @@ renderAdjustmentStatus();
       exact.addEventListener("change",()=>applyValue(Number(exact.value)));
       exact.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();applyValue(Number(exact.value));exact.blur();}});
       exact.addEventListener("blur",()=>{if(exact.value==="")sync();else applyValue(Number(exact.value));});
-      let activePointer=null,startY=0,startX=0,startValue=0;
+      let activePointer=null,startY=0,startX=0,startValue=0,gestureMode=null;
       dial.addEventListener("pointerdown",ev=>{
         if(ev.pointerType==="mouse"&&ev.button!==0)return;
-        activePointer=ev.pointerId;startY=ev.clientY;startX=ev.clientX;startValue=Number(input.value);
-        try{dial.setPointerCapture(ev.pointerId);}catch(_){} ev.preventDefault();
+        activePointer=ev.pointerId;startY=ev.clientY;startX=ev.clientX;startValue=Number(input.value);gestureMode=null;
+        // Do not capture or cancel here: let Android WebView recognize horizontal swipes.
       });
       dial.addEventListener("pointermove",ev=>{
-        if(activePointer===null||ev.pointerId!==activePointer)return;
-        const travel=ev.clientY-startY;
-        if(Math.abs(travel)>3||Math.abs(ev.clientX-startX)>3)dial.classList.add("is-dragging");
-        if(dial.classList.contains("is-dragging")){
-          // 140 px changes the full range; input step keeps fine resolution.
-          applyValue(startValue-(travel/140)*(max-min));
+        if(activePointer===null||ev.pointerId!==activePointer||gestureMode==="scroll")return;
+        const dx=ev.clientX-startX,dy=ev.clientY-startY;
+        if(gestureMode===null){
+          if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+          if(Math.abs(dx)>Math.abs(dy)){
+            gestureMode="scroll";
+            return;
+          }
+          gestureMode="value";
+          try{dial.setPointerCapture(ev.pointerId);}catch(_){}
+          dial.classList.add("is-dragging");
         }
-        ev.preventDefault();
+        if(gestureMode==="value"){
+          // Vertical drag adjusts the value; horizontal gestures remain native scrolls.
+          applyValue(startValue-(dy/140)*(max-min));
+          ev.preventDefault();
+        }
       });
       const finish=ev=>{
         if(activePointer===null||ev.pointerId!==activePointer)return;
         const dx=ev.clientX-startX,dy=ev.clientY-startY;
-        if(Math.hypot(dx,dy)<=8){
+        if(gestureMode===null&&Math.hypot(dx,dy)<=8){
           // Tap position around the dial selects the corresponding value on the 270° arc.
           const rect=dial.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
           const angle=Math.atan2(ev.clientX-cx,cy-ev.clientY)*180/Math.PI;
           const progress=Math.max(0,Math.min(1,(angle+135)/270));
           applyValue(min+progress*(max-min));
         }
-        activePointer=null;dial.classList.remove("is-dragging");
+        activePointer=null;gestureMode=null;dial.classList.remove("is-dragging");
         try{if(dial.hasPointerCapture?.(ev.pointerId))dial.releasePointerCapture(ev.pointerId);}catch(_){}
       };
-      dial.addEventListener("pointerup",finish);dial.addEventListener("pointercancel",ev=>{if(activePointer===ev.pointerId){activePointer=null;dial.classList.remove("is-dragging");}});
-      dial.addEventListener("lostpointercapture",()=>{activePointer=null;dial.classList.remove("is-dragging");});
+      dial.addEventListener("pointerup",finish);dial.addEventListener("pointercancel",ev=>{if(activePointer===ev.pointerId){activePointer=null;gestureMode=null;dial.classList.remove("is-dragging");}});
+      dial.addEventListener("lostpointercapture",()=>{activePointer=null;gestureMode=null;dial.classList.remove("is-dragging");});
       dial.addEventListener("keydown",ev=>{
         let v=Number(input.value);if(ev.key==="ArrowUp"||ev.key==="ArrowRight")v+=step;else if(ev.key==="ArrowDown"||ev.key==="ArrowLeft")v-=step;else if(ev.key==="Home")v=min;else if(ev.key==="End")v=max;else return;
         ev.preventDefault();applyValue(v);
