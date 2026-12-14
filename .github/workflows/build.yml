@@ -210,8 +210,11 @@ jobs:
               var trebleDb = clamp(S.treble, -15, 15);
               var preDb = clamp(S.preamp, -15, 15);
               var masterDb = clamp(S.masterGain, -15, 15);
-              var subDb = T.subEnabled ? clamp(S.subGain, 0, 12) : 0;
-              var subCutoffHz = clamp(S.subCutoff, 40, 120);
+              var subDb = S.subEnabled ? clamp(S.subGain, 0, 12) : 0;
+              // Crossover is a normalized control centered at 0.5 (neutral).
+              // It trims the selected sub cutoff smoothly instead of being a stored-but-unused setting.
+              var crossoverScale = 0.75 + clamp(S.crossover, 0, 1) * 0.5;
+              var subCutoffHz = clamp(S.subCutoff * crossoverScale, 30, 180);
 
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
@@ -240,7 +243,7 @@ jobs:
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
                 masterBoost: Number(boostRaw.toFixed(2)), // Preserve the full 0–15 dB control range; the native limiter controls peaks.
                 balance: on ? Number(clamp(S.balance, -1, 1).toFixed(3)) : 0,
-                subEnabled: on && !!T.subEnabled,
+                subEnabled: on && !!S.subEnabled,
                 subGain: on ? Number(clamp(S.subGain, 0, 12).toFixed(2)) : 0,
                 subCutoff: Number(clamp(S.subCutoff, 40, 120).toFixed(1)),
                 crossover: Number(clamp(S.crossover, 0, 1).toFixed(3)),
