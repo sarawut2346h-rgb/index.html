@@ -925,6 +925,9 @@ jobs:
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
+                          // Do not report a successful DSP apply when neither a native
+                          // DynamicsProcessing chain nor a legacy EQ was actually attached.
+                          if (enabled && eqOk == 0) partial++;
                           if (enabled && limiterEnabled && dynamicsOk == 0) partial++;
                           if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
                           return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
