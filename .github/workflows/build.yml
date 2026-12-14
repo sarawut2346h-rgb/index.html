@@ -480,7 +480,7 @@ jobs:
                 var bands = [];
                 for (var i = 0; i < all.length; i++) {
                   var r = all[i], k = classify(r);
-                  if (k === "volume") continue;
+                  if (k === "ignore" || k === "volume") continue;
                   else if (k === "balance") T.balance = normRange(r, -1, 1);
                   else if (k === "preamp") T.preamp = normRange(r, -15, 15);
                   else if (k === "boost") T.masterBoost = normRange(r, 0, 15);
@@ -501,6 +501,7 @@ jobs:
                 if (!t || !t.closest) return;
                 var ctrl = t.closest("input, button, select, [role=slider], [role=switch], [aria-checked], [aria-pressed], [data-no12]") || t;
                 var k = classify(ctrl);
+                if (k === "ignore") return;
 
                 if (ctrl.type === "range" && k === "volume") {
                   lastVol = null;
