@@ -169,14 +169,106 @@
 
   }
 
+  let beatLightFrame = 0, beatLightMode = "off", beatLightBass = 0, beatLightLevel = 0;
+  let beatLightLastTime = 0, beatLightPhase = 0;
+  const beatLightPalette = ["#ff3b7a","#ffbd45","#48f5c5","#36a8ff","#a56bff"];
+  function ensureBeatLightCanvas(){
+    let canvas=$("beatLightCanvas");
+    if(!canvas){
+      canvas=document.createElement("canvas");canvas.id="beatLightCanvas";
+      canvas.setAttribute("aria-hidden","true");
+      document.body.insertBefore(canvas,document.body.firstChild);
+    }
+    return canvas;
+  }
+  function beatLightColor(position){
+    const scaled=((position%1)+1)%1*(beatLightPalette.length-1);
+    const index=Math.floor(scaled),mix=scaled-index;
+    const a=beatLightPalette[index],b=beatLightPalette[Math.min(index+1,beatLightPalette.length-1)];
+    const parse=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+    const x=parse(a),y=parse(b);
+    return "rgb("+x.map((v,i)=>Math.round(v+(y[i]-v)*mix)).join(",")+")";
+  }
+  function beatLightPerimeterPoint(t,x,y,w,h,r){
+    const straightW=Math.max(0,w-2*r),straightH=Math.max(0,h-2*r),arc=Math.PI*r/2;
+    const total=2*(straightW+straightH)+4*arc;let d=((t%1)+1)%1*total;
+    if(d<straightW)return{x:x+r+d,y};
+    d-=straightW;if(d<arc){const a=-Math.PI/2+d/r;return{x:x+w-r+Math.cos(a)*r,y:y+r+Math.sin(a)*r};}
+    d-=arc;if(d<straightH)return{x:x+w,y:y+r+d};
+    d-=straightH;if(d<arc){const a=d/r;return{x:x+w-r+Math.cos(a)*r,y:y+h-r+Math.sin(a)*r};}
+    d-=arc;if(d<straightW)return{x:x+w-r-d,y:y+h};
+    d-=straightW;if(d<arc){const a=Math.PI/2+d/r;return{x:x+r+Math.cos(a)*r,y:y+h-r+Math.sin(a)*r};}
+    d-=arc;if(d<straightH)return{x,y:y+h-r-d};
+    d-=straightH;const a=Math.PI+d/r;return{x:x+r+Math.cos(a)*r,y:y+r+Math.sin(a)*r};
+  }
+  function drawBeatLight(timestamp){
+    beatLightFrame=0;
+    if(beatLightMode==="off"||document.hidden)return;
+    if(timestamp-beatLightLastTime<30){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
+    const canvas=ensureBeatLightCanvas(),rect=canvas.getBoundingClientRect();
+    if(rect.width<2||rect.height<2){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
+    const dpr=Math.min(2,window.devicePixelRatio||1),w=rect.width,h=rect.height;
+    const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
+    const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):30;beatLightLastTime=timestamp;
+    beatLightPhase=(beatLightPhase+dt*.00016)%1;
+    beatLightBass+=(beatLightLevel-beatLightBass)*.22;
+    const x=7,y=7,pw=Math.max(10,w-14),ph=Math.max(10,h-14),r=Math.min(24,pw/2,ph/2);
+    const pulse=.16+beatLightBass*.84;
+    const drawRoundRect=()=>{ctx.beginPath();ctx.roundRect(x,y,pw,ph,r);};
+    ctx.lineCap="round";ctx.lineJoin="round";
+    if(beatLightMode==="pulse"){
+      drawRoundRect();ctx.strokeStyle="#ff3b62";ctx.lineWidth=3+beatLightBass*5;
+      ctx.shadowColor="#ff3b62";ctx.shadowBlur=10+beatLightBass*28;ctx.globalAlpha=pulse;ctx.stroke();
+      ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }else if(beatLightMode==="equalizer"){
+      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      for(let i=0;i<count;i++){
+        const v=bins.length?Math.max(0,Math.min(1,(Number(bins[Math.floor(i/count*bins.length)])||0)/100)):0;
+        const lit=Math.max(.07,v*1.25)*(.45+beatLightBass*.55),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
+        ctx.beginPath();ctx.arc(pt.x,pt.y,1.1+lit*2.1,0,Math.PI*2);
+        ctx.fillStyle=beatLightColor(t);ctx.globalAlpha=.18+lit*.82;ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=4+lit*8;ctx.fill();
+      }
+      ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }else{
+      const gradient=ctx.createLinearGradient(0,0,w,h);
+      beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
+      drawRoundRect();ctx.strokeStyle=gradient;ctx.lineWidth=beatLightMode==="comet"?3.5:3;
+      ctx.shadowColor=beatLightMode==="comet"?"#48dfff":"#a56bff";
+      ctx.shadowBlur=beatLightMode==="comet"?16:8+beatLightBass*16;
+      ctx.globalAlpha=.22+beatLightBass*.55;ctx.setLineDash(beatLightMode==="comet"?[Math.max(24,w*.12),Math.max(120,(w+h)*1.2)]:[Math.max(38,w*.18),Math.max(18,w*.08)]);
+      ctx.lineDashOffset=-beatLightPhase*(w+h)*4;ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
+    }
+    beatLightFrame=requestAnimationFrame(drawBeatLight);
+  }
+  function updateBeatLightSignal(values,hasSignal){
+    const bins=Array.isArray(values)?values:[];
+    if(!hasSignal||!bins.length){beatLightLevel=0;return;}
+    const n=Math.max(1,Math.min(6,Math.ceil(bins.length*.18)));
+    let sum=0;for(let i=0;i<n;i++)sum+=Math.max(0,Math.min(100,Number(bins[i])||0));
+    beatLightLevel=Math.min(1,(sum/n)/62);
+  }
   function setSpecialMode(mode) {
-    const allowed = ["rainbow","aurora","neon"];
+    const allowed = ["flow","pulse","equalizer","comet"];
     const selected = allowed.includes(mode) ? mode : "off";
-    if (selected === "off") delete document.body.dataset.special;
-    else document.body.dataset.special = selected;
+    beatLightMode=selected;
+    if (selected === "off") {
+      delete document.body.dataset.special;
+      if(beatLightFrame)cancelAnimationFrame(beatLightFrame);
+      beatLightFrame=0;beatLightLastTime=0;
+      const canvas=$("beatLightCanvas");if(canvas){const ctx=canvas.getContext("2d");ctx?.clearRect(0,0,canvas.width,canvas.height);}
+    } else {
+      document.body.dataset.special=selected;
+      ensureBeatLightCanvas();
+      if(!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+    }
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.classList.toggle("active", button.dataset.specialMode === selected);
     });
+    const status=$("beatLightStatus");
+    if(status)status.textContent=selected==="off"?"ปิดไฟวิ่งแล้ว":capturePolling?"ไฟกำลังตอบสนองตามจังหวะเพลง":"เปิดจับเสียงภายในเพื่อให้ไฟวิ่งตามจังหวะเพลง";
     try { localStorage.setItem("no12-special-mode", selected); } catch (_) {}
   }
 
@@ -616,6 +708,7 @@ renderAdjustmentStatus();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestSignal = signal;
+      updateBeatLightSignal(values,signal);
       startSpectrumRender();
       if(nativeFailed){
         capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
@@ -649,6 +742,7 @@ renderAdjustmentStatus();
       await plugin.startPlaybackCapture();
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
+      const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
       pollPlaybackCapture();
     } catch(err) {
@@ -663,7 +757,8 @@ renderAdjustmentStatus();
     capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
-    drawMusicSpectrum([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
+    drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
+    const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
 
