@@ -1101,11 +1101,12 @@ renderAdjustmentStatus();
       });
       dial.addEventListener("pointermove",ev=>{
         if(activePointer===null||ev.pointerId!==activePointer)return;
-        const travel=ev.clientY-startY;
-        if(Math.abs(travel)>3||Math.abs(ev.clientX-startX)>3)dial.classList.add("is-dragging");
+        const dx=ev.clientX-startX,dy=ev.clientY-startY;
+        if(Math.abs(dx)>3||Math.abs(dy)>3)dial.classList.add("is-dragging");
         if(dial.classList.contains("is-dragging")){
-          // 140 px changes the full range; input step keeps fine resolution.
-          applyValue(startValue-(travel/140)*(max-min));
+          // Follow the dominant drag direction: right/up increases, left/down decreases.
+          const travel=Math.abs(dx)>=Math.abs(dy)?dx:-dy;
+          applyValue(startValue+(travel/140)*(max-min));
         }
         ev.preventDefault();
       });
