@@ -894,6 +894,7 @@ jobs:
                           int eqOk = 0, dynamicsOk = 0, bassOk = 0, loudnessOk = 0;
                           int limiterOk = 0, balanceOk = 0, failed = 0, partial = 0;
                           for (int sid : wanted) {
+                              boolean optionalGlobalMix = sid == 0;
                               try {
                                   applyOne(sid, enabled, gains, bassStr, boostMb, balance, limiterEnabled);
                                   Fx fx = FX.get(sid);
@@ -902,22 +903,22 @@ jobs:
                                   } else if (fx != null) {
                                       boolean dp = fx.dynamics != null && fx.fail[3] < MAX_FAILS && fx.dynamics.getEnabled();
                                       boolean legacyEq = fx.eq != null && fx.fail[0] < MAX_FAILS;
-                                      if (dp || legacyEq) eqOk++; else failed++;
+                                      if (dp || legacyEq) eqOk++; else if (!optionalGlobalMix) failed++;
                                       if (dp) {
                                           dynamicsOk++;
                                           limiterOk++;
                                           balanceOk++;
-                                      } else {
+                                      } else if (!optionalGlobalMix) {
                                           partial++;
                                       }
-                                      if (dp || bassStr <= 0 || (fx.bass != null && fx.fail[1] < MAX_FAILS)) bassOk++; else failed++;
-                                      if (dp || boostMb <= 0 || (fx.boost != null && fx.fail[2] < MAX_FAILS)) loudnessOk++; else failed++;
-                                  } else {
+                                      if (dp || bassStr <= 0 || (fx.bass != null && fx.fail[1] < MAX_FAILS)) bassOk++; else if (!optionalGlobalMix) failed++;
+                                      if (dp || boostMb <= 0 || (fx.boost != null && fx.fail[2] < MAX_FAILS)) loudnessOk++; else if (!optionalGlobalMix) failed++;
+                                  } else if (!optionalGlobalMix) {
                                       failed += 3;
                                       partial++;
                                   }
                               } catch (Throwable t) {
-                                  failed++;
+                                  if (!optionalGlobalMix) failed++;
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
@@ -1262,6 +1263,16 @@ jobs:
                       call.reject("การจับเสียงจากแอปอื่นต้องใช้ Android 10 ขึ้นไป");
                       return;
                   }
+                  // Try the low-latency output-mix visualizer first. Many OEM builds
+                  // restrict session 0; on those devices fall back to user-approved
+                  // Android playback capture instead of failing the feature.
+                  if (startOutputMixVisualizer()) {
+                      JSObject response = new JSObject();
+                      response.put("captureMode", "output_mix_visualizer");
+                      response.put("status", "capturing");
+                      call.resolve(response);
+                      return;
+                  }
                   if (!hasRecordAudioPermission()) {
                       requestPermissionForAlias("audio", call, "audioPermissionResult");
                       return;
@@ -1313,7 +1324,7 @@ jobs:
                   }
               }
 
-              private synchronized void startOutputMixVisualizer(PluginCall call) {
+              private synchronized boolean startOutputMixVisualizer() {
                   try {
                       releaseVisualizer();
                       outputMixStatus = "starting";
@@ -1403,13 +1414,13 @@ jobs:
                       visualizerSessionId = 0;
                       outputMixActive = true;
                       outputMixStatus = "capturing";
-                      call.resolve(new JSObject());
+                      return true;
                   } catch (Throwable t) {
                       releaseVisualizer();
                       outputMixStatus = "error";
                       outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
                       Log.e(TAG, "Output Mix Visualizer unavailable", t);
-                      call.reject("เครื่องไม่อนุญาตให้อ่านเสียงรวมโดยไม่จับคู่แอป: " + outputMixError);
+                      return false;
                   }
               }
 
@@ -1506,7 +1517,9 @@ jobs:
                   JSObject ret = new JSObject();
                   org.json.JSONArray values = new org.json.JSONArray();
                   String projectionStatus = No12PlaybackCaptureService.captureStatus();
-                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus);
+                  boolean useOutputMix = outputMixActive || "starting".equals(outputMixStatus) || "capturing".equals(outputMixStatus);
+                  boolean projectionWasRequested = !useOutputMix && projectionStatus != null
+                      && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
                   if (projectionWasRequested) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
                       ret.put("active", No12PlaybackCaptureService.isActive());
@@ -1895,7 +1908,8 @@ jobs:
               }
 
               private static void clear() {
-                  title = ""; artist = ""; album = ""; packageName = ""; appName = ""; playing = false;
+                  title = ""; artist = ""; album = ""; artwork = "";
+                  packageName = ""; appName = ""; playing = false;
               }
 
               @Override public void onListenerDisconnected() {
