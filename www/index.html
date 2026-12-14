@@ -2084,6 +2084,35 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       </div>
       <div id="speakerTestStatus" class="section-note" style="margin-top:10px;" role="status">พร้อมทดสอบ • แนะนำเริ่มระดับเสียงต่ำ</div>
     </section>
+    <section class="glass-card" id="advancedAudioAnalysis">
+      <div class="section-head">
+        <div class="section-title">Advanced Audio Analysis</div>
+        <div class="section-note">วัดจากเสียงที่ไมโครโฟนรับได้</div>
+      </div>
+      <div class="section-note" style="margin-bottom:10px;">ใช้กับลำโพงภายนอกหรือหูฟังที่เปิดเสียงทดสอบ • ค่าที่ได้เป็นการประเมินสัมพัทธ์ ขึ้นกับไมค์ ระยะ และสภาพห้อง ไม่ใช่ผลแล็บที่สอบเทียบแล้ว</div>
+      <div style="border:1px solid var(--border-subtle);border-radius:14px;padding:12px;margin-bottom:12px;">
+        <div class="section-title" style="margin-bottom:6px;">1. Frequency Response Analyzer</div>
+        <div class="section-note" style="margin-bottom:10px;">ไล่เสียงทีละความถี่และอ่านระดับที่ไมค์รับได้ เพื่อดูย่านที่เด่นหรืออ่อน</div>
+        <button class="mini-btn accent" id="frequencyResponseBtn" type="button">เริ่มวิเคราะห์ Frequency Response</button>
+        <div id="frequencyResponseStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม</div>
+        <canvas id="frequencyResponseCanvas" width="900" height="300" aria-label="กราฟ Frequency Response" style="display:block;width:100%;height:180px;margin-top:8px;border-radius:10px;background:rgba(0,0,0,.16);"></canvas>
+        <div id="frequencyResponseSummary" class="section-note" style="margin-top:8px;">ยังไม่มีผลการวิเคราะห์</div>
+      </div>
+      <div style="border:1px solid var(--border-subtle);border-radius:14px;padding:12px;">
+        <div class="section-title" style="margin-bottom:6px;">2. THD Analyzer • ประเมินความเพี้ยน</div>
+        <div class="section-note" style="margin-bottom:10px;">เล่นโทน 1 kHz แล้ววิเคราะห์ฮาร์มอนิกอันดับ 2–5 ที่ไมค์รับได้</div>
+        <button class="mini-btn accent" id="thdAnalyzerBtn" type="button">เริ่มวัด THD โดยประมาณ</button>
+        <div id="thdAnalyzerStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวัด • ลดเสียงก่อนเริ่ม</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px;">
+          <div class="clip-stat"><span>Estimated THD</span><strong id="thdPercent">— %</strong></div>
+          <div class="clip-stat"><span>Fundamental 1 kHz</span><strong id="thdFundamental">— dBFS</strong></div>
+        </div>
+        <div class="section-note" id="thdDetail" style="margin-top:8px;">ผลเป็นค่าประเมินจากไมค์ ไม่ใช่ค่า THD มาตรฐานของอุปกรณ์</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button class="mini-btn" id="stopAdvancedAnalysisBtn" type="button" disabled>หยุดการวิเคราะห์</button>
+      </div>
+    </section>
       </div>
       <div class="app-page" data-page="2">
     <!-- Theme Selector (collapsed by default) -->
