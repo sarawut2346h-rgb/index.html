@@ -107,7 +107,6 @@
       subEnabled: !!subEnabled,
       subGain: Number($("subGainSlider")?.value || 0),
       subCutoff: Number($("subCutoffSlider")?.value || 80),
-      crossover: Number($("subCutoffSlider")?.value || 80) / 200,
       limiter: true,
       bandMode: String(bandCount)
     };
