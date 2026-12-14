@@ -876,6 +876,21 @@ jobs:
                           lastBoostMb = boostMb;
                           lastBalance = balance;
                           lastLimiter = limiterEnabled;
+
+                          // A hard bypass must remove native audio effects entirely.
+                          // Merely setting DynamicsProcessing/Equalizer disabled can leave
+                          // a stale effect instance attached on some Android audio sessions.
+                          if (!enabled) {
+                              int released = FX.size();
+                              for (Fx fx : FX.values()) {
+                                  try { fx.release(); } catch (Throwable ignored) {}
+                              }
+                              FX.clear();
+                              return "sessions=" + (sessions == null ? 0 : sessions.length)
+                                  + ";bypassed=true;released=" + released
+                                  + ";dynamics=0;eq=0;bass=0;loudness=0;limiter=0;balance=0;failed=0;partial=0";
+                          }
+
                           Set<Integer> wanted = new HashSet<>();
                           if (sessions != null) {
                               for (int s : sessions) if (s > 0) wanted.add(s);
