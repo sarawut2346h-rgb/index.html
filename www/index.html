@@ -2106,6 +2106,8 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       </div>
       <div class="section-note" id="beatLightStatus" style="margin-top:8px;">กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง</div>
       <div class="beat-light-controls" style="display:grid;gap:12px;margin-top:14px;padding:13px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightSize" style="font-weight:750;">ขนาด / ความหนาของไฟ</label><output id="beatLightSizeValue" for="beatLightSize">100%</output></div>
+        <input id="beatLightSize" type="range" min="50" max="250" step="5" value="100" aria-label="ขนาดและความหนาของไฟ" style="width:100%;accent-color:#ff4f9a;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightSpeed" style="font-weight:750;">ความเร็วไฟวิ่ง</label><output id="beatLightSpeedValue" for="beatLightSpeed">2.0x</output></div>
         <input id="beatLightSpeed" type="range" min="0.5" max="4" step="0.1" value="2" aria-label="ความเร็วไฟวิ่ง" style="width:100%;accent-color:#ff4f9a;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlash" style="font-weight:750;">ความแรงไฟกระพริบ</label><output id="beatLightFlashValue" for="beatLightFlash">35%</output></div>
