@@ -2082,6 +2082,15 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <button class="theme-btn" type="button" data-special-mode="off"><span class="theme-swatch" style="background:linear-gradient(135deg,#64748b,#cbd5e1)"></span><span>ปิดไฟ</span></button>
       </div>
       <div class="section-note" id="beatLightStatus" style="margin-top:8px;">เปิดการจับเสียงภายในเพื่อให้ไฟวิ่งตามจังหวะเพลง</div>
+      <div class="beat-light-controls" style="display:grid;gap:12px;margin-top:14px;padding:13px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightSpeed" style="font-weight:750;">ความเร็วไฟวิ่ง</label><output id="beatLightSpeedValue" for="beatLightSpeed">2.0x</output></div>
+        <input id="beatLightSpeed" type="range" min="0.5" max="4" step="0.1" value="2" aria-label="ความเร็วไฟวิ่ง" style="width:100%;accent-color:#ff4f9a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlash" style="font-weight:750;">ความแรงไฟกระพริบ</label><output id="beatLightFlashValue" for="beatLightFlash">35%</output></div>
+        <input id="beatLightFlash" type="range" min="0" max="100" step="1" value="35" aria-label="ความแรงไฟกระพริบ" style="width:100%;accent-color:#ff4f9a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlashRate" style="font-weight:750;">ความถี่การกระพริบ</label><output id="beatLightFlashRateValue" for="beatLightFlashRate">2.0 Hz</output></div>
+        <input id="beatLightFlashRate" type="range" min="0.5" max="8" step="0.5" value="2" aria-label="ความถี่การกระพริบ" style="width:100%;accent-color:#ff4f9a;">
+        <div style="font-size:11px;opacity:.68;">ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ</div>
+      </div>
     </section>
 
 
