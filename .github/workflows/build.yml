@@ -1666,6 +1666,7 @@ jobs:
                           android.media.AudioDeviceInfo[] outputs = am == null ? new android.media.AudioDeviceInfo[0] : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
                           java.util.HashSet<String> activeAddresses = new java.util.HashSet<>();
                           java.util.ArrayList<String> activeNames = new java.util.ArrayList<>();
+                          String activeConnectionType = "Bluetooth";
                           for (android.media.AudioDeviceInfo output : outputs) {
                               int type = output.getType();
                               if (type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
@@ -1674,6 +1675,10 @@ jobs:
                                   if (address != null && !address.isEmpty()) activeAddresses.add(address.toUpperCase(java.util.Locale.US));
                                   String product = output.getProductName() == null ? "" : output.getProductName().toString();
                                   if (!product.isEmpty()) activeNames.add(product);
+                                  if (type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) activeConnectionType = "Bluetooth A2DP";
+                                  else if (type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO) activeConnectionType = "Bluetooth Hands-Free";
+                                  else if (type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET) activeConnectionType = "Bluetooth LE Headset";
+                                  else if (type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER) activeConnectionType = "Bluetooth LE Speaker";
                               }
                           }
                           java.util.Set<android.bluetooth.BluetoothDevice> paired = adapter.getBondedDevices();
@@ -1685,6 +1690,7 @@ jobs:
                               if (!active && !activeNames.contains(deviceName)) continue;
                               ret.put("connected", true);
                               ret.put("name", deviceName);
+                              ret.put("connectionType", activeConnectionType);
                               try {
                                   Integer broadcastLevel = address == null ? null : reportedBluetoothBattery.get(address.toUpperCase(java.util.Locale.US));
                                   int percent = broadcastLevel == null ? -1 : broadcastLevel.intValue();
@@ -1696,18 +1702,22 @@ jobs:
                                   if (percent >= 0 && percent <= 100) {
                                       ret.put("percent", percent);
                                       ret.put("supported", true);
+                                      ret.put("batterySource", broadcastLevel != null ? "Bluetooth Battery Level event" : "Android Bluetooth API");
                                       ret.put("detail", broadcastLevel != null ? "อ่านจากข้อมูลแบตเตอรี่ที่ Bluetooth รายงาน" : "อ่านระดับแบตเตอรี่จาก Android Bluetooth API");
                                       call.resolve(ret);
                                       return;
                                   }
                               } catch (Throwable ignored) {}
                               ret.put("supported", false);
+                              ret.put("batterySource", "อุปกรณ์ไม่รายงาน / Android อ่านไม่ได้");
                               ret.put("detail", "อุปกรณ์เชื่อมต่อแล้ว แต่ไม่รายงานเปอร์เซ็นต์แบตเตอรี่ผ่าน Android");
                               call.resolve(ret);
                               return;
                           }
                           ret.put("connected", !activeNames.isEmpty());
                           if (!activeNames.isEmpty()) ret.put("name", activeNames.get(0));
+                          ret.put("connectionType", activeNames.isEmpty() ? "ไม่ได้เชื่อมต่อ" : activeConnectionType);
+                          ret.put("batterySource", "ไม่พบข้อมูลแบตเตอรี่");
                           ret.put("detail", activeNames.isEmpty() ? "ยังไม่พบหูฟังหรือลำโพง Bluetooth ที่เชื่อมต่อ" : "Android ไม่สามารถจับคู่ข้อมูลแบตเตอรี่กับอุปกรณ์นี้ได้");
                       }
                   } catch (SecurityException e) {
