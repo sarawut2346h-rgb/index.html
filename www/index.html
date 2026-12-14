@@ -1701,6 +1701,39 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       }
     }
 
+  
+    /* Touch scrolling fix: allow horizontal swipes to pass through rotary controls.
+       Vertical drags on the dial remain handled by its existing pointer logic. */
+    .bands-scroll,
+    .app-page[data-page="1"] .ctrl-list,
+    .glass-card:has(#bassBoostSlider) .ctrl-list,
+    .glass-card:has(#preampSlider) .ctrl-list,
+    .tool-fader-row,
+    .tool-fader-stage {
+      touch-action: pan-x pan-y !important;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+      scroll-padding-inline: 16px;
+    }
+    .rotary-control {
+      touch-action: pan-x pan-y !important;
+    }
+    .rotary-dial {
+      touch-action: pan-x !important;
+    }
+    @media (max-width: 520px) {
+      .bands-scroll,
+      .app-page[data-page="1"] .ctrl-list,
+      .glass-card:has(#bassBoostSlider) .ctrl-list,
+      .glass-card:has(#preampSlider) .ctrl-list,
+      .tool-fader-row,
+      .tool-fader-stage {
+        scroll-snap-type: x proximity;
+        scroll-behavior: smooth;
+        padding-inline: 12px !important;
+      }
+    }
+
   </style>
 </head>
 <body data-theme="flame">
