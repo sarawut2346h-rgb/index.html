@@ -1897,7 +1897,8 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
               <span class="ctrl-name">เพิ่มเสียงเบส (Bass Boost)</span>
               <span class="ctrl-val" id="bassBoostVal">0.0 dB</span>
             </div>
-            <input class="h-slider" id="bassBoostSlider" type="range" min="0" max="12" step="0.5" value="0" />
+            <input class="h-slider" id="bassBoostSlider" type="range" min="0" max="8" step="0.5" value="0" />
+            <div class="section-note">เบสแน่นและมีแรงปะทะ • จำกัดการเร่งเพื่อช่วยลดเสียงบวม</div>
           </div>
 
           <div class="ctrl-item" style="border-color:var(--border-strong);">
@@ -1924,7 +1925,8 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
               <span class="ctrl-name">เพิ่มเสียงกลาง (Mid Boost)</span>
               <span class="ctrl-val" id="midBoostVal">0.0 dB</span>
             </div>
-            <input class="h-slider" id="midBoostSlider" type="range" min="-6" max="12" step="0.5" value="0" />
+            <input class="h-slider" id="midBoostSlider" type="range" min="-4" max="6" step="0.5" value="0" />
+            <div class="section-note">เน้นความชัดของเสียงร้องและเครื่องดนตรี โดยไม่ดันเสียงกลางเกินไป</div>
           </div>
 
           <div class="ctrl-item">
@@ -1932,7 +1934,8 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
               <span class="ctrl-name">เพิ่มเสียงแหลม (Treble Boost)</span>
               <span class="ctrl-val" id="trebleBoostVal">0.0 dB</span>
             </div>
-            <input class="h-slider" id="trebleBoostSlider" type="range" min="-6" max="12" step="0.5" value="0" />
+            <input class="h-slider" id="trebleBoostSlider" type="range" min="-4" max="6" step="0.5" value="0" />
+            <div class="section-note">เพิ่มรายละเอียดปลายเสียงอย่างนุ่มนวล ลดโอกาสเสียงแหลมบาดหู</div>
           </div>
         </div>
       </section>
@@ -2094,6 +2097,8 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <div class="section-title" style="margin-bottom:6px;">1. Frequency Response Analyzer</div>
         <div class="section-note" style="margin-bottom:10px;">ไล่เสียงทีละความถี่และอ่านระดับที่ไมค์รับได้ เพื่อดูย่านที่เด่นหรืออ่อน</div>
         <button class="mini-btn accent" id="frequencyResponseBtn" type="button">เริ่มวิเคราะห์ Frequency Response</button>
+        <button class="mini-btn" id="autoEqBtn" type="button" style="margin-top:8px;">AUTO-EQ • วิเคราะห์และปรับอัตโนมัติ</button>
+        <div class="section-note" id="autoEqStatus" role="status" style="margin-top:8px;">ยังไม่ได้ใช้ AUTO-EQ • วัดด้วยไมค์ก่อนนำค่าชดเชยไปปรับ EQ 31 แถบ</div>
         <div id="frequencyResponseStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม</div>
         <canvas id="frequencyResponseCanvas" width="900" height="300" aria-label="กราฟ Frequency Response" style="display:block;width:100%;height:180px;margin-top:8px;border-radius:10px;background:rgba(0,0,0,.16);"></canvas>
         <div id="frequencyResponseSummary" class="section-note" style="margin-top:8px;">ยังไม่มีผลการวิเคราะห์</div>
