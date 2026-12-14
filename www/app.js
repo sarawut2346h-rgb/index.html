@@ -176,6 +176,7 @@
   const beatLightPalette = ["#ff3b7a","#ffbd45","#48f5c5","#36a8ff","#a56bff"];
   const beatLightColors = ["#ff3158","#ff7a18","#ffd633","#8be04e","#12d6a0","#20d9df","#2585ff","#684bff","#bd55ff","#ff4fc3","#ffffff","#ff4b35"];
   let beatLightSelectedColor = "#ff3158";
+  let beatLightAutoColorMode = "spectrum";
   function ensureBeatLightCanvas(){
     let canvas=$("beatLightCanvas");
     if(!canvas){
@@ -186,13 +187,27 @@
     return canvas;
   }
   function beatLightColor(position){
-    if(beatLightMode!=="flow") return beatLightSelectedColor;
-    const scaled=((position%1)+1)%1*(beatLightPalette.length-1);
-    const index=Math.floor(scaled),mix=scaled-index;
-    const a=beatLightPalette[index],b=beatLightPalette[Math.min(index+1,beatLightPalette.length-1)];
-    const parse=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
-    const x=parse(a),y=parse(b);
-    return "rgb("+x.map((v,i)=>Math.round(v+(y[i]-v)*mix)).join(",")+")";
+    const colors=beatLightColors;
+    const phase=((position%1)+1)%1;
+    if(beatLightAutoColorMode==="cycle") return colors[Math.floor((beatLightPhase*8)%colors.length)];
+    if(beatLightAutoColorMode==="random"){
+      const step=Math.floor(beatLightPhase*18);
+      const index=Math.abs(Math.floor(Math.sin(step*12.9898)*43758.5453))%colors.length;
+      return colors[index];
+    }
+    if(beatLightAutoColorMode==="duo"){
+      const pair=[colors[0],colors[5]];
+      return pair[Math.floor(beatLightPhase*12)%2];
+    }
+    if(beatLightAutoColorMode==="spectrum"||beatLightMode==="flow"){
+      const scaled=(phase+beatLightPhase*.55)%1*(colors.length-1);
+      const index=Math.floor(scaled),mix=scaled-index;
+      const a=colors[index],b=colors[Math.min(index+1,colors.length-1)];
+      const parse=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+      const x=parse(a),y=parse(b);
+      return "rgb("+x.map((v,i)=>Math.round(v+(y[i]-v)*mix)).join(",")+")";
+    }
+    return beatLightSelectedColor;
   }
   function beatLightPerimeterPoint(t,x,y,w,h,r){
     const straightW=Math.max(0,w-2*r),straightH=Math.max(0,h-2*r),arc=Math.PI*r/2;
@@ -228,17 +243,17 @@
     const drawRoundRect=()=>{ctx.beginPath();ctx.roundRect(x,y,pw,ph,r);};
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="pulse"){
-      drawRoundRect();ctx.strokeStyle=beatLightSelectedColor;ctx.lineWidth=3+beatLightBass*7;
-      ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=12+beatLightBass*34;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
+      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=3+beatLightBass*7;
+      ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=12+beatLightBass*34;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="strobe"){
       const flashOn=Math.sin(beatLightFlashPhase)>Math.max(-.95,.55-flashMix*.9);
-      drawRoundRect();ctx.strokeStyle=beatLightSelectedColor;ctx.lineWidth=4+beatLightBass*5;
-      ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=18+beatLightBass*28;
+      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=4+beatLightBass*5;
+      ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=18+beatLightBass*28;
       ctx.globalAlpha=flashOn?Math.min(1,.25+flashMix*.75+beatLightBass*.25):.035;ctx.stroke();
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="chase"){
-      drawRoundRect();ctx.strokeStyle=beatLightSelectedColor;ctx.lineWidth=4+beatLightBass*3;
+      drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=4+beatLightBass*3;
       ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=20;ctx.globalAlpha=Math.min(1,.55+beatLightBass*.45);
       ctx.setLineDash([Math.max(18,w*.075),Math.max(18,w*.055)]);ctx.lineDashOffset=-beatLightPhase*(w+h)*10;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
@@ -249,8 +264,8 @@
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[i%bins.length])||0)/100)):0;
         const twinkle=.25+.75*Math.abs(Math.sin(beatLightFlashPhase+i*2.399));
         const size=1.2+twinkle*(1+v*3);
-        ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fillStyle=beatLightSelectedColor;
-        ctx.shadowColor=beatLightSelectedColor;ctx.shadowBlur=6+twinkle*15;ctx.globalAlpha=Math.min(1,twinkle*(.35+v*.65));ctx.fill();
+        ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fillStyle=beatLightColor(t);
+        ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=6+twinkle*15;ctx.globalAlpha=Math.min(1,twinkle*(.35+v*.65));ctx.fill();
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="equalizer"){
@@ -265,9 +280,9 @@
     }else{
       const gradient=ctx.createLinearGradient(0,0,w,h);
       if(beatLightMode==="flow") beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
-      else { gradient.addColorStop(0,beatLightSelectedColor);gradient.addColorStop(1,"#ffffff"); }
+      else { gradient.addColorStop(0,beatLightColor(0));gradient.addColorStop(1,beatLightColor(.72)); }
       drawRoundRect();ctx.strokeStyle=gradient;ctx.lineWidth=beatLightMode==="comet"?3.5:3;
-      ctx.shadowColor=beatLightMode==="comet"?"#48dfff":"#a56bff";
+      ctx.shadowColor=beatLightColor(.5);
       ctx.shadowBlur=beatLightMode==="comet"?22:12+beatLightBass*22;
       ctx.globalAlpha=Math.min(1,(.3+beatLightBass*.65)*strobe*beatPop);ctx.setLineDash(beatLightMode==="comet"?[Math.max(30,w*.16),Math.max(90,(w+h)*.85)]:[Math.max(48,w*.22),Math.max(12,w*.045)]);
       ctx.lineDashOffset=-beatLightPhase*(w+h)*7;ctx.stroke();
@@ -286,6 +301,26 @@
     if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
   });
   function setupBeatLightControls(){
+    const autoPicker=$("beatLightAutoColorPicker");
+    if(autoPicker){
+      const allowed=["spectrum","cycle","random","duo"];
+      const savedMode=(()=>{try{return localStorage.getItem("no12-beatLightAutoColorMode");}catch(_){return null;}})();
+      if(allowed.includes(savedMode))beatLightAutoColorMode=savedMode;
+      const paintAuto=()=>autoPicker.querySelectorAll("[data-auto-color]").forEach(button=>{
+        const active=button.dataset.autoColor===beatLightAutoColorMode;
+        button.classList.toggle("active",active);
+        button.style.borderColor=active?"var(--accent-primary)":"";
+        button.style.boxShadow=active?"0 0 0 1px var(--accent-primary),0 0 14px var(--glow-1)":"";
+      });
+      autoPicker.addEventListener("click",event=>{
+        const button=event.target.closest("[data-auto-color]");if(!button)return;
+        if(!allowed.includes(button.dataset.autoColor))return;
+        beatLightAutoColorMode=button.dataset.autoColor;
+        try{localStorage.setItem("no12-beatLightAutoColorMode",beatLightAutoColorMode);}catch(_){}
+        paintAuto();
+      });
+      paintAuto();
+    }
     const picker=$("beatLightColorPicker");
     if(picker){
       let savedColor=null;try{savedColor=localStorage.getItem("no12-beatLightColor");}catch(_){}
