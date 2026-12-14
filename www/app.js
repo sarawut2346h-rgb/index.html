@@ -1076,7 +1076,7 @@ renderAdjustmentStatus();
       const wrap=input.closest(".v-slider-wrap");if(wrap){wrap.insertAdjacentElement("afterend",root);wrap.style.display="none";}else input.insertAdjacentElement("afterend",root);
       const sync=()=>{
         const p=Math.max(0,Math.min(1,(Number(input.value)-min)/(max-min||1)));
-        root.style.setProperty("--rotary-p",p);indicator.style.transform="rotate("+(-135+p*270)+"deg)";
+        root.style.setProperty("--rotary-p",p);indicator.style.transform="rotate("+(135-p*270)+"deg)";
         number.textContent=format(input);exact.value=input.value;
         dial.setAttribute("aria-valuemin",min);dial.setAttribute("aria-valuemax",max);dial.setAttribute("aria-valuenow",input.value);
       };
