@@ -61,7 +61,10 @@
   }
   // A gentle 1.2x response makes EQ changes and presets easier to hear
   // without turning moderate slider values into aggressive boosts.
-  const EQ_RESPONSE_SCALE = 1.2;
+  const EQ_RESPONSE_SCALE = 1.35;
+  // Broad tone and sub controls get a modest perceptual lift so adjacent settings are easier to hear.
+  const TONE_RESPONSE_SCALE = 1.2;
+  const SUB_RESPONSE_SCALE = 1.2;
   function getEffectiveGains() {
     return gains.map((value, i) => Math.max(-12, Math.min(12,
       ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i])) * EQ_RESPONSE_SCALE
@@ -98,15 +101,15 @@
     const payload = {
       enabled,
       gains: getEffectiveGains(),
-      bass: Number($("bassBoostSlider")?.value || 0),
-      mid: Number($("midBoostSlider")?.value || 0),
-      treble: Number($("trebleBoostSlider")?.value || 0),
+      bass: Number($("bassBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
+      mid: Number($("midBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
+      treble: Number($("trebleBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       preamp: Number($("preampSlider")?.value || 0),
       masterGain: Number($("masterGainSlider")?.value || 0),
       masterBoost: Number($("masterBoostSlider")?.value || 0),
       balance: Number($("balanceSlider")?.value || 0) / 100,
       subEnabled: !!subEnabled,
-      subGain: Number($("subGainSlider")?.value || 0),
+      subGain: Number($("subGainSlider")?.value || 0) * SUB_RESPONSE_SCALE,
       subCutoff: Number($("subCutoffSlider")?.value || 80),
       crossover: Number($("subCutoffSlider")?.value || 80) / 200,
       limiter: true,
@@ -619,9 +622,9 @@ renderAdjustmentStatus();
     // Estimate the largest combined boost across the audible spectrum.
     // This is used only for output headroom, not to alter the EQ curve.
     let peakDb = 0;
-    const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0));
-    const mid = Math.max(0, Number($("midBoostSlider")?.value || 0));
-    const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0));
+    const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
+    const mid = Math.max(0, Number($("midBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
+    const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
     const effectiveGains = getEffectiveGains();
     for (let i = 0; i < frequencies.length; i++) {
       const hz = frequencies[i];
@@ -650,15 +653,15 @@ renderAdjustmentStatus();
     const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
     const safePreampDb = manualPreamp - autoHeadroomDb;
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
-    nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.05);
-    nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.05);
-    nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.05);
+    nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
+    nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
+    nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
-    nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,Number($("subGainSlider").value)/20):0,now,.05);
+    nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20):0,now,.05);
   }
   function updateMeter() {
     if(!nodes||!toneOn)return;
