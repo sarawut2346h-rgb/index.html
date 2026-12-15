@@ -698,6 +698,9 @@ renderAdjustmentStatus();
   const spectrumCurve = new Array(48).fill(0);
   let spectrumLatestValues = [];
   let spectrumLatestSignal = false;
+  let spectrumDeviceVolumeScale = 1;
+  let spectrumDeviceVolumePercent = 100;
+  let spectrumVolumeLastReadAt = 0;
   let spectrumRenderFrame = 0;
   let spectrumLastFrameAt = 0;
   function runSpectrumRenderFrame(timestamp) {
@@ -783,7 +786,7 @@ renderAdjustmentStatus();
       const position=i/(count-1);
       const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length)));
       let raw=active?Number(source[sourceIndex])||0:0;
-      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity));
+      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       if(active&&enabled){
         const hz=20*Math.pow(20000/20,position);
         const adjustmentDb=getSpectrumAdjustmentDb(hz);
@@ -823,8 +826,20 @@ renderAdjustmentStatus();
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
       const result=await plugin.getVisualizerData();
+      // Playback capture can be pre-device-volume; read Android's actual output
+      // level periodically so the visualizer follows hardware volume keys too.
+      if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
+        spectrumVolumeLastReadAt=Date.now();
+        try{
+          const volume=await plugin.getDeviceVolume();
+          if(volume?.available&&Number.isFinite(Number(volume.percent))){
+            spectrumDeviceVolumePercent=Math.max(0,Math.min(100,Number(volume.percent)));
+            spectrumDeviceVolumeScale=Math.pow(spectrumDeviceVolumePercent/100,1.35);
+          }
+        }catch(_){}
+      }
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
-      const active=!!result?.active;
+      const active=!!result?.active&&spectrumDeviceVolumePercent>0;
       const inputRms=Number(result?.inputRms)||0;
       const peak=values.reduce((m,v)=>Math.max(m,Number(v)||0),0);
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
