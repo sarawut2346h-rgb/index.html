@@ -732,6 +732,29 @@ renderAdjustmentStatus();
     if(label)label.textContent=spectrumSensitivity.toFixed(1)+"×";
     try{localStorage.setItem("thanadon-spectrum-sensitivity",String(spectrumSensitivity));}catch(_){}
   }
+  // Estimate the app's EQ curve for the visualizer when native capture is pre-DSP.
+  // This is a display estimate, not a microphone measurement of the speaker output.
+  function getSpectrumAdjustmentDb(hz) {
+    if(!enabled)return 0;
+    const bell=(center,width)=>Math.exp(-0.5*Math.pow(Math.log2(hz/center)/width,2));
+    const bass=(Number($("bassBoostSlider")?.value)||0)*TONE_RESPONSE_SCALE*bell(90,1.05);
+    const mid=(Number($("midBoostSlider")?.value)||0)*TONE_RESPONSE_SCALE*bell(1000,1.25);
+    const treble=(Number($("trebleBoostSlider")?.value)||0)*TONE_RESPONSE_SCALE*bell(8000,1.15);
+    const bands=getEffectiveGains();
+    let bandDb=0,total=0;
+    for(let i=0;i<Math.min(frequencies.length,bands.length);i++){
+      const weight=bell(frequencies[i],.32);
+      bandDb+=(Number(bands[i])||0)*weight;total+=weight;
+    }
+    bandDb=total?bandDb/total:0;
+    const subOn=subEnabled&&hz<=Number($("subCutoffSlider")?.value||80);
+    const subDb=subOn?(Number($("subGainSlider")?.value)||0)*SUB_RESPONSE_SCALE:0;
+    const masterDb=(Number($("preampSlider")?.value)||0)
+      +(Number($("masterGainSlider")?.value)||0)
+      +(Number($("masterBoostSlider")?.value)||0);
+    return bandDb+bass+mid+treble+subDb+masterDb;
+  }
+
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -761,17 +784,10 @@ renderAdjustmentStatus();
       const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length)));
       let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity));
-      if(active&&enabled&&Array.isArray(gains)&&gains.length){
+      if(active&&enabled){
         const hz=20*Math.pow(20000/20,position);
-        const effectiveGains=getEffectiveGains();
-        let weighted=0,total=0;
-        for(let j=0;j<Math.min(frequencies.length,effectiveGains.length);j++){
-          const distance=Math.log2(hz/frequencies[j]);
-          const weight=Math.exp(-.5*Math.pow(distance/.32,2));
-          weighted+=(Number(effectiveGains[j])||0)*weight;total+=weight;
-        }
-        const eqDb=total?weighted/total:0;
-        raw=Math.max(0,Math.min(100,raw+eqDb*1.35));
+        const adjustmentDb=getSpectrumAdjustmentDb(hz);
+        raw=Math.max(0,Math.min(100,raw+adjustmentDb*1.35));
       }
       const target=active?raw:0;
       spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? .48 : .18);
