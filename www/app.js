@@ -739,109 +739,63 @@ renderAdjustmentStatus();
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height,left=10,right=10,top=12,bottom=24;
-    const plotW=w-left-right,plotH=h-top-bottom;
+    const w=rect.width,h=rect.height;
     ctx.clearRect(0,0,w,h);
+
     const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
     const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
-    const centers=spectrumBandCenters;
     const source=Array.isArray(values)?values:[];
-    // Build a frequency-specific target curve first, then smooth it in frequency.
-    // This avoids jagged joins between FFT bins and abrupt EQ slider transitions.
-    const targets=[];
-    const log2=Math.LN2;
-    for(let i=0;i<spectrumCurve.length;i++){
-      const hz=20*Math.pow(20000/20,(i+.5)/spectrumCurve.length);
-      let raw=0;
-      if(hasSignal&&source.length){
-        const x=Math.log(hz);
-        if(x<=Math.log(centers[0]))raw=Number(source[0])||0;
-        else if(x>=Math.log(centers[centers.length-1]))raw=Number(source[Math.min(source.length-1,centers.length-1)])||0;
-        else{
-          for(let j=0;j<Math.min(centers.length,source.length)-1;j++){
-            const lo=Math.log(centers[j]),hi=Math.log(centers[j+1]);
-            if(x>=lo&&x<=hi){
-              const t=(x-lo)/(hi-lo);
-              raw=(Number(source[j])||0)*(1-t)+(Number(source[j+1])||0)*t;
-              break;
-            }
-          }
-        }
-      }
-      raw=Math.max(0,Math.min(100,raw));
-      // Visual gain only: increase graph height without changing captured audio or EQ output.
+    const count=32,gap=Math.max(3,Math.min(6,w/90));
+    const side=12,usableW=w-side*2;
+    const barW=Math.max(2,(usableW-gap*(count-1))/count);
+    const centerY=Math.round(h*.52),maxHeight=Math.max(24,h*.76);
+    const active=!!hasSignal&&source.length>0;
+
+    // Simple mirrored bars: easy to read at a glance; values still come from
+    // the native internal-audio spectrum and the existing visual sensitivity.
+    for(let i=0;i<count;i++){
+      const position=i/(count-1);
+      const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length)));
+      let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity));
-      if(hasSignal&&enabled&&Array.isArray(gains)&&gains.length){
-        // Model each graphic-EQ slider as a broad, overlapping filter in octave space.
-        // Weighted overlap prevents a sharp step (and saw-tooth shape) at adjacent bands.
-        const sigmaOctaves=0.24;
-        let weightedGain=0,weightTotal=0;
+      if(active&&enabled&&Array.isArray(gains)&&gains.length){
+        const hz=20*Math.pow(20000/20,position);
         const effectiveGains=getEffectiveGains();
+        let weighted=0,total=0;
         for(let j=0;j<Math.min(frequencies.length,effectiveGains.length);j++){
           const distance=Math.log2(hz/frequencies[j]);
-          const weight=Math.exp(-0.5*Math.pow(distance/sigmaOctaves,2));
-          weightedGain+=(Number(effectiveGains[j])||0)*weight;
-          weightTotal+=weight;
+          const weight=Math.exp(-.5*Math.pow(distance/.32,2));
+          weighted+=(Number(effectiveGains[j])||0)*weight;total+=weight;
         }
-        const eqDb=weightTotal?weightedGain/weightTotal:0;
-        // Display sensitivity only; this does not change the audio signal itself.
-        const visualEqDb=Math.max(-15,Math.min(15,eqDb))*1.25;
-        const inputLevelDb=-60+(raw/100)*60;
-        const responseDb=Math.max(-60,Math.min(0,inputLevelDb+visualEqDb));
-        raw=((responseDb+60)/60)*100;
+        const eqDb=total?weighted/total:0;
+        raw=Math.max(0,Math.min(100,raw+eqDb*1.35));
       }
-      targets.push(raw);
+      const target=active?raw:0;
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target>spectrumCurve[i]?.48:.18);
+      const level=Math.max(2,(spectrumCurve[i]/100)*maxHeight);
+      const x=side+i*(barW+gap);
+      const top=centerY-level/2;
+      const gradient=ctx.createLinearGradient(0,top,0,top+level);
+      gradient.addColorStop(0,secondary);
+      gradient.addColorStop(.48,accent);
+      gradient.addColorStop(1,accent);
+      ctx.fillStyle=gradient;
+      ctx.globalAlpha=active?.95:.28;
+      const radius=Math.min(barW/2,3);
+      const drawRound=(y,height)=>{
+        if(height<=0)return;
+        ctx.beginPath();
+        ctx.roundRect(x,y,barW,height,radius);
+        ctx.fill();
+      };
+      drawRound(top,level);
+      ctx.globalAlpha=1;
     }
-    // Gentle five-point spatial smoothing removes jagged FFT-bin transitions
-    // while retaining separate bass, midrange and treble movement.
-    const smoothWeights=[1,2,3,2,1];
-    const smoothed=targets.map((value,i)=>{
-      let sum=0,weight=0;
-      for(let k=-2;k<=2;k++){
-        const index=Math.max(0,Math.min(targets.length-1,i+k));
-        const wgt=smoothWeights[k+2];
-        sum+=targets[index]*wgt;weight+=wgt;
-      }
-      return sum/weight;
-    });
-    const points=[];
-    for(let i=0;i<spectrumCurve.length;i++){
-      if(hasSignal){
-        const target=smoothed[i];
-        const factor=target>spectrumCurve[i]?0.42:0.24;
-        spectrumCurve[i]+=(target-spectrumCurve[i])*factor;
-      }
-      const x=left+(i/(spectrumCurve.length-1))*plotW;
-      const y=top+plotH-(spectrumCurve[i]/100)*plotH;
-      points.push({x,y});
-    }
-    ctx.strokeStyle="rgba(180,195,215,.13)";ctx.lineWidth=1;
-    for(let k=1;k<=3;k++){
-      const y=top+plotH*k/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();
-    }
-    const trace=()=>{
-      ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
-      for(let i=1;i<points.length-1;i++){
-        const mx=(points[i].x+points[i+1].x)/2;
-        const my=(points[i].y+points[i+1].y)/2;
-        ctx.quadraticCurveTo(points[i].x,points[i].y,mx,my);
-      }
-      const last=points[points.length-1];ctx.lineTo(last.x,last.y);
-    };
-    const fill=ctx.createLinearGradient(0,top,0,top+plotH);
-    fill.addColorStop(0,accent);fill.addColorStop(.5,secondary);fill.addColorStop(1,"rgba(34,211,238,.025)");
-    trace();ctx.lineTo(left+plotW,top+plotH);ctx.lineTo(left,top+plotH);ctx.closePath();
-    ctx.fillStyle=fill;ctx.globalAlpha=.22;ctx.fill();ctx.globalAlpha=1;
-    trace();ctx.strokeStyle=accent;ctx.lineWidth=2.3;ctx.lineJoin="round";ctx.lineCap="round";
-    ctx.shadowColor=accent;ctx.shadowBlur=hasSignal?9:0;ctx.stroke();ctx.shadowBlur=0;
-    ctx.fillStyle="rgba(190,202,220,.75)";ctx.font="9px system-ui,sans-serif";
-    ctx.textBaseline="top";
-    [[0,"20"],[12,"100"],[24,"500"],[32,"1k"],[40,"5k"],[44,"10k"],[47,"20k"]].forEach(([i,label])=>{
-      const x=left+(i/(spectrumCurve.length-1))*plotW;
-      ctx.textAlign=i===0?"left":i===47?"right":"center";
-      ctx.fillText(label,x,h-bottom+7);
-    });
-    ctx.textAlign="right";ctx.fillText("Hz",w-right,h-4);
+
+    // One quiet center line replaces the old dense grid and duplicate labels.
+    ctx.strokeStyle="rgba(180,195,215,.16)";
+    ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(side,centerY);ctx.lineTo(w-side,centerY);ctx.stroke();
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
