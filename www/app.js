@@ -771,7 +771,7 @@ renderAdjustmentStatus();
         raw=Math.max(0,Math.min(100,raw+eqDb*1.35));
       }
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target>spectrumCurve[i]?.48:.18);
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? .48 : .18);
       const level=Math.max(2,(spectrumCurve[i]/100)*maxHeight);
       const x=side+i*(barW+gap);
       const top=centerY-level/2;
@@ -780,7 +780,7 @@ renderAdjustmentStatus();
       gradient.addColorStop(.48,accent);
       gradient.addColorStop(1,accent);
       ctx.fillStyle=gradient;
-      ctx.globalAlpha=active?.95:.28;
+      ctx.globalAlpha=active ? .95 : .28;
       const radius=Math.min(barW/2,3);
       const drawRound=(y,height)=>{
         if(height<=0)return;
