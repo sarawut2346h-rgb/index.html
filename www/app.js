@@ -839,12 +839,13 @@ renderAdjustmentStatus();
         }catch(_){}
       }
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
-      const active=!!result?.active&&spectrumDeviceVolumePercent>0;
+      // Keep native capture alive at 0% volume; only mute the visual signal.
+      const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
       const peak=values.reduce((m,v)=>Math.max(m,Number(v)||0),0);
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
-      // Ignore the capture noise floor so silence is not mistaken for playback.
-      const signal=active&&(inputRms>0.00012||(peak>=3&&average>=0.8));
+      // Ignore capture noise and hide bars at zero device volume without stopping capture.
+      const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
