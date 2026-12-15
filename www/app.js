@@ -790,7 +790,8 @@ renderAdjustmentStatus();
         raw=Math.max(0,Math.min(100,raw+adjustmentDb*1.35));
       }
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? .48 : .18);
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? .48 : .42);
+      if(!active&&spectrumCurve[i]<0.35)spectrumCurve[i]=0;
       const level=Math.max(2,(spectrumCurve[i]/100)*maxHeight);
       const x=side+i*(barW+gap);
       const top=centerY-level/2;
@@ -825,7 +826,10 @@ renderAdjustmentStatus();
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
-      const signal=active&&(inputRms>0.00005||values.some(v=>Number(v)>=1));
+      const peak=values.reduce((m,v)=>Math.max(m,Number(v)||0),0);
+      const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
+      // Ignore the capture noise floor so silence is not mistaken for playback.
+      const signal=active&&(inputRms>0.00012||(peak>=3&&average>=0.8));
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
