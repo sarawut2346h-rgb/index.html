@@ -412,7 +412,7 @@ renderAdjustmentStatus();
     const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0));
     const mid = Math.max(0, Number($("midBoostSlider")?.value || 0));
     const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0));
-    const effectiveGains = getEffectiveGains();
+    const effectiveGains = getGraphicGains();
     for (let i = 0; i < frequencies.length; i++) {
       const hz = frequencies[i];
       let bandDb = 0;
@@ -425,7 +425,7 @@ renderAdjustmentStatus();
       const bassWeight = 1 / (1 + Math.pow(hz / 150, 2));
       const midWeight = Math.exp(-0.5 * Math.pow(Math.log2(hz / 1000) / 1.15, 2));
       const trebleWeight = 1 / (1 + Math.pow(3500 / hz, 2));
-      const combined = bandDb + bass * bassWeight + mid * midWeight + treble * trebleWeight;
+      const combined = bandDb + parametricGainAtHz(hz) + bass * bassWeight + mid * midWeight + treble * trebleWeight;
       peakDb = Math.max(peakDb, combined);
     }
     return peakDb;
@@ -443,7 +443,6 @@ renderAdjustmentStatus();
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value):0,now,.05);
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.05);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.05);
-    const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?getGraphicGains()[i]:0,now,.05));
     nodes.parametricFilters.forEach((f,i)=>{const b=parametricBands[i];f.frequency.setTargetAtTime(b.frequency,now,.03);f.Q.setTargetAtTime(b.q,now,.03);f.gain.setTargetAtTime(on?b.gain:0,now,.03);});
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
