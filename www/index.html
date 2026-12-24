@@ -1644,7 +1644,13 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
  .glass-card:has(#preampSlider) .ctrl-item>.rotary-control{--rotary-size:76px!important}
 }
 
-</style>
+
+    #parametricGraph{display:block;width:100%;height:220px;touch-action:none;border:1px solid var(--border-subtle);border-radius:12px;background:rgba(2,6,14,.42);cursor:crosshair}
+    .parametric-band-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .pe-band{min-width:0;padding:10px}
+    @media(max-width:420px){.parametric-band-grid{grid-template-columns:1fr}}
+
+  </style>
 </head>
 <body data-theme="flame">
   <div class="app-shell">
@@ -1716,6 +1722,15 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <div class="section-note">ปรับระดับเสียงแต่ละย่านได้โดยตรง</div>
       </div>
       <div class="bands-scroll" id="bandsContainer"></div>
+    </section>
+
+    <section class="glass-card" id="parametricEqCard">
+      <div class="section-head"><div><div class="section-title">Parametric EQ • 4 แบนด์</div><div class="section-note">ลากจุดซ้าย–ขวาเพื่อเลือกความถี่ และขึ้น–ลงเพื่อปรับ Gain • ปรับ Q แยกแต่ละแบนด์</div></div><button class="secondary-btn" id="parametricResetBtn" type="button">รีเซ็ต</button></div>
+      <canvas id="parametricGraph" aria-label="กราฟ Parametric EQ 4 แบนด์ ใช้นิ้วลากจุดเพื่อปรับความถี่และเกน"></canvas>
+      <div class="section-note" style="margin:4px 0 12px">ความถี่ 20 Hz–20 kHz แบบลอการิทึม • Gain −12 ถึง +12 dB</div>
+      <div class="parametric-band-grid">
+        <div class="ctrl-item pe-band"><div class="ctrl-top"><b>Band 1</b><span class="ctrl-val" id="peReadout0">0.0 dB</span></div><div class="ctrl-top"><span class="ctrl-name">Frequency</span><span class="ctrl-val" id="peFreq0"></span></div><div class="ctrl-top"><span class="ctrl-name">Gain</span></div><input class="h-slider" id="peGain0" type="range" min="-12" max="12" step="0.5" value="0"><div class="ctrl-top"><span class="ctrl-name">Q / ความกว้าง</span><span class="ctrl-val" id="peQValue0">1.00</span></div><input class="h-slider" id="peQ0" type="range" min="0.3" max="4" step="0.05" value="1"></div><div class="ctrl-item pe-band"><div class="ctrl-top"><b>Band 2</b><span class="ctrl-val" id="peReadout1">0.0 dB</span></div><div class="ctrl-top"><span class="ctrl-name">Frequency</span><span class="ctrl-val" id="peFreq1"></span></div><div class="ctrl-top"><span class="ctrl-name">Gain</span></div><input class="h-slider" id="peGain1" type="range" min="-12" max="12" step="0.5" value="0"><div class="ctrl-top"><span class="ctrl-name">Q / ความกว้าง</span><span class="ctrl-val" id="peQValue1">1.00</span></div><input class="h-slider" id="peQ1" type="range" min="0.3" max="4" step="0.05" value="1"></div><div class="ctrl-item pe-band"><div class="ctrl-top"><b>Band 3</b><span class="ctrl-val" id="peReadout2">0.0 dB</span></div><div class="ctrl-top"><span class="ctrl-name">Frequency</span><span class="ctrl-val" id="peFreq2"></span></div><div class="ctrl-top"><span class="ctrl-name">Gain</span></div><input class="h-slider" id="peGain2" type="range" min="-12" max="12" step="0.5" value="0"><div class="ctrl-top"><span class="ctrl-name">Q / ความกว้าง</span><span class="ctrl-val" id="peQValue2">1.00</span></div><input class="h-slider" id="peQ2" type="range" min="0.3" max="4" step="0.05" value="1"></div><div class="ctrl-item pe-band"><div class="ctrl-top"><b>Band 4</b><span class="ctrl-val" id="peReadout3">0.0 dB</span></div><div class="ctrl-top"><span class="ctrl-name">Frequency</span><span class="ctrl-val" id="peFreq3"></span></div><div class="ctrl-top"><span class="ctrl-name">Gain</span></div><input class="h-slider" id="peGain3" type="range" min="-12" max="12" step="0.5" value="0"><div class="ctrl-top"><span class="ctrl-name">Q / ความกว้าง</span><span class="ctrl-val" id="peQValue3">1.00</span></div><input class="h-slider" id="peQ3" type="range" min="0.3" max="4" step="0.05" value="1"></div>
+      </div>
     </section>
 
 
