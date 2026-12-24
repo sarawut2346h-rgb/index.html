@@ -66,14 +66,31 @@
   // Broad tone and sub controls get a modest perceptual lift so adjacent settings are easier to hear.
   const TONE_RESPONSE_SCALE = 1.2;
   const SUB_RESPONSE_SCALE = 1.2;
+  // Calculate each parametric band's RBJ peaking-EQ magnitude response,
+  // then sample it at the app's 31 graphic-EQ center frequencies. Android's
+  // system-wide DynamicsProcessing exposes fixed EQ bands (not arbitrary
+  // biquad nodes), so this preserves true Frequency/Gain/Q response shape
+  // as accurately as the native 31-band output stage can represent.
   function getParametricGainAtHz(hz) {
+    const sampleHz=Math.max(20,Math.min(20000,Number(hz)||20));
     let total=0;
     parametricBands.forEach(band=>{
       const center=Math.max(20,Math.min(20000,Number(band.frequency)||1000));
+      const gain=Math.max(-12,Math.min(12,Number(band.gain)||0));
       const q=Math.max(.3,Math.min(4,Number(band.q)||1));
-      const width=.72/q;
-      const distance=Math.log2(hz/center)/width;
-      total+=(Number(band.gain)||0)*Math.exp(-.5*distance*distance);
+      if(Math.abs(gain)<0.001)return;
+      const w0=2*Math.PI*center/48000;
+      const w=2*Math.PI*sampleHz/48000;
+      const A=Math.pow(10,gain/40);
+      const alpha=Math.sin(w0)/(2*q);
+      const b0=1+alpha*A,b1=-2*Math.cos(w0),b2=1-alpha*A;
+      const a0=1+alpha/A,a1=-2*Math.cos(w0),a2=1-alpha/A;
+      const c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
+      const nr=b0+b1*c1+b2*c2,ni=-b1*s1-b2*s2;
+      const dr=a0+a1*c1+a2*c2,di=-a1*s1-a2*s2;
+      const numerator=nr*nr+ni*ni,denominator=dr*dr+di*di;
+      const response=10*Math.log10(Math.max(1e-12,numerator)/Math.max(1e-12,denominator));
+      total+=Number.isFinite(response)?response:0;
     });
     return total;
   }
