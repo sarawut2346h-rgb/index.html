@@ -59,9 +59,6 @@
     const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
     return amount * (6 * body - 1.8 * rumble);
   }
-  function getGraphicGains(){return gains.map((v,i)=>Math.max(-12,Math.min(12,(Number(v)||0)+bassProfileGainAtHz(frequencies[i]))));}
-  function getEffectiveGains(){return getGraphicGains().map((v,i)=>Math.max(-12,Math.min(12,v+parametricGainAtHz(frequencies[i]))));}
-
   const parametricBands=[{frequency:80,gain:0,q:1},{frequency:250,gain:0,q:1},{frequency:1000,gain:0,q:1},{frequency:8000,gain:0,q:1}];
   function rbjPeakDbAtHz(hz,b){
     const f=Math.max(20,Math.min(20000,b.frequency)),q=Math.max(.3,Math.min(4,b.q)),A=Math.pow(10,b.gain/40),w=2*Math.PI*f/48000,c=Math.cos(w),alpha=Math.sin(w)/(2*q);
