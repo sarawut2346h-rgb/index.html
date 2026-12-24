@@ -59,11 +59,41 @@
     const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
     return amount * (6 * body - 1.8 * rumble);
   }
-  function getEffectiveGains() {
-    return gains.map((value, i) => Math.max(-12, Math.min(12,
-      (Number(value) || 0) + bassProfileGainAtHz(frequencies[i])
-    )));
+  function getGraphicGains(){return gains.map((v,i)=>Math.max(-12,Math.min(12,(Number(v)||0)+bassProfileGainAtHz(frequencies[i]))));}
+  function getEffectiveGains(){return getGraphicGains().map((v,i)=>Math.max(-12,Math.min(12,v+parametricGainAtHz(frequencies[i]))));}
+
+  const parametricBands=[{frequency:80,gain:0,q:1},{frequency:250,gain:0,q:1},{frequency:1000,gain:0,q:1},{frequency:8000,gain:0,q:1}];
+  function rbjPeakDbAtHz(hz,b){
+    const f=Math.max(20,Math.min(20000,b.frequency)),q=Math.max(.3,Math.min(4,b.q)),A=Math.pow(10,b.gain/40),w=2*Math.PI*f/48000,c=Math.cos(w),alpha=Math.sin(w)/(2*q);
+    const b0=1+alpha*A,b1=-2*c,b2=1-alpha*A,a0=1+alpha/A,a1=-2*c,a2=1-alpha/A,x=2*Math.PI*hz/48000,cr=Math.cos(x),si=Math.sin(x);
+    const nr=b0/a0+(b1/a0)*cr+(b2/a0)*Math.cos(2*x),ni=-(b1/a0)*si-(b2/a0)*Math.sin(2*x),dr=1+(a1/a0)*cr+(a2/a0)*Math.cos(2*x),di=-(a1/a0)*si-(a2/a0)*Math.sin(2*x),den=dr*dr+di*di;
+    const re=(nr*dr+ni*di)/den,im=(ni*dr-nr*di)/den;return 20*Math.log10(Math.max(1e-9,Math.hypot(re,im)));
   }
+  function parametricGainAtHz(hz){return parametricBands.reduce((s,b)=>s+rbjPeakDbAtHz(hz,b),0);}
+  function getGraphicGains(){return gains.map((v,i)=>Math.max(-12,Math.min(12,(Number(v)||0)+bassProfileGainAtHz(frequencies[i]))));}
+  function getEffectiveGains(){return getGraphicGains().map((v,i)=>Math.max(-12,Math.min(12,v+parametricGainAtHz(frequencies[i]))));}
+  function drawParametricGraph(){
+    const c=$("parametricGraph");if(!c)return;const r=c.getBoundingClientRect(),w=Math.max(300,r.width),h=220,d=window.devicePixelRatio||1,ctx=c.getContext("2d");
+    c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+    const L=42,R=w-12,T=12,B=h-28,X=f=>L+Math.log(f/20)/Math.log(1000)*(R-L),Y=g=>T+(12-g)/24*(B-T);
+    ctx.font="10px system-ui";ctx.textAlign="right";ctx.textBaseline="middle";
+    for(let g=-12;g<=12;g+=6){let y=Y(g);ctx.strokeStyle=g===0?"#657184":"#293346";ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();ctx.fillStyle="#aab5c8";ctx.fillText((g>0?"+":"")+g,L-7,y);}
+    [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(f=>{let x=X(f);ctx.strokeStyle="#293346";ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,B);ctx.stroke();ctx.fillStyle="#aab5c8";ctx.textAlign="center";ctx.textBaseline="top";ctx.fillText(f>=1000?(f/1000)+"k":f,x,B+7);});
+    ctx.beginPath();for(let i=0;i<=240;i++){let f=20*Math.pow(1000,i/240),x=X(f),y=Y(Math.max(-12,Math.min(12,parametricGainAtHz(f))));i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.strokeStyle="#22d3ee";ctx.lineWidth=2.5;ctx.stroke();
+    parametricBands.forEach((b,i)=>{let x=X(b.frequency),y=Y(b.gain);ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fillStyle=["#ff6a2b","#a78bfa","#10b981","#facc15"][i];ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 10px system-ui";ctx.fillText(i+1,x,y);});
+  }
+  function updateParametricUI(){parametricBands.forEach((b,i)=>{const f=$("peFreq"+i),g=$("peGain"+i),q=$("peQ"+i),read=$("peReadout"+i),qv=$("peQValue"+i);if(f)f.textContent=Math.round(b.frequency)+" Hz";if(g)g.value=b.gain;if(q)q.value=b.q;if(qv)qv.textContent=b.q.toFixed(2);if(read)read.textContent=dbText(b.gain);});drawParametricGraph();}
+  function setupParametricControls(){
+    const c=$("parametricGraph");if(!c)return;let active=-1;
+    const map=e=>{const r=c.getBoundingClientRect(),x=Math.max(0,Math.min(r.width-54,e.clientX-r.left-42)),y=Math.max(0,Math.min(180,e.clientY-r.top-12));return{frequency:20*Math.pow(1000,x/Math.max(1,r.width-54)),gain:12-y/180*24};};
+    c.addEventListener("pointerdown",e=>{const p=map(e),r=c.getBoundingClientRect();let best=Infinity;parametricBands.forEach((b,i)=>{const x=42+Math.log(b.frequency/20)/Math.log(1000)*(r.width-54),y=12+(12-b.gain)/24*180,d=Math.hypot(x-(e.clientX-r.left),y-(e.clientY-r.top));if(d<best){best=d;active=i;}});if(best>42)active=parametricBands.reduce((bi,b,i)=>Math.abs(Math.log(b.frequency/p.frequency))<Math.abs(Math.log(parametricBands[bi].frequency/p.frequency))?i:bi,0);c.setPointerCapture(e.pointerId);e.preventDefault();});
+    c.addEventListener("pointermove",e=>{if(active<0)return;const p=map(e),b=parametricBands[active];b.frequency=Math.round(Math.max(20,Math.min(20000,p.frequency)));b.gain=Math.round(Math.max(-12,Math.min(12,p.gain))*2)/2;updateParametricUI();applyAudioSettings();syncNative();persist();});
+    ["pointerup","pointercancel","lostpointercapture"].forEach(t=>c.addEventListener(t,()=>active=-1));
+    parametricBands.forEach((b,i)=>{$("peGain"+i)?.addEventListener("input",e=>{b.gain=Number(e.target.value);updateParametricUI();applyAudioSettings();syncNative();persist();});$("peQ"+i)?.addEventListener("input",e=>{b.q=Number(e.target.value);updateParametricUI();applyAudioSettings();syncNative();persist();});});
+    $("parametricResetBtn")?.addEventListener("click",()=>{[{frequency:80,gain:0,q:1},{frequency:250,gain:0,q:1},{frequency:1000,gain:0,q:1},{frequency:8000,gain:0,q:1}].forEach((v,i)=>Object.assign(parametricBands[i],v));updateParametricUI();applyAudioSettings();syncNative();persist();notify("รีเซ็ต Parametric EQ แล้ว");});
+    updateParametricUI();if(typeof ResizeObserver!=="undefined")new ResizeObserver(drawParametricGraph).observe(c);
+  }
+
   function updateBassProfileUI() {
     const select=$("bassProfileSelect"),amount=$("bassProfileAmount");
     if(select)select.value=bassProfile;
@@ -313,7 +343,7 @@ renderAdjustmentStatus();
     try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
-      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
+      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value,parametricBands})); } catch (_) {}
   }
   function restore() {
     try {
@@ -327,6 +357,7 @@ renderAdjustmentStatus();
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
+      if(Array.isArray(s.parametricBands)&&s.parametricBands.length===4)s.parametricBands.forEach((b,i)=>{if(b)parametricBands[i]={frequency:Math.max(20,Math.min(20000,Number(b.frequency)||parametricBands[i].frequency)),gain:Math.max(-12,Math.min(12,Number(b.gain)||0)),q:Math.max(.3,Math.min(4,Number(b.q)||1))};});
     } catch (_) {}
   }
 
@@ -361,6 +392,7 @@ renderAdjustmentStatus();
     const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
     low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
     const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
+    const parametricFilters=parametricBands.map(()=>{const n=audio.createBiquadFilter();n.type="peaking";return n;});
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
     const subGain=audio.createGain();subGain.gain.value=0;
     const mix=audio.createGain();
@@ -369,10 +401,11 @@ renderAdjustmentStatus();
     analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
+    parametricFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
     comp.connect(analyser);analyser.connect(audio.destination);
-    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
+    nodes={input,pre,low,mid,high,eqFilters,parametricFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
@@ -414,7 +447,8 @@ renderAdjustmentStatus();
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value):0,now,.05);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value):0,now,.05);
     const effectiveGains = getEffectiveGains();
-    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
+    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?getGraphicGains()[i]:0,now,.05));
+    nodes.parametricFilters.forEach((f,i)=>{const b=parametricBands[i];f.frequency.setTargetAtTime(b.frequency,now,.03);f.Q.setTargetAtTime(b.q,now,.03);f.gain.setTargetAtTime(on?b.gain:0,now,.03);});
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
@@ -980,7 +1014,7 @@ renderAdjustmentStatus();
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
-    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
+    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();setupParametricControls();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
