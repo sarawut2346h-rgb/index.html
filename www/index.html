@@ -1855,6 +1855,50 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <button class="mini-btn" id="refreshBluetoothBatteryBtn" type="button" style="margin-top:8px;">ตรวจแบตเตอรี่อีกครั้ง</button>
       </div>
 
+    <!-- Four-band parametric tone controls -->
+    <section class="glass-card">
+      <div class="section-head"><div><div class="section-title">Parametric EQ • ปรับโทนเสียงละเอียด</div><div class="section-note">ปรับ Frequency, Gain และ Q ได้อิสระ 4 จุด</div></div><button class="mini-btn" type="button" id="resetParametricBtn">รีเซ็ต Parametric</button></div>
+      <div class="grid-2">
+        <div class="ctrl-item" style="min-width:0;">
+          <div class="ctrl-top"><span class="ctrl-name">Band 1</span><span class="ctrl-val" id="parametricGainValue0">0.0 dB</span></div>
+          <label class="section-note" for="parametricFreq0">Frequency • <span id="parametricFreqValue0">80 Hz</span></label>
+          <input class="h-slider" id="parametricFreq0" type="number" min="20" max="20000" step="1" value="80" style="width:100%;height:38px;padding:0 9px;border-radius:9px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);" />
+          <div class="ctrl-top" style="margin-top:8px;"><span class="section-note">Gain</span></div>
+          <input class="h-slider" id="parametricGain0" type="range" min="-12" max="12" step="0.5" value="0" />
+          <div class="ctrl-top" style="margin-top:4px;"><span class="section-note">Bandwidth / Q</span><span class="ctrl-val" id="parametricQValue0">Q 1.0</span></div>
+          <input class="h-slider" id="parametricQ0" type="range" min="0.3" max="4" step="0.1" value="1" />
+        </div>
+        <div class="ctrl-item" style="min-width:0;">
+          <div class="ctrl-top"><span class="ctrl-name">Band 2</span><span class="ctrl-val" id="parametricGainValue1">0.0 dB</span></div>
+          <label class="section-note" for="parametricFreq1">Frequency • <span id="parametricFreqValue1">250 Hz</span></label>
+          <input class="h-slider" id="parametricFreq1" type="number" min="20" max="20000" step="1" value="250" style="width:100%;height:38px;padding:0 9px;border-radius:9px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);" />
+          <div class="ctrl-top" style="margin-top:8px;"><span class="section-note">Gain</span></div>
+          <input class="h-slider" id="parametricGain1" type="range" min="-12" max="12" step="0.5" value="0" />
+          <div class="ctrl-top" style="margin-top:4px;"><span class="section-note">Bandwidth / Q</span><span class="ctrl-val" id="parametricQValue1">Q 1.0</span></div>
+          <input class="h-slider" id="parametricQ1" type="range" min="0.3" max="4" step="0.1" value="1" />
+        </div>
+        <div class="ctrl-item" style="min-width:0;">
+          <div class="ctrl-top"><span class="ctrl-name">Band 3</span><span class="ctrl-val" id="parametricGainValue2">0.0 dB</span></div>
+          <label class="section-note" for="parametricFreq2">Frequency • <span id="parametricFreqValue2">1000 Hz</span></label>
+          <input class="h-slider" id="parametricFreq2" type="number" min="20" max="20000" step="1" value="1000" style="width:100%;height:38px;padding:0 9px;border-radius:9px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);" />
+          <div class="ctrl-top" style="margin-top:8px;"><span class="section-note">Gain</span></div>
+          <input class="h-slider" id="parametricGain2" type="range" min="-12" max="12" step="0.5" value="0" />
+          <div class="ctrl-top" style="margin-top:4px;"><span class="section-note">Bandwidth / Q</span><span class="ctrl-val" id="parametricQValue2">Q 1.0</span></div>
+          <input class="h-slider" id="parametricQ2" type="range" min="0.3" max="4" step="0.1" value="1" />
+        </div>
+        <div class="ctrl-item" style="min-width:0;">
+          <div class="ctrl-top"><span class="ctrl-name">Band 4</span><span class="ctrl-val" id="parametricGainValue3">0.0 dB</span></div>
+          <label class="section-note" for="parametricFreq3">Frequency • <span id="parametricFreqValue3">8000 Hz</span></label>
+          <input class="h-slider" id="parametricFreq3" type="number" min="20" max="20000" step="1" value="8000" style="width:100%;height:38px;padding:0 9px;border-radius:9px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);" />
+          <div class="ctrl-top" style="margin-top:8px;"><span class="section-note">Gain</span></div>
+          <input class="h-slider" id="parametricGain3" type="range" min="-12" max="12" step="0.5" value="0" />
+          <div class="ctrl-top" style="margin-top:4px;"><span class="section-note">Bandwidth / Q</span><span class="ctrl-val" id="parametricQValue3">Q 1.0</span></div>
+          <input class="h-slider" id="parametricQ3" type="range" min="0.3" max="4" step="0.1" value="1" />
+        </div>
+      </div>
+      <div class="section-note" style="margin-top:10px;line-height:1.6;">Q ต่ำ = ปรับกว้างและนุ่มนวล • Q สูง = ปรับแคบและเจาะจง • ทำงานร่วมกับ EQ 31 แบนด์เดิม</div>
+    </section>
+
     <!-- Clipping Meter + Tone & Volume -->
     <div class="grid-2">
       <!-- Clipping Meter & Tone Boost -->
