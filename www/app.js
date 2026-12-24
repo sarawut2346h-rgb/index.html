@@ -35,6 +35,7 @@
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
+  const parametricBands = [{frequency:80,gain:0,q:1},{frequency:250,gain:0,q:1},{frequency:1000,gain:0,q:1},{frequency:8000,gain:0,q:1}];
 
   let bassProfile = "off", bassProfileAmount = 50;
   const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม",sub:"ซับนุ่มลึก"};
@@ -65,10 +66,46 @@
   // Broad tone and sub controls get a modest perceptual lift so adjacent settings are easier to hear.
   const TONE_RESPONSE_SCALE = 1.2;
   const SUB_RESPONSE_SCALE = 1.2;
+  function getParametricGainAtHz(hz) {
+    let total=0;
+    parametricBands.forEach(band=>{
+      const center=Math.max(20,Math.min(20000,Number(band.frequency)||1000));
+      const q=Math.max(.3,Math.min(4,Number(band.q)||1));
+      const width=.72/q;
+      const distance=Math.log2(hz/center)/width;
+      total+=(Number(band.gain)||0)*Math.exp(-.5*distance*distance);
+    });
+    return total;
+  }
   function getEffectiveGains() {
     return gains.map((value, i) => Math.max(-12, Math.min(12,
-      ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i])) * EQ_RESPONSE_SCALE
+      ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i]) + getParametricGainAtHz(frequencies[i])) * EQ_RESPONSE_SCALE
     )));
+  }
+  function updateParametricBandUI(index) {
+    const band=parametricBands[index];if(!band)return;
+    const freq=$("parametricFreq"+index),gain=$("parametricGain"+index),q=$("parametricQ"+index);
+    if(freq)freq.value=String(band.frequency);
+    if(gain)gain.value=String(band.gain);
+    if(q)q.value=String(band.q);
+    const freqOut=$("parametricFreqValue"+index),gainOut=$("parametricGainValue"+index),qOut=$("parametricQValue"+index);
+    if(freqOut)freqOut.textContent=band.frequency>=1000?(band.frequency/1000).toFixed(band.frequency%1000?2:0)+" kHz":band.frequency+" Hz";
+    if(gainOut)gainOut.textContent=dbText(band.gain);
+    if(qOut)qOut.textContent="Q "+band.q.toFixed(1);
+  }
+  function setupParametricControls() {
+    parametricBands.forEach((band,index)=>{
+      updateParametricBandUI(index);
+      [["parametricFreq"+index,"frequency",20,20000,1],["parametricGain"+index,"gain",-12,12,.5],["parametricQ"+index,"q",.3,4,.1]].forEach(([id,key,min,max,step])=>{
+        const el=$(id);if(!el)return;
+        el.addEventListener("input",()=>{
+          let value=Number(el.value);if(!Number.isFinite(value))return;
+          value=Math.max(min,Math.min(max,value));value=Math.round(value/step)*step;
+          parametricBands[index][key]=key==="q"?Number(value.toFixed(1)):value;
+          updateParametricBandUI(index);applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+        });
+      });
+    });
   }
   function updateBassProfileUI() {
     const select=$("bassProfileSelect"),amount=$("bassProfileAmount");
@@ -500,6 +537,7 @@ renderAdjustmentStatus();
     controls.innerHTML="";
     const balance=Number($("balanceSlider").value);
     const rows=[
+      ...parametricBands.map((band,i)=>["Parametric "+(i+1),Math.round(band.frequency)+" Hz • "+dbText(band.gain)+" • Q "+band.q.toFixed(1)]),
       ["Bass Boost",dbText($("bassBoostSlider").value)],
       ["โหมดเบส",bassProfileNames[bassProfile]||"ปิด"],
       ["ความเข้มเบส",bassProfileAmount+"%"],
@@ -556,7 +594,7 @@ renderAdjustmentStatus();
     try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
-      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
+      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value,parametricBands})); } catch (_) {}
   }
   function restore() {
     try {
@@ -569,6 +607,10 @@ renderAdjustmentStatus();
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
+      if(Array.isArray(s.parametricBands))s.parametricBands.slice(0,4).forEach((band,i)=>{
+        if(!band||!parametricBands[i])return;
+        parametricBands[i]={frequency:Math.max(20,Math.min(20000,Number(band.frequency)||parametricBands[i].frequency)),gain:Math.max(-12,Math.min(12,Number(band.gain)||0)),q:Math.max(.3,Math.min(4,Number(band.q)||1))};
+      });
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
     } catch (_) {}
   }
@@ -1629,7 +1671,7 @@ renderAdjustmentStatus();
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
     setupSpeakerAnalyzerTools();
-    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
+    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();setupParametricControls();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
@@ -1647,6 +1689,7 @@ renderAdjustmentStatus();
     document.querySelectorAll("[data-bands]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.bands)));
     $("powerToggleBtn").addEventListener("click",()=>{enabled=!enabled;updatePower();applyAudioSettings();});
     $("resetEqBtn").addEventListener("click",()=>applyPreset("Flat"));
+    $("resetParametricBtn")?.addEventListener("click",()=>{[80,250,1000,8000].forEach((frequency,i)=>{parametricBands[i]={frequency,gain:0,q:1};updateParametricBandUI(i);});applyAudioSettings();syncNative();persist();renderAdjustmentStatus();notify("รีเซ็ต Parametric EQ แล้ว");});
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
