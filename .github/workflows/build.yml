@@ -940,6 +940,43 @@ jobs:
                                   Log.w(TAG, "apply failed on session " + sid, t);
                               }
                           }
+                          // Some Android/OEM audio HALs reject effects attached to a
+                          // discovered player session. If every per-session EQ path failed,
+                          // retry once on the global output mix (session 0), which is the
+                          // supported compatibility path on devices that expose it.
+                          if (enabled && eqOk == 0 && !wanted.contains(0)) {
+                              for (Fx oldFx : FX.values()) {
+                                  try { oldFx.release(); } catch (Throwable ignored) {}
+                              }
+                              FX.clear();
+                              wanted.clear();
+                              wanted.add(0);
+                              eqOk = dynamicsOk = bassOk = loudnessOk = 0;
+                              limiterOk = balanceOk = failed = partial = 0;
+                              try {
+                                  applyOne(0, true, gains, bassStr, boostMb, balance, limiterEnabled);
+                                  Fx fallback = FX.get(0);
+                                  if (fallback != null) {
+                                      boolean dpFallback = fallback.dynamics != null
+                                          && fallback.fail[3] < MAX_FAILS && fallback.dynamics.getEnabled();
+                                      boolean eqFallback = fallback.eq != null && fallback.fail[0] < MAX_FAILS;
+                                      if (dpFallback || eqFallback) eqOk++; else failed++;
+                                      if (dpFallback) {
+                                          dynamicsOk++;
+                                          limiterOk++;
+                                          balanceOk++;
+                                      } else partial++;
+                                      if (dpFallback || bassStr <= 0 || (fallback.bass != null && fallback.fail[1] < MAX_FAILS)) bassOk++; else failed++;
+                                      if (dpFallback || boostMb <= 0 || (fallback.boost != null && fallback.fail[2] < MAX_FAILS)) loudnessOk++; else failed++;
+                                  } else {
+                                      failed += 3;
+                                      partial++;
+                                  }
+                              } catch (Throwable fallbackError) {
+                                  failed++;
+                                  Log.w(TAG, "Global mix fallback failed", fallbackError);
+                              }
+                          }
                           if (enabled && limiterEnabled && dynamicsOk == 0) partial++;
                           if (enabled && Math.abs(balance) > 0.001 && balanceOk == 0) partial++;
                           return "sessions=" + wanted.size() + ";dynamics=" + dynamicsOk + ";eq=" + eqOk
