@@ -23,6 +23,9 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Validate app JavaScript syntax
+        run: node --check www/app.js
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
