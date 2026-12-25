@@ -644,8 +644,13 @@
       return row;
     };
     scroll.append(makeRow("L"),makeRow("R"));
-    consoleRoot.append(toolbar,scroll);
+    const spectrumDock = document.createElement("div");
+    spectrumDock.className = "eq-console-spectrum";
+    const oldVisualizer = $("musicVisualizerCard");
+    if (oldVisualizer) spectrumDock.appendChild(oldVisualizer);
+    consoleRoot.append(toolbar,spectrumDock,scroll);
     host.appendChild(consoleRoot);
+    if (spectrumLatestValues.length) drawMusicSpectrum(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
@@ -952,62 +957,73 @@
     if(!canvas)return;
     const rect=canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2)return;
-    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
     const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
+    if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     const w=rect.width,h=rect.height;
     ctx.clearRect(0,0,w,h);
-
-    const accent=getComputedStyle(document.body).getPropertyValue("--accent-primary").trim()||"#ff6a2b";
-    const secondary=getComputedStyle(document.body).getPropertyValue("--accent-secondary").trim()||"#ffb020";
     const source=Array.isArray(values)?values:[];
-    const count=32,gap=Math.max(3,Math.min(6,w/90));
-    const side=12,usableW=w-side*2;
-    const barW=Math.max(2,(usableW-gap*(count-1))/count);
-    const centerY=Math.round(h*.52),maxHeight=Math.max(24,h*.76);
+    const count=spectrumCurve.length;
+    const side=12,centerY=h*.53,usableW=Math.max(1,w-side*2);
     const active=!!hasSignal&&source.length>0;
-
-    // Simple mirrored bars: easy to read at a glance; values still come from
-    // the native internal-audio spectrum and the existing visual sensitivity.
+    const points=[];
     for(let i=0;i<count;i++){
       const position=i/(count-1);
-      const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length)));
+      const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length-1)));
       let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       if(active&&enabled){
-        const hz=20*Math.pow(20000/20,position);
-        const adjustmentDb=getSpectrumAdjustmentDb(hz);
-        raw=Math.max(0,Math.min(100,raw+adjustmentDb*1.35));
+        const hz=20*Math.pow(1000,position);
+        raw=Math.max(0,Math.min(100,raw+getSpectrumAdjustmentDb(hz)*1.2));
       }
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? .48 : .42);
-      if(!active&&spectrumCurve[i]<0.35)spectrumCurve[i]=0;
-      const level=Math.max(2,(spectrumCurve[i]/100)*maxHeight);
-      const x=side+i*(barW+gap);
-      const top=centerY-level/2;
-      const gradient=ctx.createLinearGradient(0,top,0,top+level);
-      gradient.addColorStop(0,secondary);
-      gradient.addColorStop(.48,accent);
-      gradient.addColorStop(1,accent);
-      ctx.fillStyle=gradient;
-      ctx.globalAlpha=active ? .95 : .28;
-      const radius=Math.min(barW/2,3);
-      const drawRound=(y,height)=>{
-        if(height<=0)return;
-        ctx.beginPath();
-        ctx.roundRect(x,y,barW,height,radius);
-        ctx.fill();
-      };
-      drawRound(top,level);
-      ctx.globalAlpha=1;
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target>spectrumCurve[i]?.52:.28);
+      if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
+      const x=side+position*usableW;
+      const y=centerY-(spectrumCurve[i]/100)*(h*.39);
+      points.push({x,y});
     }
-
-    // One quiet center line replaces the old dense grid and duplicate labels.
-    ctx.strokeStyle="rgba(180,195,215,.16)";
+    // Subtle frequency guide, not the former bar-style visualizer.
+    ctx.strokeStyle="rgba(120,170,190,.13)";
     ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(side,centerY);ctx.lineTo(w-side,centerY);ctx.stroke();
+    const glow=active?1:.22;
+    const drawWave=(offset,stroke,width,blur,alpha)=>{
+      ctx.save();
+      ctx.globalAlpha=alpha*glow;
+      ctx.strokeStyle=stroke;
+      ctx.lineWidth=width;
+      ctx.lineJoin="round";
+      ctx.lineCap="round";
+      ctx.shadowColor=stroke;
+      ctx.shadowBlur=blur;
+      ctx.beginPath();
+      points.forEach((p,i)=>{
+        const y=centerY+(p.y-centerY)*offset;
+        if(i===0)ctx.moveTo(p.x,y);else ctx.lineTo(p.x,y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    };
+    // Neon underglow plus a crisp mint waveform, driven by live playback spectrum.
+    drawWave(1.28,"#087cff",5,18,.48);
+    drawWave(1,"#28ffd0",2.6,13,.95);
+    drawWave(.72,"#a1fff0",1.1,7,.72);
+    if(active){
+      const first=points[0],last=points[points.length-1];
+      const fill=ctx.createLinearGradient(0,0,0,h);
+      fill.addColorStop(0,"rgba(38,255,208,.20)");
+      fill.addColorStop(1,"rgba(38,255,208,0)");
+      ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=fill;
+      ctx.beginPath();ctx.moveTo(first.x,centerY);
+      points.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
+      ctx.lineTo(last.x,centerY);ctx.closePath();ctx.fill();ctx.restore();
+    }
+    const deck=document.querySelector(".eq-console");
+    if(deck)deck.classList.toggle("has-signal",active);
   }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
@@ -1039,6 +1055,7 @@
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestSignal = signal;
+      document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.textContent!=="ไฟกำลังตอบสนองตามจังหวะเพลง")beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";
