@@ -1200,7 +1200,7 @@
       document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
-      if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.textContent!=="ไฟกำลังตอบสนองตามจังหวะเพลง")beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";
+      if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}
       startSpectrumRender();
       if(nativeFailed){
         capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
@@ -2076,21 +2076,22 @@
     "เพิ่มเพื่อนผ่าน LINE":["เพิ่มเพื่อนผ่าน LINE","Add on LINE","通过 LINE 添加好友","LINEで友だち追加","LINE 친구 추가"],
     "เปิด Facebook ผู้ดูแลระบบ":["เปิด Facebook ผู้ดูแลระบบ","Open admin Facebook","打开管理员 Facebook","管理者のFacebookを開く","관리자 Facebook 열기"]
   };
+  Object.assign(APP_I18N, {"Thanadon DSP • EQ ใช้กับเสียงทดสอบภายในแอป":["Thanadon DSP • EQ for in-app test audio","Thanadon DSP • 应用内测试音频均衡器","Thanadon DSP • アプリ内テスト音声用EQ","Thanadon DSP • 앱 내 테스트 오디오 EQ"],"ปิดใช้งาน EQ":["Disable EQ","禁用 EQ","EQを無効化","EQ 비활성화"],"NOW PLAYING • กำลังเล่น":["NOW PLAYING • Playing","正在播放 • 播放中","再生中 • NOW PLAYING","NOW PLAYING • 재생 중"],"รอข้อมูลเพลงจาก Android":["Waiting for music info from Android","等待 Android 音乐信息","Androidから曲情報を待機中","Android 음악 정보 대기 중"],"พร้อมใช้งาน":["Ready","就绪","準備完了","준비 완료"],"ยังไม่มีข้อมูลเพลง":["No music information yet","暂无音乐信息","曲情報はまだありません","아직 음악 정보가 없습니다"],"ศิลปิน: —":["Artist: —","艺术家：—","アーティスト：—","아티스트: —"],"อัลบั้ม: —":["Album: —","专辑：—","アルバム：—","앨범: —"],"แอป: —":["App: —","应用：—","アプリ：—","앱: —"],"แสดงข้อมูลเพลง":["Show music information","显示歌曲信息","曲情報を表示","음악 정보 표시"],"อนุญาตอ่านข้อมูลเพลง":["Allow music access","允许读取音乐信息","曲情報へのアクセスを許可","음악 정보 접근 허용"],"พรีเซ็ตปัจจุบัน: Flat":["Current preset: Flat","当前预设：Flat","現在のプリセット：Flat","현재 프리셋: Flat"],"AUTO-EQ • ปรับ EQ อัตโนมัติให้สมดุลที่สุด":["AUTO-EQ • Automatically balance the EQ","AUTO-EQ • 自动平衡均衡器","AUTO-EQ • EQを自動で最適化","AUTO-EQ • EQ 자동 균형 조정"],"ปรับกราฟ EQ 31 แบนด์อัตโนมัติ โดยไม่ต้องใช้ไมโครโฟน":["Automatically adjust the 31-band EQ without a microphone","无需麦克风即可自动调整 31 段 EQ","マイク不要で31バンドEQを自動調整","마이크 없이 31밴드 EQ 자동 조정"],"ปรับระดับเสียงแต่ละย่านได้โดยตรง":["Adjust each frequency band directly","直接调整各频段音量","各周波数帯域を直接調整","각 주파수 대역을 직접 조정"],"ปรับ Frequency แบบ Log, Q และ Gain แยก 4 แบนด์ พร้อมกราฟ RBJ":["Adjust logarithmic frequency, Q and gain for 4 bands with an RBJ graph","使用对数频率、Q 值和增益分别调整 4 个频段，并显示 RBJ 曲线","対数周波数、Q、ゲインを4バンド別に調整しRBJグラフを表示","로그 주파수, Q, 게인을 4개 밴드별로 조정하고 RBJ 그래프 표시"],"เปิดใช้งาน":["Enable","启用","有効にする","활성화"],"รีเซ็ตแบนด์นี้":["Reset this band","重置此频段","このバンドをリセット","이 밴드 초기화"],"ยังไม่ได้เริ่มจับเสียง":["Audio capture has not started","尚未开始音频捕获","音声キャプチャはまだ開始されていません","오디오 캡처가 아직 시작되지 않았습니다"],"กำลังตรวจสอบอุปกรณ์เสียง…":["Checking audio devices…","正在检查音频设备…","オーディオ機器を確認中…","오디오 장치 확인 중…"],"MIC LEVEL • ปรับเสียงไมโครโฟน":["MIC LEVEL • Microphone level","麦克风音量 • MIC LEVEL","MIC LEVEL • マイク音量","MIC LEVEL • 마이크 레벨"],"BLUETOOTH BATTERY • แบตเตอรี่อุปกรณ์":["BLUETOOTH BATTERY • Device battery","蓝牙电池 • 设备电量","BLUETOOTH BATTERY • デバイスのバッテリー","BLUETOOTH BATTERY • 장치 배터리"],"กำลังตรวจสอบอุปกรณ์ Bluetooth…":["Checking Bluetooth device…","正在检查蓝牙设备…","Bluetooth機器を確認中…","Bluetooth 장치 확인 중…"],"ตรวจแบตเตอรี่อีกครั้ง":["Check battery again","重新检查电量","バッテリーを再確認","배터리 다시 확인"],"ตัววัดระดับสัญญาณเสียงทดสอบ (Test Signal Meter)":["Test signal level meter","测试信号电平表","テスト信号レベルメーター","테스트 신호 레벨 미터"],"สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)":["Signal status: Normal (at or below 0 dBFS)","信号状态：正常（不超过 0 dBFS）","信号状態：正常（0 dBFS以下）","신호 상태: 정상 (0 dBFS 이하)"],"เพิ่มเสียงหลัก 3 ย่าน":["3-band tone controls","三段音调控制","3バンドトーンコントロール","3밴드 톤 컨트롤"],"เบสแน่นและมีแรงปะทะ • จำกัดการเร่งเพื่อช่วยลดเสียงบวม":["Firm, punchy bass • Boost is limited to reduce boominess","紧实有力的低音 • 限制增强以减少浑浊","力強く締まった低音 • ブーミーさを抑えるためブーストを制限","단단하고 타격감 있는 저음 • 부밍을 줄이기 위해 부스트 제한"],"โหมดเบสแยก (Bass Character)":["Bass character mode","低音特性模式","ベースキャラクターモード","베이스 특성 모드"],"ปิดโหมดเบส":["Turn bass mode off","关闭低音模式","ベースモードをオフ","베이스 모드 끄기"],"เบสลึก":["Deep bass","深沉低音","ディープベース","깊은 저음"],"เบสนิ่ม":["Soft bass","柔和低音","ソフトベース","부드러운 저음"],"ซับนุ่มลึก (20–120 Hz)":["Soft deep sub (20–120 Hz)","柔和深沉超低音（20–120 Hz）","柔らかく深いサブベース（20～120 Hz）","부드럽고 깊은 서브베이스 (20~120 Hz)"],"ความเข้มของเบส":["Bass intensity","低音强度","ベースの強さ","베이스 강도"],"เน้นแรงปะทะและย่านต่ำลึก ประมาณ 20–100 Hz":["Emphasizes impact and deep lows around 20–100 Hz","突出冲击感和约 20–100 Hz 的深低音","約20～100 Hzの深い低音とアタック感を強調","약 20~100Hz의 깊은 저음과 타격감 강조"],"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":["Rounded bass around 60–160 Hz with less muddy sub-bass","突出 60–160 Hz 圆润低音，减少浑浊的超低音","60～160 Hzの丸みのある低音を強調し濁る超低音を抑制","60~160Hz의 둥근 저음을 강조하고 탁한 초저음을 줄임"],"เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก":["Choose a mode to shape bass independently of the main EQ","选择模式以独立于主 EQ 调整低音特性","メインEQとは別にベース特性を調整するモードを選択","메인 EQ와 별도로 베이스 특성을 조정할 모드 선택"],"เน้นความชัดของเสียงร้องและเครื่องดนตรี โดยไม่ดันเสียงกลางเกินไป":["Enhances vocal and instrument clarity without overboosting the mids","增强人声和乐器清晰度，避免中频过度提升","中音域を過度に強調せずボーカルと楽器の明瞭さを向上","중음을 과도하게 올리지 않고 보컬과 악기의 선명도 향상"],"เพิ่มรายละเอียดปลายเสียงอย่างนุ่มนวล ลดโอกาสเสียงแหลมบาดหู":["Adds gentle high-end detail while reducing harshness","柔和地增加高频细节，降低刺耳感","耳障りを抑えながら高音の細部を自然に追加","거슬림을 줄이면서 고음 디테일을 부드럽게 추가"],"พรีแอมป์ มาสเตอร์ สมดุลเสียง และระดับเสียง":["Preamp, master, balance and volume","前级、主音量、声道平衡和音量","プリアンプ、マスター、バランス、音量","프리앰프, 마스터, 밸런스 및 음량"],"เพิ่มเสียง Master (Master Boost + Limiter)":["Master boost + limiter","主音量增强 + 限幅器","マスターブースト + リミッター","마스터 부스트 + 리미터"],"กลาง (0%)":["Center (0%)","居中（0%）","中央（0%）","중앙 (0%)"],"เพิ่มเลเยอร์เสียงต่ำ (Low-pass Blend)":["Add low-frequency layer (Low-pass Blend)","添加低频层（低通混合）","低音レイヤーを追加（ローパスブレンド）","저음 레이어 추가 (로우패스 블렌드)"],"ปรับเสียงต่ำของสัญญาณทดสอบภายในแอป ไม่ใช่เอาต์พุตซับแยก":["Adjusts low frequencies of the in-app test signal, not a separate subwoofer output","调整应用内测试信号的低频，而非独立低音炮输出","アプリ内テスト信号の低音を調整します。独立サブウーファー出力ではありません","별도 서브우퍼 출력이 아닌 앱 내 테스트 신호의 저음을 조정합니다."],"กดเพื่อแสดงสถานะ":["Tap to show status","点击显示状态","タップして状態を表示","눌러서 상태 보기"],"แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น":["Shows settings in this app; it does not confirm EQ processing of audio from other apps","显示此应用中的设置，不代表正在处理其他应用的音频","このアプリ内の設定を表示します。他アプリの音声にEQが適用されている証拠ではありません","이 앱의 설정을 표시하며 다른 앱의 오디오에 EQ가 적용된다는 의미는 아닙니다."],"ทดสอบสัญญาณ &amp; วัดคลิปปิงในตัว:":["Signal test & built-in clipping meter:","信号测试和内置削波计：","信号テストと内蔵クリッピングメーター：","신호 테스트 및 내장 클리핑 미터:"],"อัปเดตสถานะแอปที่เล่น":["Refresh playing app status","刷新正在播放的应用状态","再生中アプリの状態を更新","재생 중인 앱 상태 새로고침"],"เครื่องมือวิเคราะห์เสียงจากไมโครโฟนมือถือ":["Phone microphone audio analyzer","手机麦克风音频分析工具","スマートフォンのマイク音声アナライザー","휴대폰 마이크 오디오 분석기"],"ปิดไมโครโฟนวิเคราะห์อยู่":["Analysis microphone is off","分析麦克风已关闭","解析用マイクはオフです","분석 마이크가 꺼져 있습니다"],"สร้างเสียงทดสอบส่งออกไปยังอุปกรณ์ที่เชื่อมต่อ":["Generate test tones for the connected output device","为已连接的输出设备生成测试音","接続された出力機器にテスト音を生成","연결된 출력 장치로 테스트 톤 생성"],"พร้อมทดสอบ • แนะนำเริ่มระดับเสียงต่ำ":["Ready to test • Start at a low volume","准备测试 • 建议从低音量开始","テスト準備完了 • 小さい音量から開始してください","테스트 준비 완료 • 낮은 음량부터 시작하세요"],"วัดจากเสียงที่ไมโครโฟนรับได้":["Measure sound received by the microphone","测量麦克风接收到的声音","マイクが受信した音を測定","마이크에 입력된 소리 측정"],"พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม":["Ready to analyze • Lower volume first","准备分析 • 开始前请降低音量","解析準備完了 • 開始前に音量を下げてください","분석 준비 완료 • 시작 전 음량을 낮추세요"],"ยังไม่มีผลการวิเคราะห์":["No analysis results yet","暂无分析结果","解析結果はまだありません","아직 분석 결과가 없습니다"],"2. THD Analyzer • ประเมินความเพี้ยน":["2. THD Analyzer • Distortion estimate","2. THD 分析器 • 失真估算","2. THDアナライザー • 歪み推定","2. THD 분석기 • 왜곡 추정"],"พร้อมวัด • ลดเสียงก่อนเริ่ม":["Ready to measure • Lower volume first","准备测量 • 开始前请降低音量","測定準備完了 • 開始前に音量を下げてください","측정 준비 완료 • 시작 전 음량을 낮추세요"],"ธีม: ":["Theme: ","主题：","テーマ：","테마: "],"รูปแบบสลับสีอัตโนมัติ (4 แบบ)":["Automatic color modes (4 styles)","自动切换颜色模式（4种）","自動カラーモード（4種類）","자동 색상 모드 (4가지)"],"เลือกแบบสลับสีได้ หรือเลือกสีคงที่จากชุด 12 สีด้านล่าง":["Choose an automatic color mode or select one of the 12 fixed colors below","选择自动切换模式，或从下方 12 种颜色中选择固定颜色","自動切替モード、または下の12色から固定色を選択","자동 색상 모드를 선택하거나 아래 12가지 색상 중 고정 색상 선택"],"เลือกสีไฟกระพริบ (12 สี)":["Choose flash color (12 colors)","选择闪光颜色（12种）","フラッシュカラーを選択（12色）","플래시 색상 선택 (12가지)"],"กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง":["Start internal audio capture to make the lights react to music","开始内部音频捕获，让灯光随音乐变化","内部音声キャプチャを開始してライトを音楽に連動させます","내부 오디오 캡처를 시작해 조명이 음악에 반응하도록 합니다"],"ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ":["Adjust speed and flash timing • 0% flash intensity disables flashing","可调整速度和闪烁节奏 • 闪烁强度为 0% 时关闭闪烁","速度と点滅タイミングを調整できます • 点滅強度0%で点滅をオフ","속도와 점멸 타이밍 조절 가능 • 점멸 강도 0%는 점멸 끄기"],"สเปกตรัมเสียง":["Audio spectrum","音频频谱","オーディオスペクトラム","오디오 스펙트럼"]});
   const APP_LANG_INDEX = {th:0,en:1,zh:2,ja:3,ko:4};
   let appLanguage = "th";
   const appOriginalText = new WeakMap();
   function translateAppTextNode(node) {
     if (!node || node.nodeType !== 3) return;
-    const raw = appOriginalText.has(node) ? appOriginalText.get(node) : node.nodeValue;
-    if (!appOriginalText.has(node)) appOriginalText.set(node, raw);
-    const trimmed = raw.trim();
-    const entry = APP_I18N[trimmed];
-    if (!entry) return;
-    const translated = entry[APP_LANG_INDEX[appLanguage]] || entry[0];
-    const leading = raw.match(/^\s*/)?.[0] || "";
-    const trailing = raw.match(/\s*$/)?.[0] || "";
-    const next = leading + translated + trailing;
-    if (node.nodeValue !== next) node.nodeValue = next;
+    const current = node.nodeValue || "";
+    const prior = appOriginalText.get(node);
+    const source = prior && current === prior.last ? prior.source : current;
+    const entry = APP_I18N[source.trim()];
+    if (!entry) { appOriginalText.set(node, {source, last:current}); return; }
+    const leading = source.match(/^\\s*/)?.[0] || "";
+    const trailing = source.match(/\\s*$/)?.[0] || "";
+    const next = leading + (entry[APP_LANG_INDEX[appLanguage]] || entry[0]) + trailing;
+    appOriginalText.set(node, {source, last:next});
+    if (current !== next) node.nodeValue = next;
   }
   function applyAppLanguage(lang, persist = true) {
     appLanguage = APP_LANG_INDEX[lang] == null ? "th" : lang;
@@ -2116,12 +2117,39 @@
     if (select && select.value !== appLanguage) select.value = appLanguage;
     if (persist) { try { localStorage.setItem(APP_LANG_KEY, appLanguage); } catch (_) {} }
   }
+  let appLanguageObserver = null;
+  function translateAppAttribute(el, attr) {
+    const dataKey = "data-i18n-" + attr;
+    const source = el.getAttribute(dataKey) || el.getAttribute(attr);
+    if (source && !el.hasAttribute(dataKey)) el.setAttribute(dataKey, source);
+    const key = el.getAttribute(dataKey), entry = key && APP_I18N[key];
+    if (entry) el.setAttribute(attr, entry[APP_LANG_INDEX[appLanguage]] || entry[0]);
+  }
+  function observeAppLanguageChanges() {
+    if (appLanguageObserver || !document.body) return;
+    appLanguageObserver = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "characterData") translateAppTextNode(record.target);
+        for (const added of record.addedNodes || []) {
+          if (added.nodeType === 3) translateAppTextNode(added);
+          else if (added.nodeType === 1) {
+            const walker = document.createTreeWalker(added, NodeFilter.SHOW_TEXT);
+            let child; while ((child = walker.nextNode())) translateAppTextNode(child);
+            if (added.matches?.("[placeholder],[title],[aria-label]")) ["placeholder","title","aria-label"].forEach(attr=>translateAppAttribute(added,attr));
+            added.querySelectorAll?.("[placeholder],[title],[aria-label]").forEach(el=>["placeholder","title","aria-label"].forEach(attr=>translateAppAttribute(el,attr)));
+          }
+        }
+      }
+    });
+    appLanguageObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
   function setupAppLanguage() {
     let saved = "th";
     try { saved = localStorage.getItem(APP_LANG_KEY) || "th"; } catch (_) {}
     const select = $("appLanguageSelect");
     if (select) select.addEventListener("change", () => applyAppLanguage(select.value));
     applyAppLanguage(saved, false);
+    observeAppLanguageChanges();
   }
 
   function init() {
