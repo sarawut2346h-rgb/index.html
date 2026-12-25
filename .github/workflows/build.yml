@@ -104,6 +104,7 @@ jobs:
             }
 
             var KEYS = ["preamp","masterGain","balance","masterBoost","bass","mid","treble","crossover","subGain","subCutoff"];
+            var EQ_FREQS = [20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
             var STEP = {preamp:0.75, masterGain:0.75, balance:0.05, masterBoost:0.5, bass:0.75, mid:0.75, treble:0.75, crossover:0.05, subGain:0.5, subCutoff:5};
 
             var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
@@ -217,7 +218,7 @@ jobs:
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
                 var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
                 var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
-                var hz = 20 * Math.pow(1000, pos);
+                var hz = EQ_FREQS[i] !== undefined ? EQ_FREQS[i] : 20 * Math.pow(1000, pos);
                 var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
 
                 var g = raw + preDb + masterDb
