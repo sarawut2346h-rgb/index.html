@@ -1331,7 +1331,7 @@
         $("nowPlayingPackage").textContent = "Package: " + (info.packageName || "ไม่มีข้อมูล");
         $("nowPlayingStatus").textContent = info.playing ? "กำลังเล่นสื่ออยู่" : "พบสื่อในเครื่อง";
         $("nowPlayingState").textContent = info.playing ? "PLAYING" : "PAUSED";
-        const pp = $("nowPlayingPlayPauseBtn"); if (pp) pp.textContent = info.playing ? "⏸ หยุดชั่วคราว" : "▶ เล่น";
+        const pp = $("nowPlayingPlayPauseBtn"); if (pp) pp.textContent = info.playing ? "⏸" : "▶";
         ["nowPlayingPrevBtn","nowPlayingPlayPauseBtn","nowPlayingNextBtn"].forEach(id => { const b = $(id); if (b) b.disabled = !info.hasMedia || !info.permissionGranted; });
       } else {
         setNowPlayingAppTheme("", "");
