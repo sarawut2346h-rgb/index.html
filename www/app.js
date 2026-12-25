@@ -33,6 +33,15 @@
   };
 
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
+  // Four user-editable parametric bands. The Android engine exposes 31 native EQ
+  // cutoff points, so each PEQ curve is accurately sampled onto those points.
+  let peqBands = [
+    {freq:87.7,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:250,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:650,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:2400,q:1,gain:0,type:"Bell",enabled:true}
+  ];
+  let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
 
@@ -65,9 +74,22 @@
   // Broad tone and sub controls get a modest perceptual lift so adjacent settings are easier to hear.
   const TONE_RESPONSE_SCALE = 1.2;
   const SUB_RESPONSE_SCALE = 1.2;
+  function peqBandResponse(band,hz) {
+    if(!band || !band.enabled || !(hz>0) || !(band.freq>0)) return 0;
+    const ratio=hz/band.freq, q=Math.max(.3,Math.min(10,Number(band.q)||1));
+    const gain=Math.max(-18,Math.min(18,Number(band.gain)||0));
+    if(band.type==="Low Shelf") return gain/(1+Math.pow(ratio,2*q));
+    if(band.type==="High Shelf") return gain*(1-1/(1+Math.pow(ratio,2*q)));
+    const oct=Math.log2(ratio);
+    const sigma=0.72/q;
+    return gain*Math.exp(-.5*Math.pow(oct/sigma,2));
+  }
+  function peqResponseAt(hz) {
+    return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
+  }
   function getEffectiveGains() {
     return gains.map((value, i) => Math.max(-12, Math.min(12,
-      ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i])) * EQ_RESPONSE_SCALE
+      ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])) * EQ_RESPONSE_SCALE
     )));
   }
   function updateBassProfileUI() {
@@ -437,6 +459,90 @@
     setAppearance(localStorage.getItem("no12-mode") || "dark");
   }
 
+
+  function initParametricEq(){
+    const host=$("peqBandButtons");if(!host)return;
+    host.innerHTML="";
+    peqBands.forEach((band,i)=>{
+      const b=document.createElement("button");b.type="button";b.className="peq-band-btn"+(i===peqSelectedBand?" active":"")+(band.enabled?"":" is-off");
+      b.textContent=String(i+1);b.setAttribute("aria-label","เลือก PEQ band "+(i+1));
+      b.addEventListener("click",()=>{peqSelectedBand=i;updateParametricEqUI();});
+      host.appendChild(b);
+    });
+    const freq=$("peqFreq"),q=$("peqQ"),gain=$("peqGain"),type=$("peqType"),toggle=$("peqEnabled");
+    if(!freq||!q||!gain||!type||!toggle)return;
+    const update=(key,value)=>{
+      const b=peqBands[peqSelectedBand];
+      if(key==="freq")b.freq=Math.max(20,Math.min(20000,Number(value)||20));
+      if(key==="q")b.q=Math.max(.3,Math.min(10,Number(value)||1));
+      if(key==="gain")b.gain=Math.max(-18,Math.min(18,Number(value)||0));
+      if(key==="type")b.type=value;
+      if(key==="enabled")b.enabled=!!value;
+      updateParametricEqUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+    };
+    freq.addEventListener("input",()=>update("freq",freq.value));
+    q.addEventListener("input",()=>update("q",q.value));
+    gain.addEventListener("input",()=>update("gain",gain.value));
+    type.addEventListener("change",()=>update("type",type.value));
+    toggle.addEventListener("change",()=>update("enabled",toggle.checked));
+    $("peqReset")?.addEventListener("click",()=>{
+      peqBands[peqSelectedBand]={...peqBands[peqSelectedBand],gain:0,q:1,type:"Bell"};
+      updateParametricEqUI();applyAudioSettings();syncNative();persist();
+    });
+    const canvas=$("peqGraph");
+    if(canvas){
+      const point=(ev)=>{
+        const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left)/rect.width,y=(ev.clientY-rect.top)/rect.height;
+        const freq=20*Math.pow(1000,Math.max(0,Math.min(1,(x* (canvas.clientWidth-48)+0)/(canvas.clientWidth-48))));
+        const db=18-(Math.max(0,Math.min(1,y)) * 36);
+        const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
+        updateParametricEqUI(false);applyAudioSettings();syncNative();persist();
+      };
+      canvas.addEventListener("pointerdown",ev=>{peqDragPointer=ev.pointerId;canvas.setPointerCapture(ev.pointerId);point(ev);});
+      canvas.addEventListener("pointermove",ev=>{if(peqDragPointer===ev.pointerId)point(ev);});
+      const end=ev=>{if(peqDragPointer===ev.pointerId)peqDragPointer=null;};
+      canvas.addEventListener("pointerup",end);canvas.addEventListener("pointercancel",end);
+    }
+    updateParametricEqUI();
+  }
+  function updateParametricEqUI(refreshButtons=true){
+    const b=peqBands[peqSelectedBand];if(!b)return;
+    const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
+    set("peqFreq",b.freq);set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
+    if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
+    if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
+    if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
+    if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
+    if(refreshButtons){
+      document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("active",i===peqSelectedBand));
+      document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("is-off",!peqBands[i].enabled));
+    }
+    drawParametricEqGraph();
+  }
+  function drawParametricEqGraph(){
+    const canvas=$("peqGraph");if(!canvas)return;
+    const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.max(360,Math.round(rect.width*dpr)),h=Math.max(190,Math.round(rect.height*dpr));
+    canvas.width=w;canvas.height=h;
+    const c=canvas.getContext("2d");if(!c)return;
+    const l=42,r=12,t=12,b=30,pw=w-l-r,ph=h-t-b;
+    c.clearRect(0,0,w,h);c.fillStyle="#090e16";c.fillRect(0,0,w,h);
+    const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((18-db)/36)*ph;
+    for(let db=-18;db<=18;db+=6){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
+    [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(hz=>{const xx=x(hz);c.strokeStyle="rgba(140,160,180,.16)";c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.fillStyle="#aab8c8";c.font=(9*dpr)+"px sans-serif";c.textAlign="center";c.fillText(hz>=1000?(hz/1000)+"k":String(hz),xx,h-9*dpr);});
+    const response=hz=>peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
+    peqBands.forEach((band,i)=>{
+      if(!band.enabled)return;
+      c.beginPath();c.strokeStyle=i===peqSelectedBand?"rgba(255,204,100,.85)":"rgba(70,220,190,.38)";c.lineWidth=(i===peqSelectedBand?2.1:1.3)*dpr;
+      for(let n=0;n<=300;n++){const hz=20*Math.pow(1000,n/300),xx=x(hz),yy=y(peqBandResponse(band,hz));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
+      const xx=x(band.freq),yy=y(band.gain);c.beginPath();c.arc(xx,yy,(i===peqSelectedBand?8:6)*dpr,0,Math.PI*2);c.fillStyle=i===peqSelectedBand?"#f6c66b":"#39d6b4";c.fill();c.strokeStyle="#071018";c.lineWidth=2*dpr;c.stroke();
+      c.fillStyle="#f8fafc";c.font="bold "+(10*dpr)+"px sans-serif";c.textAlign="center";c.fillText(String(i+1),xx,yy+3*dpr);
+    });
+    c.beginPath();c.strokeStyle="#45d7ba";c.lineWidth=2.4*dpr;
+    for(let n=0;n<=500;n++){const hz=20*Math.pow(1000,n/500),xx=x(hz),yy=y(Math.max(-18,Math.min(18,response(hz))));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
+  }
+
   function renderBands() {
     const host = $("bandsContainer"); host.innerHTML = "";
     const list = modes[bandCount];
@@ -553,7 +659,7 @@ renderAdjustmentStatus();
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -564,6 +670,13 @@ renderAdjustmentStatus();
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
+      if(Array.isArray(s.peqBands)&&s.peqBands.length===4)peqBands=s.peqBands.map((b,i)=>({
+        freq:Math.max(20,Math.min(20000,Number(b.freq)||[87.7,250,650,2400][i])),
+        q:Math.max(.3,Math.min(10,Number(b.q)||1)),
+        gain:Math.max(-18,Math.min(18,Number(b.gain)||0)),
+        type:["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell",
+        enabled:b.enabled!==false
+      }));
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
@@ -1629,7 +1742,7 @@ renderAdjustmentStatus();
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
     setupSpeakerAnalyzerTools();
-    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();
+    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();initParametricEq();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
