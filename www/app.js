@@ -567,6 +567,7 @@
   function renderBands() {
     const host = $("bandsContainer");
     if (!host) return;
+    const visualizerCard = $("musicVisualizerCard");
     host.innerHTML = "";
     const list = modes[bandCount];
     const consoleRoot = document.createElement("div");
@@ -646,8 +647,7 @@
     scroll.append(makeRow("L"),makeRow("R"));
     const spectrumDock = document.createElement("div");
     spectrumDock.className = "eq-console-spectrum";
-    const oldVisualizer = $("musicVisualizerCard");
-    if (oldVisualizer) spectrumDock.appendChild(oldVisualizer);
+    if (visualizerCard) spectrumDock.appendChild(visualizerCard);
     consoleRoot.append(toolbar,spectrumDock,scroll);
     host.appendChild(consoleRoot);
     if (spectrumLatestValues.length) drawMusicSpectrum(spectrumLatestValues,spectrumLatestSignal);
