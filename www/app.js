@@ -33,15 +33,21 @@
   };
 
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
-  // Four parametric bands. Their RBJ response is sampled at the 31 native
-  // Graphic-EQ points because Android's global DSP bridge exposes a 31-band EQ,
-  // not four independent native biquad slots.
-  let peqBands = [
+  // Ten independently editable parametric filters. Their combined RBJ response
+  // is evaluated at the 31 native DSP EQ centers for Android's DynamicsProcessing.
+  const DEFAULT_PEQ_BANDS = [
     {freq:87.7,q:1,gain:0,type:"Bell",enabled:true},
     {freq:250,q:1,gain:0,type:"Bell",enabled:true},
     {freq:650,q:1,gain:0,type:"Bell",enabled:true},
-    {freq:2400,q:1,gain:0,type:"Bell",enabled:true}
+    {freq:2400,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:40,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:1000,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:5000,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:8000,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:12000,q:1,gain:0,type:"Bell",enabled:true},
+    {freq:16000,q:1,gain:0,type:"Bell",enabled:true}
   ];
+  let peqBands = DEFAULT_PEQ_BANDS.map(band=>({...band}));
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
@@ -826,13 +832,20 @@
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
-      if(Array.isArray(s.peqBands)&&s.peqBands.length===4)peqBands=s.peqBands.map((b,i)=>({
-        freq:Math.max(20,Math.min(20000,Number(b.freq)||[87.7,250,650,2400][i])),
-        q:Math.max(.3,Math.min(10,Number(b.q)||1)),
-        gain:Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(b.gain)||0)),
-        type:["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell",
-        enabled:b.enabled!==false
-      }));
+      if(Array.isArray(s.peqBands)&&s.peqBands.length){
+        // Migrate older four-band saves without losing their existing settings;
+        // initialize bands 5–10 from defaults on first launch after this update.
+        peqBands=DEFAULT_PEQ_BANDS.map((defaults,i)=>{
+          const b=s.peqBands[i]||defaults;
+          return {
+            freq:Math.max(20,Math.min(20000,Number(b.freq)||defaults.freq)),
+            q:Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(b.q)||defaults.q)),
+            gain:Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(b.gain)||0)),
+            type:["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell",
+            enabled:b.enabled!==false
+          };
+        });
+      }
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
