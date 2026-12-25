@@ -1298,6 +1298,21 @@
       if (fallback) fallback.hidden = false;
     }
   }
+  function forceNowPlayingGlassButtons() {
+    ["nowPlayingPrevBtn","nowPlayingPlayPauseBtn","nowPlayingNextBtn"].forEach(id => {
+      const button = $(id);
+      if (!button) return;
+      button.classList.remove("accent");
+      button.style.setProperty("background", "rgba(255,255,255,.075)", "important");
+      button.style.setProperty("background-image", "none", "important");
+      button.style.setProperty("border", "1px solid rgba(255,255,255,.16)", "important");
+      button.style.setProperty("color", "#fff", "important");
+      button.style.setProperty("box-shadow", "none", "important");
+      button.style.setProperty("filter", "none", "important");
+      button.style.setProperty("appearance", "none");
+      button.style.setProperty("-webkit-appearance", "none");
+    });
+  }
   async function refreshNowPlaying() {
     if (nowPlayingBusy || !$("nowPlayingToggle")?.checked) return;
     const plugin = getPlugin();
@@ -1306,6 +1321,7 @@
       return;
     }
     nowPlayingBusy = true;
+    forceNowPlayingGlassButtons();
     try {
       const info = await plugin.getNowPlaying();
       const permissionBtn = $("nowPlayingPermissionBtn");
@@ -1350,6 +1366,7 @@
       console.warn("[No12] Now Playing refresh failed", err);
       if ($("nowPlayingStatus")) $("nowPlayingStatus").textContent = "อ่านข้อมูล Media Session ไม่สำเร็จ";
     } finally {
+      forceNowPlayingGlassButtons();
       nowPlayingBusy = false;
     }
   }
