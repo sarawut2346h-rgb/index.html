@@ -2217,7 +2217,10 @@
     const select = $("appLanguageSelect");
     if (select) select.addEventListener("change", () => applyAppLanguage(select.value));
     applyAppLanguage(saved, false);
-    observeAppLanguageChanges();
+    // Diagnostic isolation: disable the body-wide MutationObserver temporarily.
+    // Static UI text is translated on startup; dynamic text observation can be restored
+    // after vertical scrolling is verified on the Android WebView.
+    // observeAppLanguageChanges();
   }
 
   function init() {
