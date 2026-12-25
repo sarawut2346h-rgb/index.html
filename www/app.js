@@ -55,25 +55,25 @@
     if (bassProfile === "deep") {
       // Deep bass: broad, controlled emphasis centered at 42 Hz.
       const d = (octave - Math.log2(42)) / 0.78;
-      return 8 * amount * Math.exp(-0.5 * d * d);
+      return 3.2 * amount * Math.exp(-0.5 * d * d);
     }
     if (bassProfile === "sub") {
       // Soft subwoofer contour: warm 20–120 Hz band, centered at 48 Hz.
       // Gently restrain infrasonic content below 24 Hz and avoid muddy upper bass.
       const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(48)) / 0.68, 2));
       const infra = Math.exp(-0.5 * Math.pow((octave - Math.log2(20)) / 0.42, 2));
-      return amount * (5.5 * body - 2.0 * infra);
+      return amount * (2.6 * body - 1.5 * infra);
     }
     // Soft bass: rounded mid-bass emphasis with a small sub-rumble restraint.
     const body = Math.exp(-0.5 * Math.pow((octave - Math.log2(92)) / 0.82, 2));
     const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
-    return amount * (6 * body - 1.8 * rumble);
+    return amount * (2.4 * body - 1.2 * rumble);
   }
   // Keep legacy Graphic EQ voicing separate from PEQ: PEQ gain must remain
   // calibrated in dB and must not be multiplied by the legacy response scale.
   const EQ_RESPONSE_SCALE = 1.0;
-  const TONE_RESPONSE_SCALE = 1.2;
-  const SUB_RESPONSE_SCALE = 1.2;
+  const TONE_RESPONSE_SCALE = 1.0;
+  const SUB_RESPONSE_SCALE = 0.5;
   const PEQ_SAMPLE_RATE = 48000;
   const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
   const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
@@ -157,7 +157,7 @@
     if($("bassProfileValue"))$("bassProfileValue").textContent=bassProfileNames[bassProfile]||"ปิด";
     if($("bassProfileAmountValue"))$("bassProfileAmountValue").textContent=bassProfileAmount+"%";
     if($("bassProfileDescription"))$("bassProfileDescription").textContent=
-      bassProfile==="deep"?"เน้นแรงปะทะและย่านต่ำลึก ประมาณ 20–100 Hz":
+      bassProfile==="deep"?"เพิ่มย่านต่ำลึกอย่างพอดี เน้นน้ำหนักช่วง 30–90 Hz":
       bassProfile==="soft"?"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":
       bassProfile==="sub"?"ซับนุ่มลึก 20–120 Hz • อิ่มนุ่มที่ 48 Hz ลดแรงสั่นต่ำกว่า 24 Hz และคุมย่านบวม":
       "เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก";
