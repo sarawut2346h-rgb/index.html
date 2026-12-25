@@ -1567,8 +1567,10 @@ jobs:
 
                       // Map the 0–12 dB UI range to a useful native BassBoost range.
                       // Keep headroom for limiter-on playback while making the control audible.
+                      // Calibrated as a restrained 0–4 dB low-shelf contribution at the UI's 0–8 range.
+                      // The previous 0.84 dB-per-step mapping could add over 8 dB before EQ/profile boosts.
                       int totalBass = enabled
-                          ? (int) Math.round(Math.min(limiter ? 1000.0 : 1000.0, bassVal * 84.0))
+                          ? (int) Math.round(Math.min(400.0, bassVal * 50.0))
                           : 0;
                       int boostMb = enabled
                           ? (int) Math.round(Math.min(limiter ? 6000.0 : 15000.0, masterBoost * 1000.0))
