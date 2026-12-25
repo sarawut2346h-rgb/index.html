@@ -1909,56 +1909,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
   </style>
 
-  <style id="android-webview-scroll-container">
-    /* Keep app chrome fixed; make the page content the single explicit scroll container. */
-    html, body {
-      width: 100%;
-      height: 100%;
-      min-height: 100%;
-      margin: 0;
-      overflow: hidden !important;
-      overscroll-behavior: none;
-    }
-    body {
-      position: fixed;
-      inset: 0;
-      touch-action: auto;
-    }
-    .app-shell {
-      display: flex !important;
-      flex-direction: column !important;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      min-height: 0 !important;
-      max-height: 100vh;
-      max-height: 100dvh;
-      overflow: hidden !important;
-    }
-    #pageViewport {
-      display: block;
-      flex: 1 1 0 !important;
-      height: 0;
-      min-height: 0 !important;
-      max-height: none !important;
-      overflow-x: hidden !important;
-      overflow-y: auto !important;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain;
-      touch-action: pan-y !important;
-      scrollbar-width: none;
-    }
-    #pageViewport::-webkit-scrollbar { display: none; }
-    #pageViewport > .app-page {
-      display: none;
-      min-height: min-content;
-      max-height: none;
-      overflow: visible !important;
-      touch-action: pan-y !important;
-    }
-    #pageViewport > .app-page.active { display: flex; }
-    .page-pagination { flex: 0 0 auto; }
-  </style>
+
 
 </head>
 <body data-theme="flame">
