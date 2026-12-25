@@ -568,6 +568,9 @@
     const host = $("bandsContainer");
     if (!host) return;
     const visualizerCard = $("musicVisualizerCard");
+    const captureStatus = $("musicStatusText")?.closest(".music-status");
+    const captureTools = visualizerCard?.querySelector(".spectrum-tools");
+    const captureActions = visualizerCard?.querySelector(".action-row");
     host.innerHTML = "";
     const list = modes[bandCount];
     const consoleRoot = document.createElement("div");
@@ -602,11 +605,15 @@
         }
         const cell = document.createElement("div");
         cell.className = "eq-console-band";
+        cell.dataset.eqFrequency = String(freq);
         const val = document.createElement("div");
         val.className = "eq-console-value";
         val.textContent = dbText(value);
         const track = document.createElement("div");
         track.className = "eq-console-track";
+        const meter = document.createElement("span");
+        meter.className = "eq-console-spectrum-meter";
+        meter.setAttribute("aria-hidden","true");
         const zero = document.createElement("span");
         zero.className = "eq-console-zero";
         const slider = document.createElement("input");
@@ -634,7 +641,7 @@
           scheduleSmoothPersist();
         });
         slider.addEventListener("change", flushSmoothChanges);
-        track.append(zero,slider);
+        track.append(meter,zero,slider);
         const label = document.createElement("div");
         label.className = "eq-console-freq";
         label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
@@ -645,12 +652,15 @@
       return row;
     };
     scroll.append(makeRow("L"),makeRow("R"));
-    const spectrumDock = document.createElement("div");
-    spectrumDock.className = "eq-console-spectrum";
-    if (visualizerCard) spectrumDock.appendChild(visualizerCard);
-    consoleRoot.append(toolbar,spectrumDock,scroll);
+    const captureDock = document.createElement("div");
+    captureDock.className = "eq-console-capture";
+    if (captureStatus) captureDock.appendChild(captureStatus);
+    if (captureTools) captureDock.appendChild(captureTools);
+    if (captureActions) captureDock.appendChild(captureActions);
+    if (visualizerCard) visualizerCard.remove();
+    consoleRoot.append(toolbar,captureDock,scroll);
     host.appendChild(consoleRoot);
-    if (spectrumLatestValues.length) drawMusicSpectrum(spectrumLatestValues,spectrumLatestSignal);
+    updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
@@ -952,6 +962,32 @@
     return bandDb+bass+mid+treble+subDb+masterDb;
   }
 
+  function eqSpectrumColor(position) {
+    const stops=["#3978ff","#20c9ff","#20e2c2","#9be94b","#ffe04a","#ff9a35","#ff5266","#df4cff"];
+    const p=Math.max(0,Math.min(1,position))*(stops.length-1);
+    const i=Math.min(stops.length-2,Math.floor(p)),t=p-i;
+    const hex=s=>[1,3,5].map(k=>parseInt(s.slice(k,k+2),16));
+    const a=hex(stops[i]),b=hex(stops[i+1]);
+    return "rgb("+a.map((v,n)=>Math.round(v+(b[n]-v)*t)).join(",")+")";
+  }
+  function updateEqSpectrumMeters(values,hasSignal) {
+    const source=Array.isArray(values)?values:[];
+    const active=!!hasSignal&&source.length>0;
+    document.querySelectorAll(".eq-console-band").forEach(cell=>{
+      const meter=cell.querySelector(".eq-console-spectrum-meter");
+      if(!meter)return;
+      const freq=Number(cell.dataset.eqFrequency)||20;
+      const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
+      const index=source.length?Math.max(0,Math.min(source.length-1,Math.round(position*(source.length-1)))):0;
+      const raw=active?Math.max(0,Math.min(100,(Number(source[index])||0)*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
+      const level=raw<1?0:Math.max(4,Math.min(100,raw));
+      meter.style.height=level+"%";
+      meter.style.setProperty("--meter-color",eqSpectrumColor(position));
+      meter.classList.toggle("is-active",active&&level>1);
+    });
+    document.querySelector(".eq-console")?.classList.toggle("has-signal",active);
+  }
+
   function drawMusicSpectrum(values, hasSignal) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
@@ -1055,6 +1091,7 @@
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestSignal = signal;
+      updateEqSpectrumMeters(values,signal);
       document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
@@ -1107,7 +1144,7 @@
     capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
-    drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
+    updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
