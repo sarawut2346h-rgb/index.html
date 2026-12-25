@@ -2104,7 +2104,10 @@
     if (!entry) { appOriginalText.set(node, {source, last:current}); return; }
     const leading = source.match(/^\s*/)?.[0] || "";
     const trailing = source.match(/\s*$/)?.[0] || "";
-    for (const fragment of Object.keys(APP_I18N).filter(key => key.startsWith(" ") || key.startsWith(" •") || key.startsWith(" |"))) {\n      if (translated.includes(fragment)) { const part = APP_I18N[fragment]; translated = translated.split(fragment).join(part[APP_LANG_INDEX[appLanguage]] || part[0]); }\n    }\n    const next = leading + translated + trailing;
+    for (const fragment of Object.keys(APP_I18N).filter(key => key.startsWith(" ") || key.startsWith(" •") || key.startsWith(" |"))) {
+      if (translated.includes(fragment)) { const part = APP_I18N[fragment]; translated = translated.split(fragment).join(part[APP_LANG_INDEX[appLanguage]] || part[0]); }
+    }
+    const next = leading + translated + trailing;
     appOriginalText.set(node, {source, last:next});
     if (current !== next) node.nodeValue = next;
   }
