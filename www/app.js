@@ -544,33 +544,87 @@
   }
 
   function renderBands() {
-    const host = $("bandsContainer"); host.innerHTML = "";
+    const host = $("bandsContainer");
+    if (!host) return;
+    host.innerHTML = "";
     const list = modes[bandCount];
-    list.forEach(freq => {
-      const index = frequencies.indexOf(freq);
-      const value = index >= 0 ? gains[index] : interpolateGain(freq);
-      const col = document.createElement("div"); col.className = "band-col";
-      const val = document.createElement("div"); val.className = "band-val"; val.textContent = dbText(value);
-      const wrap = document.createElement("div"); wrap.className = "v-slider-wrap";
-      const slider = document.createElement("input"); slider.type = "range"; slider.className = "v-slider";
-      slider.min = "-12"; slider.max = "12"; slider.step = "0.5"; slider.value = String(value);
-      slider.setAttribute("aria-label", freq + " Hz");
-      slider.addEventListener("input", () => {
-        const v = Number(slider.value); val.textContent = dbText(v);
-        const ix = frequencies.indexOf(freq);
-        if (ix >= 0) gains[ix] = v;
-        else {
-          const nearest = frequencies.reduce((a,b) => Math.abs(b-freq) < Math.abs(a-freq) ? b : a);
-          gains[frequencies.indexOf(nearest)] = v;
+    const consoleRoot = document.createElement("div");
+    consoleRoot.className = "eq-console";
+    const toolbar = document.createElement("div");
+    toolbar.className = "eq-console-toolbar";
+    const title = document.createElement("div");
+    title.className = "eq-console-title";
+    title.innerHTML = '<span class="eq-console-live"></span><span>GRAPHIC EQ • '+bandCount+' BAND L/R</span>';
+    const linked = document.createElement("span");
+    linked.className = "eq-console-link";
+    linked.textContent = "● LINK L/R";
+    linked.title = "แชนเนลซ้ายและขวาใช้ค่า EQ ชุดเดียวกัน";
+    toolbar.append(title, linked);
+    const scroll = document.createElement("div");
+    scroll.className = "eq-console-scroll";
+    const makeRow = (channel) => {
+      const row = document.createElement("div");
+      row.className = "eq-console-row";
+      const badge = document.createElement("div");
+      badge.className = "eq-console-channel eq-console-channel-"+channel.toLowerCase();
+      badge.innerHTML = '<strong>'+channel+'</strong><span>'+ (channel==="L"?"LEFT":"RIGHT") +'</span><small>30 BAND<br>dB</small>';
+      row.appendChild(badge);
+      const bank = document.createElement("div");
+      bank.className = "eq-console-bank";
+      list.forEach(freq => {
+        let index = frequencies.indexOf(freq);
+        const value = index >= 0 ? gains[index] : interpolateGain(freq);
+        if (index < 0) {
+          index = frequencies.reduce((best,f,i) => Math.abs(Math.log(f/freq)) < Math.abs(Math.log(frequencies[best]/freq)) ? i : best,0);
         }
-        activePreset = "กำหนดเอง"; $("activePresetLabel").textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
-applyAudioSettings(); syncNative(); persist(); renderAdjustmentStatus();
+        const cell = document.createElement("div");
+        cell.className = "eq-console-band";
+        const val = document.createElement("div");
+        val.className = "eq-console-value";
+        val.textContent = dbText(value);
+        const track = document.createElement("div");
+        track.className = "eq-console-track";
+        const zero = document.createElement("span");
+        zero.className = "eq-console-zero";
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.className = "v-slider eq-console-slider";
+        slider.min = "-12";
+        slider.max = "12";
+        slider.step = "0.5";
+        slider.value = String(value);
+        slider.dataset.eqIndex = String(index);
+        slider.setAttribute("aria-label", channel+" channel "+freq+" Hz EQ");
+        slider.addEventListener("input", () => {
+          const v = Number(slider.value);
+          gains[index] = v;
+          document.querySelectorAll('.eq-console-slider[data-eq-index="'+index+'"]').forEach(peer => {
+            peer.value = String(v);
+            const peerValue = peer.closest(".eq-console-band")?.querySelector(".eq-console-value");
+            if (peerValue) peerValue.textContent = dbText(v);
+          });
+          activePreset = "กำหนดเอง";
+          const presetLabel = $("activePresetLabel");
+          if (presetLabel) presetLabel.textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
+          applyAudioSettings();
+          syncNative();
+          persist();
+          renderAdjustmentStatus();
+        });
+        track.append(zero,slider);
+        const label = document.createElement("div");
+        label.className = "eq-console-freq";
+        label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
+        cell.append(val,track,label);
+        bank.appendChild(cell);
       });
-      wrap.appendChild(slider);
-      const label = document.createElement("div"); label.className = "band-freq"; label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
-      col.append(val,wrap,label); host.appendChild(col);
-    });
-renderAdjustmentStatus();
+      row.appendChild(bank);
+      return row;
+    };
+    scroll.append(makeRow("L"),makeRow("R"));
+    consoleRoot.append(toolbar,scroll);
+    host.appendChild(consoleRoot);
+    renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
     let best = 0, dist = Infinity;
