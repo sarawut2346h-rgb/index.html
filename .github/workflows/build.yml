@@ -108,9 +108,9 @@ jobs:
 
             var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
                       bass:0, mid:0, treble:0, crossover:0.5, subEnabled:false, subGain:0, subCutoff:80,
-                      bandMode:"custom", gains:[] };
+                      bandMode:"custom", gains:[], peqGains:[] };
             var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5,
-                      subEnabled:false, subGain:0, subCutoff:80, gains:[] };
+                      subEnabled:false, subGain:0, subCutoff:80, gains:[], peqGains:[] };
 
             var rampTimer = null, beatTimer = null;
             var nativeBins = null, nativePollBusy = false;
@@ -229,12 +229,23 @@ jobs:
               return out;
             }
 
+            function buildPeqGains(){
+              var count = Math.max(0, Math.min(32, Math.max(T.peqGains.length, S.peqGains.length)));
+              var out = [];
+              for (var i = 0; i < count; i++) {
+                var value = S.peqGains[i] !== undefined ? clamp(S.peqGains[i], -15, 15) : 0;
+                out.push(Number((T.enabled ? value : 0).toFixed(2)));
+              }
+              return out;
+            }
+
             function buildPayload(){
               var on = !!T.enabled;
               var boostRaw = on ? clamp(S.masterBoost, 0, 15) : 0;
               return {
                 enabled: on,
                 gains: buildGains(),
+                peqGains: buildPeqGains(),
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
                 masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
                 balance: on ? Number(clamp(S.balance, -1, 1).toFixed(3)) : 0,
@@ -285,6 +296,10 @@ jobs:
               for (var j = 0; j < len; j++) {
                 if (Math.abs((S.gains[j] || 0) - (T.gains[j] || 0)) > 0.005) return false;
               }
+              var peqLen = Math.max(T.peqGains.length, S.peqGains.length);
+              for (var k = 0; k < peqLen; k++) {
+                if (Math.abs((S.peqGains[k] || 0) - (T.peqGains[k] || 0)) > 0.005) return false;
+              }
               return true;
             }
 
@@ -295,6 +310,9 @@ jobs:
                 var len = Math.max(T.gains.length, S.gains.length), next = [];
                 for (var i = 0; i < len; i++) next.push(stepToward(S.gains[i] || 0, T.gains[i] || 0, 0.75));
                 S.gains = next;
+                var peqLen = Math.max(T.peqGains.length, S.peqGains.length), peqNext = [];
+                for (var p = 0; p < peqLen; p++) peqNext.push(stepToward(S.peqGains[p] || 0, T.peqGains[p] || 0, 0.75));
+                S.peqGains = peqNext;
                 var done = settled();
                 push(done);
                 if (done && rampTimer) { clearInterval(rampTimer); rampTimer = null; }
@@ -309,6 +327,7 @@ jobs:
                 KEYS.forEach(function(k){ S[k] = T[k]; });
                 S.subEnabled = !!T.subEnabled;
                 S.gains = T.gains.slice(0, 32);
+                S.peqGains = T.peqGains.slice(0, 32);
                 if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
                 push(true);
                 return;
@@ -359,6 +378,9 @@ jobs:
                   var p = Object.assign({}, patch);
                   if (Array.isArray(p.gains)) {
                     p.gains = p.gains.slice(0, 32).map(function(x){ return clamp(x, -18, 18); });
+                  }
+                  if (Array.isArray(p.peqGains)) {
+                    p.peqGains = p.peqGains.slice(0, 32).map(function(x){ return clamp(x, -15, 15); });
                   }
                   Object.assign(T, p);
                 }
@@ -616,6 +638,7 @@ jobs:
               private static final Map<Integer, Fx> FX = new HashMap<>();
               private static boolean lastEnabled = false;
               private static double[] lastGains = new double[0];
+              private static double[] lastPeqGains = new double[0];
               private static int lastBassStr = 0, lastBoostMb = 0;
               private static double lastBalance = 0.0;
               private static boolean lastLimiter = true;
@@ -712,20 +735,25 @@ jobs:
                * per-channel balance and a real output limiter. Older devices fall back
                * to the platform Equalizer and report unsupported controls as partial.
                */
-              private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains,
+              private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains, double[] peqGains,
                                                    double balance, boolean limiterEnabled, int bassStr, int boostMb) {
                   if (Build.VERSION.SDK_INT < 28) return false;
                   try {
                       if (fx.dynamics == null) {
+                          // Independent native stages: pre-EQ receives the PEQ curve;
+                          // post-EQ receives Graphic EQ and broad tone shaping.
                           DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
+                          DynamicsProcessing.Eq postEq = new DynamicsProcessing.Eq(true, true, DP_CUTOFFS.length);
                           for (int i = 0; i < DP_CUTOFFS.length; i++) {
                               preEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
+                              postEq.setBand(i, new DynamicsProcessing.EqBand(true, DP_CUTOFFS[i], 0f));
                           }
                           DynamicsProcessing.Config.Builder builder = new DynamicsProcessing.Config.Builder(
                               DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                              2, true, DP_CUTOFFS.length, false, 0, false, 0, true
+                              2, true, DP_CUTOFFS.length, false, 0, true, DP_CUTOFFS.length, true
                           );
                           builder.setPreEqAllChannelsTo(preEq);
+                          builder.setPostEqAllChannelsTo(postEq);
                           builder.setLimiterAllChannelsTo(new DynamicsProcessing.Limiter(
                               true, true, 0, 5f, 120f, 20f, -1f, 0f
                           ));
@@ -739,20 +767,28 @@ jobs:
 
                       for (int channel = 0; channel < 2; channel++) {
                           for (int bandIndex = 0; bandIndex < DP_CUTOFFS.length; bandIndex++) {
-                              DynamicsProcessing.EqBand band =
+                              DynamicsProcessing.EqBand peqBand =
                                   fx.dynamics.getPreEqBandByChannelIndex(channel, bandIndex);
-                              if (band == null) band = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
-                              band.setEnabled(true);
-                              band.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
+                              if (peqBand == null) peqBand = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
+                              peqBand.setEnabled(true);
+                              peqBand.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
+                              double peqGain = peqGains != null && bandIndex < peqGains.length ? peqGains[bandIndex] : 0.0;
+                              if (Double.isNaN(peqGain) || Double.isInfinite(peqGain)) peqGain = 0.0;
+                              peqBand.setGain((float)Math.max(-15.0, Math.min(15.0, peqGain)));
+                              fx.dynamics.setPreEqBandByChannelIndex(channel, bandIndex, peqBand);
+
+                              DynamicsProcessing.EqBand graphicBand =
+                                  fx.dynamics.getPostEqBandByChannelIndex(channel, bandIndex);
+                              if (graphicBand == null) graphicBand = new DynamicsProcessing.EqBand(true, DP_CUTOFFS[bandIndex], 0f);
+                              graphicBand.setEnabled(true);
+                              graphicBand.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
                               double gain = gains != null && bandIndex < gains.length ? gains[bandIndex] : 0.0;
                               if (Double.isNaN(gain) || Double.isInfinite(gain)) gain = 0.0;
-                              // Fold Bass Boost into the same DSP chain so the following limiter can control peaks.
-                              // Up to +10 dB at the deepest bands; the limiter controls peaks.
                               double bassDb = Math.min(10.0, Math.max(0.0, bassStr / 100.0));
                               double bassWeight = 1.0 / (1.0 + Math.pow(DP_CUTOFFS[bandIndex] / 150.0, 2.0));
                               gain += bassDb * bassWeight;
-                              band.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
-                              fx.dynamics.setPreEqBandByChannelIndex(channel, bandIndex, band);
+                              graphicBand.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
+                              fx.dynamics.setPostEqBandByChannelIndex(channel, bandIndex, graphicBand);
                           }
 
                           // Balance attenuates only the opposite channel; it never boosts above unity.
@@ -786,7 +822,18 @@ jobs:
                   }
               }
 
-              private static void applyOne(int sid, boolean enabled, double[] gains, int bassStr, int boostMb,
+              private static double[] combineGains(double[] graphic, double[] peq) {
+                  int n = Math.max(graphic == null ? 0 : graphic.length, peq == null ? 0 : peq.length);
+                  double[] out = new double[n];
+                  for (int i = 0; i < n; i++) {
+                      double a = graphic != null && i < graphic.length ? graphic[i] : 0.0;
+                      double b = peq != null && i < peq.length ? peq[i] : 0.0;
+                      out[i] = Math.max(-15.0, Math.min(15.0, a + b));
+                  }
+                  return out;
+              }
+
+              private static void applyOne(int sid, boolean enabled, double[] gains, double[] peqGains, int bassStr, int boostMb,
                                            double balance, boolean limiterEnabled) {
                   Fx fx = FX.get(sid);
                   if (fx == null) {
@@ -795,7 +842,8 @@ jobs:
                       FX.put(sid, fx);
                   }
 
-                  boolean dynamicsOk = applyDynamics(fx, sid, enabled, gains, balance, limiterEnabled, bassStr, boostMb);
+                  boolean dynamicsOk = applyDynamics(fx, sid, enabled, gains, peqGains, balance, limiterEnabled, bassStr, boostMb);
+                  double[] fallbackGains = combineGains(gains, peqGains);
                   if (dynamicsOk) {
                       if (fx.eq != null) {
                           try { fx.eq.setEnabled(false); fx.eq.release(); } catch (Throwable ignored) {}
@@ -811,7 +859,7 @@ jobs:
                               fx.eq.setEnabled(false);
                           } else {
                               fx.eq.setEnabled(true);
-                              for (short i = 0; i < n; i++) fx.eq.setBandLevel(i, bandLevel(fx.eq, i, gains, range));
+                              for (short i = 0; i < n; i++) fx.eq.setBandLevel(i, bandLevel(fx.eq, i, fallbackGains, range));
                           }
                       } catch (Throwable t) {
                           Log.w(TAG, "Equalizer fallback failed on session " + sid, t);
@@ -867,12 +915,13 @@ jobs:
               }
 
               /** Applies the settings to every known session plus the global mix (session 0, best-effort). */
-              public static String apply(int[] sessions, boolean enabled, double[] gains, int bassStr,
+              public static String apply(int[] sessions, boolean enabled, double[] gains, double[] peqGains, int bassStr,
                                           int boostMb, double balance, boolean limiterEnabled) {
                   synchronized (FX_LOCK) {
                       try {
                           lastEnabled = enabled;
                           lastGains = gains == null ? new double[0] : gains.clone();
+                          lastPeqGains = peqGains == null ? new double[0] : peqGains.clone();
                           lastBassStr = bassStr;
                           lastBoostMb = boostMb;
                           lastBalance = balance;
@@ -914,7 +963,7 @@ jobs:
                           int limiterOk = 0, balanceOk = 0, failed = 0, partial = 0;
                           for (int sid : wanted) {
                               try {
-                                  applyOne(sid, enabled, gains, bassStr, boostMb, balance, limiterEnabled);
+                                  applyOne(sid, enabled, gains, peqGains, bassStr, boostMb, balance, limiterEnabled);
                                   Fx fx = FX.get(sid);
                                   if (!enabled) {
                                       eqOk++; dynamicsOk++; bassOk++; loudnessOk++; limiterOk++; balanceOk++;
@@ -957,7 +1006,7 @@ jobs:
                   if (sid <= 0) return;
                   synchronized (FX_LOCK) {
                       if (!lastEnabled) return;
-                      applyOne(sid, true, lastGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                      applyOne(sid, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
                   }
               }
 
@@ -1458,6 +1507,7 @@ jobs:
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
 
                       double[] gainsArr = new double[0];
+                      double[] peqGainsArr = new double[0];
                       if (enabled) {
                           try {
                               JSONArray raw = call.getData() != null ? call.getData().optJSONArray("gains") : null;
@@ -1477,6 +1527,22 @@ jobs:
                           }
                       }
 
+                      try {
+                          JSONArray rawPeq = call.getData() != null ? call.getData().optJSONArray("peqGains") : null;
+                          if (rawPeq != null && rawPeq.length() > 0) {
+                              int n = Math.min(32, rawPeq.length());
+                              peqGainsArr = new double[n];
+                              for (int i = 0; i < n; i++) {
+                                  double g = rawPeq.optDouble(i, 0.0);
+                                  if (Double.isNaN(g) || Double.isInfinite(g)) g = 0.0;
+                                  peqGainsArr[i] = Math.max(-15.0, Math.min(15.0, g));
+                              }
+                          }
+                      } catch (Throwable t) {
+                          Log.w(TAG, "peqGains parse failed", t);
+                          peqGainsArr = new double[0];
+                      }
+
                       // Map the 0–12 dB UI range to a useful native BassBoost range.
                       // Keep headroom for limiter-on playback while making the control audible.
                       int totalBass = enabled
@@ -1488,7 +1554,7 @@ jobs:
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
                       double balance = enabled ? safeDouble(call, "balance", 0.0, -1.0, 1.0) : 0.0;
-                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, totalBass, boostMb, balance, limiter);
+                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, peqGainsArr, totalBass, boostMb, balance, limiter);
 
                       // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
