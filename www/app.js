@@ -33,8 +33,9 @@
   };
 
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
-  // Four user-editable parametric bands. The Android engine exposes 31 native EQ
-  // cutoff points, so each PEQ curve is accurately sampled onto those points.
+  // Four parametric bands. Their RBJ response is sampled at the 31 native
+  // Graphic-EQ points because Android's global DSP bridge exposes a 31-band EQ,
+  // not four independent native biquad slots.
   let peqBands = [
     {freq:87.7,q:1,gain:0,type:"Bell",enabled:true},
     {freq:250,q:1,gain:0,type:"Bell",enabled:true},
@@ -68,28 +69,77 @@
     const rumble = Math.exp(-0.5 * Math.pow((octave - Math.log2(25)) / 0.52, 2));
     return amount * (6 * body - 1.8 * rumble);
   }
-  // A gentle 1.2x response makes EQ changes and presets easier to hear
-  // without turning moderate slider values into aggressive boosts.
+  // Keep legacy Graphic EQ voicing separate from PEQ: PEQ gain must remain
+  // calibrated in dB and must not be multiplied by the legacy response scale.
   const EQ_RESPONSE_SCALE = 1.35;
-  // Broad tone and sub controls get a modest perceptual lift so adjacent settings are easier to hear.
   const TONE_RESPONSE_SCALE = 1.2;
   const SUB_RESPONSE_SCALE = 1.2;
+  const PEQ_SAMPLE_RATE = 48000;
+  const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
+  const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
+
+  function peqFrequencyToSlider(hz) {
+    const f=Math.max(20,Math.min(20000,Number(hz)||20));
+    return Math.round(Math.log(f/20)/Math.log(1000)*1000);
+  }
+  function peqSliderToFrequency(position) {
+    const p=Math.max(0,Math.min(1000,Number(position)||0))/1000;
+    return 20*Math.pow(1000,p);
+  }
+  function peqBandCoefficients(band) {
+    const fs=PEQ_SAMPLE_RATE;
+    const f=Math.max(20,Math.min(20000,Number(band.freq)||20));
+    const q=Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(band.q)||1));
+    const db=Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(band.gain)||0));
+    const A=Math.pow(10,db/40), w0=2*Math.PI*f/fs;
+    const cw=Math.cos(w0), sw=Math.sin(w0);
+    const type=band.type||"Bell";
+    let b0,b1,b2,a0,a1,a2;
+    if(type==="Low Shelf" || type==="High Shelf") {
+      const S=1;
+      const alpha=sw/2*Math.sqrt((A+1/A)*(1/S-1)+2);
+      const beta=2*Math.sqrt(A)*alpha;
+      if(type==="Low Shelf") {
+        b0=A*((A+1)-(A-1)*cw+beta);
+        b1=2*A*((A-1)-(A+1)*cw);
+        b2=A*((A+1)-(A-1)*cw-beta);
+        a0=(A+1)+(A-1)*cw+beta;
+        a1=-2*((A-1)+(A+1)*cw);
+        a2=(A+1)+(A-1)*cw-beta;
+      } else {
+        b0=A*((A+1)+(A-1)*cw+beta);
+        b1=-2*A*((A-1)+(A+1)*cw);
+        b2=A*((A+1)+(A-1)*cw-beta);
+        a0=(A+1)-(A-1)*cw+beta;
+        a1=2*((A-1)-(A+1)*cw);
+        a2=(A+1)-(A-1)*cw-beta;
+      }
+    } else {
+      const alpha=sw/(2*q);
+      b0=1+alpha*A; b1=-2*cw; b2=1-alpha*A;
+      a0=1+alpha/A; a1=-2*cw; a2=1-alpha/A;
+    }
+    if(!Number.isFinite(a0)||Math.abs(a0)<1e-12)return [1,0,0,1,0,0];
+    return [b0/a0,b1/a0,b2/a0,1,a1/a0,a2/a0];
+  }
   function peqBandResponse(band,hz) {
-    if(!band || !band.enabled || !(hz>0) || !(band.freq>0)) return 0;
-    const ratio=hz/band.freq, q=Math.max(.3,Math.min(10,Number(band.q)||1));
-    const gain=Math.max(-18,Math.min(18,Number(band.gain)||0));
-    if(band.type==="Low Shelf") return gain/(1+Math.pow(ratio,2*q));
-    if(band.type==="High Shelf") return gain*(1-1/(1+Math.pow(ratio,2*q)));
-    const oct=Math.log2(ratio);
-    const sigma=0.72/q;
-    return gain*Math.exp(-.5*Math.pow(oct/sigma,2));
+    if(!band || band.enabled===false || !(hz>0) || !(band.freq>0))return 0;
+    const [b0,b1,b2,,a1,a2]=peqBandCoefficients(band);
+    const w=2*Math.PI*Math.min(hz,PEQ_SAMPLE_RATE*0.499)/PEQ_SAMPLE_RATE;
+    const c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
+    const nr=b0+b1*c1+b2*c2,ni=-(b1*s1+b2*s2);
+    const dr=1+a1*c1+a2*c2,di=-(a1*s1+a2*s2);
+    const numerator=Math.hypot(nr,ni),denominator=Math.hypot(dr,di);
+    if(!(numerator>0)||!(denominator>0))return 0;
+    const db=20*Math.log10(numerator/denominator);
+    return Number.isFinite(db)?Math.max(-36,Math.min(36,db)):0;
   }
   function peqResponseAt(hz) {
     return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
   function getEffectiveGains() {
-    return gains.map((value, i) => Math.max(-12, Math.min(12,
-      ((Number(value) || 0) + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])) * EQ_RESPONSE_SCALE
+    return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
+      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])
     )));
   }
   function updateBassProfileUI() {
@@ -495,13 +545,13 @@
     const update=(key,value)=>{
       const b=peqBands[peqSelectedBand];
       if(key==="freq")b.freq=Math.max(20,Math.min(20000,Number(value)||20));
-      if(key==="q")b.q=Math.max(.3,Math.min(10,Number(value)||1));
-      if(key==="gain")b.gain=Math.max(-18,Math.min(18,Number(value)||0));
+      if(key==="q")b.q=Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(value)||1));
+      if(key==="gain")b.gain=Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(value)||0));
       if(key==="type")b.type=value;
       if(key==="enabled")b.enabled=!!value;
       updateParametricEqUI();applyAudioSettings();scheduleSmoothNativeSync();scheduleSmoothPersist();
     };
-    freq.addEventListener("input",()=>update("freq",freq.value));
+    freq.addEventListener("input",()=>update("freq",peqSliderToFrequency(freq.value)));
     q.addEventListener("input",()=>update("q",q.value));
     gain.addEventListener("input",()=>update("gain",gain.value));
     type.addEventListener("change",()=>update("type",type.value));
@@ -515,7 +565,7 @@
       const point=(ev)=>{
         const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left-42)/Math.max(1,rect.width-54),y=(ev.clientY-rect.top-12)/Math.max(1,rect.height-42);
         const freq=20*Math.pow(1000,Math.max(0,Math.min(1,x)));
-        const db=18-(Math.max(0,Math.min(1,y))*36);
+        const db=PEQ_MAX_GAIN-(Math.max(0,Math.min(1,y))*(PEQ_MAX_GAIN-PEQ_MIN_GAIN));
         const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
         updateParametricEqUI(false);applyAudioSettings();scheduleSmoothNativeSync();scheduleSmoothPersist();
       };
@@ -529,7 +579,7 @@
   function updateParametricEqUI(refreshButtons=true){
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
-    set("peqFreq",b.freq);set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
     if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
@@ -549,8 +599,8 @@
     const c=canvas.getContext("2d");if(!c)return;
     const l=42,r=12,t=12,b=30,pw=w-l-r,ph=h-t-b;
     c.clearRect(0,0,w,h);c.fillStyle="#090e16";c.fillRect(0,0,w,h);
-    const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((18-db)/36)*ph;
-    for(let db=-18;db<=18;db+=6){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
+    const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((PEQ_MAX_GAIN-db)/(PEQ_MAX_GAIN-PEQ_MIN_GAIN))*ph;
+    for(let db=PEQ_MIN_GAIN;db<=PEQ_MAX_GAIN;db+=5){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
     [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(hz=>{const xx=x(hz);c.strokeStyle="rgba(140,160,180,.16)";c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.fillStyle="#aab8c8";c.font=(9*dpr)+"px sans-serif";c.textAlign="center";c.fillText(hz>=1000?(hz/1000)+"k":String(hz),xx,h-9*dpr);});
     const response=hz=>peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
     peqBands.forEach((band,i)=>{
@@ -561,7 +611,7 @@
       c.fillStyle="#f8fafc";c.font="bold "+(10*dpr)+"px sans-serif";c.textAlign="center";c.fillText(String(i+1),xx,yy+3*dpr);
     });
     c.beginPath();c.strokeStyle="#45d7ba";c.lineWidth=2.4*dpr;
-    for(let n=0;n<=500;n++){const hz=20*Math.pow(1000,n/500),xx=x(hz),yy=y(Math.max(-18,Math.min(18,response(hz))));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
+    for(let n=0;n<=500;n++){const hz=20*Math.pow(1000,n/500),xx=x(hz),yy=y(Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,response(hz))));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
   }
 
   function renderBands() {
@@ -770,7 +820,7 @@
       if(Array.isArray(s.peqBands)&&s.peqBands.length===4)peqBands=s.peqBands.map((b,i)=>({
         freq:Math.max(20,Math.min(20000,Number(b.freq)||[87.7,250,650,2400][i])),
         q:Math.max(.3,Math.min(10,Number(b.q)||1)),
-        gain:Math.max(-18,Math.min(18,Number(b.gain)||0)),
+        gain:Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(b.gain)||0)),
         type:["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell",
         enabled:b.enabled!==false
       }));
