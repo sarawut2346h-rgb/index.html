@@ -1777,6 +1777,39 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     }
     body[data-mode="light"] .eq-console-freq { color: #1f3444; }
 
+  
+    /* Keep EQ readouts above the vertical slider rail/thumb. */
+    .eq-console-band {
+      isolation: isolate;
+      overflow: visible;
+      flex: 0 0 50px;
+      min-width: 50px;
+    }
+    .eq-console-value,
+    .eq-console-freq {
+      position: relative;
+      z-index: 5;
+      display: block;
+      flex: 0 0 auto;
+      width: 100%;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(180deg, rgba(20,31,42,.98), rgba(13,22,32,.98));
+      border-radius: 3px;
+      padding: 2px 0;
+      overflow: visible;
+    }
+    .eq-console-value { min-height: 18px; line-height: 1.25; }
+    .eq-console-freq { min-height: 19px; line-height: 1.25; font-size: .68rem; font-weight: 800; }
+    .eq-console-track { position: relative; z-index: 1; min-width: 0; }
+    input[type="range"].eq-console-slider { z-index: 1; }
+    body[data-mode="light"] .eq-console-value,
+    body[data-mode="light"] .eq-console-freq {
+      background: rgba(235,242,247,.98);
+      color: #1f3444;
+    }
+
   </style>
 </head>
 <body data-theme="flame">
