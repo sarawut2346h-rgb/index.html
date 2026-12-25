@@ -643,8 +643,20 @@
     .eq-console-capture .music-actions{display:flex;gap:4px;flex-wrap:wrap}
     .eq-console-capture .music-actions button,.eq-console-capture #spectrumVisibilityBtn{font-size:.58rem;padding:5px 7px;min-height:25px}
     .eq-console-band{position:relative;overflow:hidden}
-    .eq-console-spectrum-meter{position:absolute;z-index:0;left:4px;bottom:5px;width:5px;height:0;border-radius:5px;background:var(--meter-color,#20c9ff);opacity:.28;box-shadow:0 0 5px var(--meter-color,#20c9ff);transition:height 90ms linear,opacity 90ms linear}
-    .eq-console-spectrum-meter.is-active{opacity:.96;box-shadow:0 0 5px var(--meter-color),0 0 11px var(--meter-color),0 0 18px color-mix(in srgb,var(--meter-color) 65%,transparent)}
+    .eq-console-track{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px}
+    .eq-console-spectrum-meter{position:relative;z-index:1;display:flex;flex-direction:column-reverse;align-items:stretch;justify-content:flex-start;gap:2px;width:5px;height:104px;flex:0 0 5px;overflow:visible}
+    .eq-console-spectrum-segment{display:block;flex:1 1 0;min-height:2px;width:5px;border-radius:1px;background:rgba(76,105,125,.16);border:1px solid rgba(105,140,160,.10);opacity:.48;transition:background-color 70ms linear,box-shadow 70ms linear,opacity 70ms linear}
+    .eq-console-spectrum-segment:nth-child(1),.eq-console-spectrum-segment:nth-child(2){--led:#347bff}
+    .eq-console-spectrum-segment:nth-child(3),.eq-console-spectrum-segment:nth-child(4){--led:#19bfff}
+    .eq-console-spectrum-segment:nth-child(5),.eq-console-spectrum-segment:nth-child(6){--led:#20e2cf}
+    .eq-console-spectrum-segment:nth-child(7),.eq-console-spectrum-segment:nth-child(8){--led:#65e66d}
+    .eq-console-spectrum-segment:nth-child(9),.eq-console-spectrum-segment:nth-child(10){--led:#d5ed4b}
+    .eq-console-spectrum-segment:nth-child(11),.eq-console-spectrum-segment:nth-child(12){--led:#ffd044}
+    .eq-console-spectrum-segment:nth-child(13){--led:#ff853c}
+    .eq-console-spectrum-segment:nth-child(14){--led:#ff4d70}
+    .eq-console-spectrum-segment.is-lit{background:var(--led);border-color:var(--led);opacity:1;box-shadow:0 0 4px var(--led),0 0 8px color-mix(in srgb,var(--led) 70%,transparent)}
+    input[type="range"].eq-console-slider{width:18px;flex:0 0 18px}
+    .eq-console-spectrum-meter.is-active .eq-console-spectrum-segment:not(.is-lit){opacity:.34}
     .eq-console.has-signal .eq-console-live{background:#54ffe0;box-shadow:0 0 8px #54ffe0,0 0 18px #22baff}
     @media(max-width:520px){.eq-console-capture{gap:4px;padding:4px}.eq-console-capture .music-status{flex-basis:100%}.eq-console-capture .action-row{flex:1}.eq-console-capture .spectrum-tools .v-slider-wrap{width:52px}}
     body[data-mode="light"] .eq-console #musicVisualizerCard{background:linear-gradient(180deg,#10202b,#07131d);color:#e7f9f5}
