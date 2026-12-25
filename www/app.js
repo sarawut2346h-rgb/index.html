@@ -567,10 +567,11 @@
       row.className = "eq-console-row";
       const badge = document.createElement("div");
       badge.className = "eq-console-channel eq-console-channel-"+channel.toLowerCase();
-      badge.innerHTML = '<strong>'+channel+'</strong><span>'+ (channel==="L"?"LEFT":"RIGHT") +'</span><small>30 BAND<br>dB</small>';
+      badge.innerHTML = '<strong>'+channel+'</strong><span>'+ (channel==="L"?"LEFT":"RIGHT") +'</span><small>31 BAND<br>dB</small>';
       row.appendChild(badge);
       const bank = document.createElement("div");
       bank.className = "eq-console-bank";
+      bank.style.setProperty("--eq-band-count", String(list.length));
       list.forEach(freq => {
         let index = frequencies.indexOf(freq);
         const value = index >= 0 ? gains[index] : interpolateGain(freq);
