@@ -644,8 +644,18 @@
     .eq-console-capture .music-actions button,.eq-console-capture #spectrumVisibilityBtn{font-size:.58rem;padding:5px 7px;min-height:25px}
     .eq-console-band{position:relative;overflow:hidden}
     .eq-console-track{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px}
-    .eq-console-spectrum-meter{position:relative;z-index:1;display:block;width:5px;height:104px;flex:0 0 5px;overflow:hidden;border-radius:2px;background:linear-gradient(to top,#347bff 0% 6%,transparent 6% 8%,#347bff 8% 14%,transparent 14% 16%,#19bfff 16% 22%,transparent 22% 24%,#19bfff 24% 30%,transparent 30% 32%,#20e2cf 32% 38%,transparent 38% 40%,#20e2cf 40% 46%,transparent 46% 48%,#65e66d 48% 54%,transparent 54% 56%,#65e66d 56% 62%,transparent 62% 64%,#d5ed4b 64% 70%,transparent 70% 72%,#d5ed4b 72% 78%,transparent 78% 80%,#ffd044 80% 86%,transparent 86% 88%,#ffd044 88% 92%,transparent 92% 94%,#ff853c 94% 97%,transparent 97% 98%,#ff4d70 98% 100%);clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);transition:clip-path 115ms linear;will-change:clip-path}
-    .eq-console-spectrum-meter.is-active{filter:drop-shadow(0 0 3px #20c9ff)}
+    .eq-console-spectrum-meter{position:relative;z-index:1;display:flex;flex-direction:column-reverse;align-items:stretch;justify-content:flex-start;gap:2px;width:5px;height:104px;flex:0 0 5px;overflow:hidden;contain:layout paint}
+    .eq-console-spectrum-segment{display:block;flex:1 1 0;min-height:2px;width:5px;border-radius:1px;background:rgba(76,105,125,.16);border:1px solid rgba(105,140,160,.10);opacity:.42}
+    .eq-console-spectrum-segment:nth-child(1),.eq-console-spectrum-segment:nth-child(2){--led:#347bff}
+    .eq-console-spectrum-segment:nth-child(3),.eq-console-spectrum-segment:nth-child(4){--led:#19bfff}
+    .eq-console-spectrum-segment:nth-child(5),.eq-console-spectrum-segment:nth-child(6){--led:#20e2cf}
+    .eq-console-spectrum-segment:nth-child(7),.eq-console-spectrum-segment:nth-child(8){--led:#65e66d}
+    .eq-console-spectrum-segment:nth-child(9),.eq-console-spectrum-segment:nth-child(10){--led:#d5ed4b}
+    .eq-console-spectrum-segment:nth-child(11),.eq-console-spectrum-segment:nth-child(12){--led:#ffd044}
+    .eq-console-spectrum-segment:nth-child(13){--led:#ff853c}
+    .eq-console-spectrum-segment:nth-child(14){--led:#ff4d70}
+    .eq-console-spectrum-segment.is-lit{background:var(--led);border-color:var(--led);opacity:1}
+    .eq-console-spectrum-meter.is-active .eq-console-spectrum-segment.is-lit{box-shadow:0 0 3px var(--led)}
     input[type="range"].eq-console-slider{position:relative;z-index:1;-webkit-appearance:slider-vertical;appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;width:23px;height:110px;margin:0;background:transparent;accent-color:#57d9bc;cursor:pointer;touch-action:pan-x}
     .eq-console-slider::-webkit-slider-runnable-track{background:linear-gradient(90deg,#101923,#273642,#101923);border:1px solid rgba(150,175,190,.28);border-radius:4px;width:5px}
     .eq-console-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:11px;border-radius:3px;background:linear-gradient(180deg,#f1f5f6,#778995 48%,#263642);border:1px solid #9eb1bb;box-shadow:0 1px 4px #000}
