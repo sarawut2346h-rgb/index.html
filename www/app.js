@@ -115,6 +115,27 @@
 
   function notify(message) { const el = $("statusToast"); if (el) el.textContent = message; }
   function dbText(v) { return (v > 0 ? "+" : "") + Number(v).toFixed(1) + " dB"; }
+  // Coalesce high-frequency control input so the UI stays responsive.
+  let smoothNativeTimer = 0, smoothPersistTimer = 0, peqGraphFrame = 0;
+  function scheduleSmoothNativeSync() {
+    if (smoothNativeTimer) return;
+    smoothNativeTimer = setTimeout(() => {
+      smoothNativeTimer = 0;
+      syncNative();
+    }, 34);
+  }
+  function scheduleSmoothPersist() {
+    if (smoothPersistTimer) clearTimeout(smoothPersistTimer);
+    smoothPersistTimer = setTimeout(() => {
+      smoothPersistTimer = 0;
+      persist();
+    }, 220);
+  }
+  function flushSmoothChanges() {
+    if (smoothNativeTimer) { clearTimeout(smoothNativeTimer); smoothNativeTimer = 0; syncNative(); }
+    if (smoothPersistTimer) { clearTimeout(smoothPersistTimer); smoothPersistTimer = 0; persist(); }
+    renderAdjustmentStatus();
+  }
   function getPlugin() {
     try { return window.Capacitor?.Plugins?.No12Audio || null; } catch (_) { return null; }
   }
@@ -478,7 +499,7 @@
       if(key==="gain")b.gain=Math.max(-18,Math.min(18,Number(value)||0));
       if(key==="type")b.type=value;
       if(key==="enabled")b.enabled=!!value;
-      updateParametricEqUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+      updateParametricEqUI();applyAudioSettings();scheduleSmoothNativeSync();scheduleSmoothPersist();
     };
     freq.addEventListener("input",()=>update("freq",freq.value));
     q.addEventListener("input",()=>update("q",q.value));
@@ -487,7 +508,7 @@
     toggle.addEventListener("change",()=>update("enabled",toggle.checked));
     $("peqReset")?.addEventListener("click",()=>{
       peqBands[peqSelectedBand]={...peqBands[peqSelectedBand],gain:0,q:1,type:"Bell"};
-      updateParametricEqUI();applyAudioSettings();syncNative();persist();
+      updateParametricEqUI();applyAudioSettings();flushSmoothChanges();
     });
     const canvas=$("peqGraph");
     if(canvas){
@@ -496,11 +517,11 @@
         const freq=20*Math.pow(1000,Math.max(0,Math.min(1,x)));
         const db=18-(Math.max(0,Math.min(1,y))*36);
         const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
-        updateParametricEqUI(false);applyAudioSettings();syncNative();persist();
+        updateParametricEqUI(false);applyAudioSettings();scheduleSmoothNativeSync();scheduleSmoothPersist();
       };
       canvas.addEventListener("pointerdown",ev=>{peqDragPointer=ev.pointerId;canvas.setPointerCapture(ev.pointerId);point(ev);});
       canvas.addEventListener("pointermove",ev=>{if(peqDragPointer===ev.pointerId)point(ev);});
-      const end=ev=>{if(peqDragPointer===ev.pointerId)peqDragPointer=null;};
+      const end=ev=>{if(peqDragPointer===ev.pointerId){peqDragPointer=null;flushSmoothChanges();}};
       canvas.addEventListener("pointerup",end);canvas.addEventListener("pointercancel",end);
     }
     updateParametricEqUI();
@@ -518,13 +539,13 @@
       document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("active",i===peqSelectedBand));
       document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("is-off",!peqBands[i].enabled));
     }
-    drawParametricEqGraph();
+    if(!peqGraphFrame)peqGraphFrame=requestAnimationFrame(()=>{peqGraphFrame=0;drawParametricEqGraph();});
   }
   function drawParametricEqGraph(){
     const canvas=$("peqGraph");if(!canvas)return;
     const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
     const w=Math.max(360,Math.round(rect.width*dpr)),h=Math.max(190,Math.round(rect.height*dpr));
-    canvas.width=w;canvas.height=h;
+    if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
     const c=canvas.getContext("2d");if(!c)return;
     const l=42,r=12,t=12,b=30,pw=w-l-r,ph=h-t-b;
     c.clearRect(0,0,w,h);c.fillStyle="#090e16";c.fillRect(0,0,w,h);
@@ -608,10 +629,10 @@
           const presetLabel = $("activePresetLabel");
           if (presetLabel) presetLabel.textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
           applyAudioSettings();
-          syncNative();
-          persist();
-          renderAdjustmentStatus();
+          scheduleSmoothNativeSync();
+          scheduleSmoothPersist();
         });
+        slider.addEventListener("change", flushSmoothChanges);
         track.append(zero,slider);
         const label = document.createElement("div");
         label.className = "eq-console-freq";
