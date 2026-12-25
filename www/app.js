@@ -71,7 +71,7 @@
   }
   // Keep legacy Graphic EQ voicing separate from PEQ: PEQ gain must remain
   // calibrated in dB and must not be multiplied by the legacy response scale.
-  const EQ_RESPONSE_SCALE = 1.35;
+  const EQ_RESPONSE_SCALE = 1.0;
   const TONE_RESPONSE_SCALE = 1.2;
   const SUB_RESPONSE_SCALE = 1.2;
   const PEQ_SAMPLE_RATE = 48000;
