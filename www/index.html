@@ -1751,6 +1751,32 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     @media(max-width:760px){.peq-layout{grid-template-columns:1fr}.peq-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.peq-band-buttons,.peq-topline,.peq-footnote{grid-column:1/-1}#peqGraph{height:240px}}
     @media(max-width:420px){.peq-side{grid-template-columns:1fr}}
 
+  
+    /* Frequency labels: give every EQ band enough room to show the complete value. */
+    .eq-console-band {
+      flex: 0 0 50px;
+      min-width: 50px;
+      overflow: visible;
+      padding-left: 3px;
+      padding-right: 3px;
+    }
+    .eq-console-freq {
+      display: block;
+      width: 100%;
+      min-height: 19px;
+      padding: 2px 0 1px;
+      overflow: visible;
+      color: #e2edf4;
+      font-size: .68rem;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: 0;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    body[data-mode="light"] .eq-console-freq { color: #1f3444; }
+
   </style>
 </head>
 <body data-theme="flame">
