@@ -1892,6 +1892,18 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #nowPlayingCard .now-playing-display-toggle{display:inline-flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;flex:0 0 auto;white-space:nowrap}
     #nowPlayingCard .now-playing-display-toggle .toggle-switch{position:relative;display:inline-block;flex:0 0 46px;width:46px;height:26px;min-width:46px;margin:0}
     #nowPlayingCard .now-playing-display-toggle .section-note{display:inline-block;position:static;line-height:1.4;white-space:nowrap;margin:0}
+
+    /* Simple, touch-friendly spectrum sensitivity control */
+    #musicSpectrumCard .spectrum-tools-clean{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;margin-top:12px}
+    #musicSpectrumCard .spectrum-sensitivity-control{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:11px 13px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.045);box-sizing:border-box}
+    #musicSpectrumCard .spectrum-sensitivity-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.82rem;color:var(--text-secondary)}
+    #musicSpectrumCard .spectrum-sensitivity-heading strong{font-size:1rem;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
+    #musicSpectrumCard .spectrum-horizontal-slider{display:block!important;width:100%!important;height:34px!important;margin:0!important;padding:0!important;writing-mode:horizontal-tb!important;direction:ltr!important;appearance:none!important;-webkit-appearance:none!important;background:transparent!important;cursor:pointer;touch-action:pan-y}
+    #musicSpectrumCard .spectrum-horizontal-slider::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
+    #musicSpectrumCard .spectrum-horizontal-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:25px;height:25px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    #musicSpectrumCard .spectrum-horizontal-slider::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
+    #musicSpectrumCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    #musicSpectrumCard #spectrumVisibilityBtn{align-self:flex-start}
 </style>
 </head>
 <body data-theme="flame">
@@ -2040,16 +2052,14 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
         <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
       </div>
-      <div class="spectrum-tools">
+      <div class="spectrum-tools spectrum-tools-clean">
         <button class="mini-btn" id="spectrumVisibilityBtn" type="button" aria-pressed="true">ซ่อนคลื่นเสียง</button>
-        <div class="tool-fader-stage tool-fader-compact">
-          <div class="band-col tool-band-col">
-            <div class="band-val" id="spectrumSensitivityValue">1.8×</div>
-            <div class="v-slider-wrap">
-              <input class="v-slider" id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความแรงคลื่นเสียง">
-            </div>
-            <div class="band-freq">SENS</div>
+        <div class="spectrum-sensitivity-control">
+          <div class="spectrum-sensitivity-heading">
+            <span>ความไวคลื่นเสียง</span>
+            <strong id="spectrumSensitivityValue">1.8×</strong>
           </div>
+          <input class="spectrum-horizontal-slider" id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความไวคลื่นเสียง">
         </div>
       </div>
       <div class="action-row">
