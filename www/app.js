@@ -2144,6 +2144,7 @@
     appLanguageObserver = new MutationObserver(records => {
       for (const record of records) {
         if (record.type === "characterData") translateAppTextNode(record.target);
+        if (record.type === "attributes" && record.target?.nodeType === 1) translateAppAttribute(record.target, record.attributeName);
         for (const added of record.addedNodes || []) {
           if (added.nodeType === 3) translateAppTextNode(added);
           else if (added.nodeType === 1) {
@@ -2155,7 +2156,7 @@
         }
       }
     });
-    appLanguageObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
+    appLanguageObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});
   }
   function setupAppLanguage() {
     let saved = "th";
