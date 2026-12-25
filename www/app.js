@@ -492,9 +492,9 @@
     const canvas=$("peqGraph");
     if(canvas){
       const point=(ev)=>{
-        const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left)/rect.width,y=(ev.clientY-rect.top)/rect.height;
-        const freq=20*Math.pow(1000,Math.max(0,Math.min(1,(x* (canvas.clientWidth-48)+0)/(canvas.clientWidth-48))));
-        const db=18-(Math.max(0,Math.min(1,y)) * 36);
+        const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left-42)/Math.max(1,rect.width-54),y=(ev.clientY-rect.top-12)/Math.max(1,rect.height-42);
+        const freq=20*Math.pow(1000,Math.max(0,Math.min(1,x)));
+        const db=18-(Math.max(0,Math.min(1,y))*36);
         const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
         updateParametricEqUI(false);applyAudioSettings();syncNative();persist();
       };
@@ -1819,7 +1819,7 @@ renderAdjustmentStatus();
     };
     const build=input=>{
       if(input.dataset.rotaryMounted==="1"||input.disabled)return;
-      const band=input.closest(".band-col"),item=input.closest(".ctrl-item");if(!band&&!item)return;
+      const band=input.closest(".band-col"),item=input.closest(".ctrl-item"),peq=input.closest(".peq-control");if(!band&&!item&&!peq)return;
       if(input.id==="spectrumSensitivity"||input.id==="bluetoothBatterySlider")return;
       input.dataset.rotaryMounted="1";input.classList.add("rotary-source");if(band)band.classList.add("has-rotary");if(item)item.classList.add("has-rotary");
       const min=Number(input.min||0),max=Number(input.max||100),step=Number(input.step)||1;
