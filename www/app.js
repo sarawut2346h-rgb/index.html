@@ -2101,8 +2101,8 @@
       }
     }
     if (!entry) { appOriginalText.set(node, {source, last:current}); return; }
-    const leading = source.match(/^\\s*/)?.[0] || "";
-    const trailing = source.match(/\\s*$/)?.[0] || "";
+    const leading = source.match(/^\s*/)?.[0] || "";
+    const trailing = source.match(/\s*$/)?.[0] || "";
     const next = leading + translated + trailing;
     appOriginalText.set(node, {source, last:next});
     if (current !== next) node.nodeValue = next;
