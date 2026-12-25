@@ -1344,7 +1344,7 @@
         $("nowPlayingStatus").textContent = "กำลังรอข้อมูลจาก Android";
         $("nowPlayingState").textContent = "ว่าง";
         ["nowPlayingPrevBtn","nowPlayingPlayPauseBtn","nowPlayingNextBtn"].forEach(id => { const b = $(id); if (b) b.disabled = true; });
-        const pp = $("nowPlayingPlayPauseBtn"); if (pp) pp.textContent = "▶ เล่น";
+        const pp = $("nowPlayingPlayPauseBtn"); if (pp) pp.textContent = "▶";
       }
     } catch (err) {
       console.warn("[No12] Now Playing refresh failed", err);
