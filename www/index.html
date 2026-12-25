@@ -1924,6 +1924,37 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     }
     .app-page { min-height:0!important; }
 </style>
+
+  <style id="android-webview-single-scroll-root">
+    /* Android WebView: use the document element as the only vertical scroll root. */
+    html {
+      height: 100% !important;
+      min-height: 100% !important;
+      overflow-x: hidden !important;
+      overflow-y: scroll !important;
+      overscroll-behavior-y: contain;
+      touch-action: auto !important;
+    }
+    body {
+      height: auto !important;
+      min-height: 100% !important;
+      overflow-x: hidden !important;
+      overflow-y: visible !important;
+      touch-action: auto !important;
+    }
+    .app-shell,
+    #pageViewport,
+    .app-page {
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow-y: visible !important;
+    }
+    #pageViewport {
+      touch-action: pan-y;
+    }
+  </style>
+
 </head>
 <body data-theme="flame">
   <div class="app-shell">
