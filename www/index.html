@@ -1810,6 +1810,34 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       color: #1f3444;
     }
 
+  
+    /* Compact the EQ BAND / sensitivity fader so it no longer dominates the capture panel. */
+    .app-page[data-page="1"] .spectrum-sensitivity {
+      flex: 0 0 58px;
+      min-width: 58px;
+      min-height: 112px;
+      gap: 3px;
+      padding: 5px 3px;
+      border-radius: 10px;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"] {
+      width: 30px !important;
+      min-width: 30px;
+      height: 72px !important;
+      min-height: 72px;
+      margin: 1px auto 2px !important;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity strong {
+      min-width: 0;
+      font-size: .62rem;
+      line-height: 1.1;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity .section-note,
+    .app-page[data-page="1"] .spectrum-sensitivity label {
+      font-size: .58rem;
+      line-height: 1.1;
+    }
+
   </style>
 </head>
 <body data-theme="flame">
