@@ -570,6 +570,7 @@
     const visualizerCard = $("musicVisualizerCard");
     const captureStatus = $("musicStatusText")?.closest(".music-status");
     const captureTools = visualizerCard?.querySelector(".spectrum-tools");
+    captureTools?.querySelector("#spectrumVisibilityBtn")?.remove();
     const captureActions = visualizerCard?.querySelector(".action-row");
     host.innerHTML = "";
     const list = modes[bandCount];
