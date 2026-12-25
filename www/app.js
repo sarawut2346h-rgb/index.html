@@ -2087,16 +2087,20 @@
     const current = node.nodeValue || "";
     const prior = appOriginalText.get(node);
     const source = prior && current === prior.last ? prior.source : current;
-    let entry = APP_I18N[source.trim()];
-    let translatedSource = source.trim();
-    if (!entry) {
-      const prefix = Object.keys(APP_I18N).filter(key => key.endsWith(" ") && source.startsWith(key)).sort((x,y)=>y.length-x.length)[0];
-      if (prefix) { entry = APP_I18N[prefix]; translatedSource = prefix + source.slice(prefix.length); }
+    const trimmed = source.trim();
+    let entry = APP_I18N[trimmed], translated = "";
+    if (entry) translated = entry[APP_LANG_INDEX[appLanguage]] || entry[0];
+    else {
+      const prefix = Object.keys(APP_I18N).filter(key => key.endsWith(" ") && trimmed.startsWith(key)).sort((x,y)=>y.length-x.length)[0];
+      if (prefix) {
+        entry = APP_I18N[prefix];
+        translated = (entry[APP_LANG_INDEX[appLanguage]] || entry[0]) + trimmed.slice(prefix.length);
+      }
     }
     if (!entry) { appOriginalText.set(node, {source, last:current}); return; }
     const leading = source.match(/^\\s*/)?.[0] || "";
     const trailing = source.match(/\\s*$/)?.[0] || "";
-    const next = leading + (entry[APP_LANG_INDEX[appLanguage]] || entry[0]) + (translatedSource.startsWith(source.trim()) ? "" : source.trim().slice(source.trim().length)) + trailing;
+    const next = leading + translated + trailing;
     appOriginalText.set(node, {source, last:next});
     if (current !== next) node.nodeValue = next;
   }
