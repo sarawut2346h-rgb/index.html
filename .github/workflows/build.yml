@@ -1304,6 +1304,27 @@ jobs:
               }
 
               @PluginMethod
+              public void controlNowPlaying(PluginCall call) {
+                  String action = call.getString("action", "");
+                  try {
+                      MediaController controller = No12MediaListenerService.activeController;
+                      if (controller == null) { JSObject out = new JSObject(); out.put("success", false); out.put("message", "ไม่พบ Media Session ที่ควบคุมได้"); call.resolve(out); return; }
+                      android.media.session.MediaController.TransportControls controls = controller.getTransportControls();
+                      if (controls == null) throw new IllegalStateException("Transport controls unavailable");
+                      if ("previous".equals(action)) controls.skipToPrevious();
+                      else if ("next".equals(action)) controls.skipToNext();
+                      else if ("playPause".equals(action)) {
+                          PlaybackState state = controller.getPlaybackState();
+                          if (state != null && state.getState() == PlaybackState.STATE_PLAYING) controls.pause(); else controls.play();
+                      } else { call.reject("คำสั่งควบคุมสื่อไม่ถูกต้อง"); return; }
+                      JSObject out = new JSObject(); out.put("success", true); call.resolve(out);
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Media transport command failed: " + action, t);
+                      JSObject out = new JSObject(); out.put("success", false); out.put("message", "แอปต้นทางอาจไม่รองรับคำสั่งนี้"); call.resolve(out);
+                  }
+              }
+
+              @PluginMethod
               public void openNotificationAccessSettings(PluginCall call) {
                   try {
                       Intent intent = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
@@ -1900,6 +1921,7 @@ jobs:
               public static volatile String packageName = "";
               public static volatile String appName = "";
               public static volatile boolean playing = false;
+              private static volatile MediaController activeController;
               private MediaSessionManager manager;
               private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
               private ComponentName component;
@@ -1946,6 +1968,7 @@ jobs:
                           }
                       }
                       if (chosen == null) chosen = fallback;
+                      activeController = chosen;
                       if (chosen == null) { clear(); return; }
                       MediaMetadata md = chosen.getMetadata();
                       CharSequence t = md == null ? null : md.getText(MediaMetadata.METADATA_KEY_TITLE);
@@ -1992,6 +2015,7 @@ jobs:
               }
 
               private static void clear() {
+                  activeController = null;
                   title = ""; artist = ""; album = ""; packageName = ""; appName = ""; playing = false;
               }
 
