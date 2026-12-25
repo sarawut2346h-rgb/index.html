@@ -1906,6 +1906,23 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
     #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
+
+    /* Android WebView scroll recovery: keep the document as the vertical scroller. */
+    html, body {
+      height:auto!important;
+      min-height:100%!important;
+      overflow-y:auto!important;
+      overscroll-behavior-y:auto!important;
+      touch-action:pan-y!important;
+    }
+    body { position:relative!important; }
+    .app-shell, #pageViewport, .app-page {
+      height:auto!important;
+      max-height:none!important;
+      overflow-y:visible!important;
+      touch-action:pan-y!important;
+    }
+    .app-page { min-height:0!important; }
 </style>
 </head>
 <body data-theme="flame">
