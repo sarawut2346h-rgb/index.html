@@ -1314,8 +1314,8 @@ jobs:
                       if ("previous".equals(action)) controls.skipToPrevious();
                       else if ("next".equals(action)) controls.skipToNext();
                       else if ("playPause".equals(action)) {
-                          PlaybackState state = controller.getPlaybackState();
-                          if (state != null && state.getState() == PlaybackState.STATE_PLAYING) controls.pause(); else controls.play();
+                          android.media.session.PlaybackState state = controller.getPlaybackState();
+                          if (state != null && state.getState() == android.media.session.PlaybackState.STATE_PLAYING) controls.pause(); else controls.play();
                       } else { call.reject("คำสั่งควบคุมสื่อไม่ถูกต้อง"); return; }
                       JSObject out = new JSObject(); out.put("success", true); call.resolve(out);
                   } catch (Throwable t) {
