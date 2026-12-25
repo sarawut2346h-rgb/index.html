@@ -1307,7 +1307,7 @@ jobs:
               public void controlNowPlaying(PluginCall call) {
                   String action = call.getString("action", "");
                   try {
-                      MediaController controller = No12MediaListenerService.activeController;
+                      android.media.session.MediaController controller = No12MediaListenerService.activeController;
                       if (controller == null) { JSObject out = new JSObject(); out.put("success", false); out.put("message", "ไม่พบ Media Session ที่ควบคุมได้"); call.resolve(out); return; }
                       android.media.session.MediaController.TransportControls controls = controller.getTransportControls();
                       if (controls == null) throw new IllegalStateException("Transport controls unavailable");
