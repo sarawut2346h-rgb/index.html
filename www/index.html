@@ -642,6 +642,25 @@
     .eq-console-capture #musicCaptureHint{display:none}
     .eq-console-capture .music-actions{display:flex;gap:4px;flex-wrap:wrap}
     .eq-console-capture .music-actions button,.eq-console-capture #spectrumVisibilityBtn{font-size:.58rem;padding:5px 7px;min-height:25px}
+    /* Restore compact horizontal mixer layout for the EQ banks */
+    .eq-console{display:flex;flex-direction:column;gap:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:8px;border:1px solid rgba(120,155,175,.22);border-radius:14px;background:linear-gradient(180deg,#111b26,#0b121b)}
+    .eq-console-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+    .eq-console-title{display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:800;white-space:nowrap}
+    .eq-console-live{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#36e4bb;box-shadow:0 0 8px #36e4bb}
+    .eq-console-link{font-size:.65rem;color:#54d9c1;white-space:nowrap}
+    .eq-console-scroll{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    .eq-console-row{display:flex;flex-direction:row;align-items:stretch;gap:6px;width:max-content;min-width:100%;padding:5px;border:1px solid rgba(120,155,175,.13);border-radius:10px;background:rgba(20,31,43,.7)}
+    .eq-console-channel{display:flex;flex:0 0 54px;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:142px;border:1px solid rgba(130,165,185,.28);border-radius:9px;background:linear-gradient(180deg,#263b4b,#14212d);color:#d8e8ef;text-align:center}
+    .eq-console-channel strong{font-size:1.45rem;color:#63dfc9;line-height:1}
+    .eq-console-channel-right strong{color:#ffad77}
+    .eq-console-channel span{font-size:.68rem;font-weight:800}
+    .eq-console-channel small{font-size:.58rem;color:#9aabb7;line-height:1.35}
+    .eq-console-bank{display:flex;flex:0 0 auto;flex-direction:row;align-items:stretch;gap:3px;width:max-content;min-width:0}
+    .eq-console-band{display:flex;flex:0 0 39px;flex-direction:column;align-items:center;justify-content:space-between;gap:3px;min-width:39px;padding:5px 2px;border:1px solid rgba(120,155,175,.18);border-radius:7px;background:linear-gradient(180deg,rgba(28,43,56,.92),rgba(12,20,29,.96));position:relative;overflow:hidden}
+    .eq-console-value{width:100%;min-height:14px;color:#6de3ce;font-size:.61rem;font-weight:800;line-height:1;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .eq-console-track{display:flex;flex:1 1 auto;flex-direction:row;align-items:center;justify-content:center;gap:3px;width:100%;min-height:90px;height:108px}
+    .eq-console-zero{position:absolute;left:50%;top:50%;width:100%;height:1px;transform:translate(-50%,-50%);background:rgba(255,205,105,.65);pointer-events:none}
+    .eq-console-freq{min-height:14px;color:#b6c6d0;font-size:.58rem;font-weight:750;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
     .eq-console-band{position:relative;overflow:hidden}
     .eq-console-track{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px}
     .eq-console-spectrum-meter{position:relative;z-index:1;display:flex;flex-direction:column-reverse;align-items:stretch;justify-content:flex-start;gap:2px;width:5px;height:104px;flex:0 0 5px;overflow:hidden;contain:layout paint}
