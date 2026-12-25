@@ -1320,6 +1320,7 @@
         $("nowPlayingPackage").textContent = "Package: —";
         $("nowPlayingStatus").textContent = "เปิดสิทธิ์การเข้าถึงการแจ้งเตือนของ No12";
         $("nowPlayingState").textContent = "รออนุญาต";
+        ["nowPlayingPrevBtn","nowPlayingPlayPauseBtn","nowPlayingNextBtn"].forEach(id => { const b = $(id); if (b) b.disabled = true; });
       } else if (info.hasMedia && (info.title || info.appName)) {
         setNowPlayingAppTheme(info.packageName, info.appName);
         setNowPlayingArtwork(info.artwork || "");
@@ -1330,6 +1331,8 @@
         $("nowPlayingPackage").textContent = "Package: " + (info.packageName || "ไม่มีข้อมูล");
         $("nowPlayingStatus").textContent = info.playing ? "กำลังเล่นสื่ออยู่" : "พบสื่อในเครื่อง";
         $("nowPlayingState").textContent = info.playing ? "PLAYING" : "PAUSED";
+        const pp = $("nowPlayingPlayPauseBtn"); if (pp) pp.textContent = info.playing ? "⏸ หยุดชั่วคราว" : "▶ เล่น";
+        ["nowPlayingPrevBtn","nowPlayingPlayPauseBtn","nowPlayingNextBtn"].forEach(id => { const b = $(id); if (b) b.disabled = !info.hasMedia || !info.permissionGranted; });
       } else {
         setNowPlayingAppTheme("", "");
         setNowPlayingArtwork("");
@@ -1340,6 +1343,8 @@
         $("nowPlayingPackage").textContent = "Package: —";
         $("nowPlayingStatus").textContent = "กำลังรอข้อมูลจาก Android";
         $("nowPlayingState").textContent = "ว่าง";
+        ["nowPlayingPrevBtn","nowPlayingPlayPauseBtn","nowPlayingNextBtn"].forEach(id => { const b = $(id); if (b) b.disabled = true; });
+        const pp = $("nowPlayingPlayPauseBtn"); if (pp) pp.textContent = "▶ เล่น";
       }
     } catch (err) {
       console.warn("[No12] Now Playing refresh failed", err);
@@ -1557,6 +1562,24 @@
     try { saved = localStorage.getItem("no12-now-playing-enabled") ?? "1"; } catch (_) {}
     toggle.checked = saved !== "0";
     toggle.addEventListener("change", () => setNowPlayingVisible(toggle.checked));
+    const bindTransport = (id, action) => {
+      const button = $(id); if (!button) return;
+      button.addEventListener("click", async () => {
+        const plugin = getPlugin();
+        if (!plugin?.controlNowPlaying) { notify("กรุณาใช้ APK Android รุ่นที่รองรับการควบคุมเพลง"); return; }
+        button.disabled = true;
+        try {
+          const result = await plugin.controlNowPlaying({ action });
+          if (result?.success === false) notify(result.message || "แอปต้นทางไม่รองรับคำสั่งนี้");
+          await new Promise(resolve => setTimeout(resolve, 180));
+          await refreshNowPlaying();
+        } catch (err) { console.warn("[No12] Media transport failed", err); notify("ส่งคำสั่งควบคุมเพลงไม่สำเร็จ"); }
+        finally { button.disabled = false; }
+      });
+    };
+    bindTransport("nowPlayingPrevBtn", "previous");
+    bindTransport("nowPlayingPlayPauseBtn", "playPause");
+    bindTransport("nowPlayingNextBtn", "next");
     permissionBtn.addEventListener("click", async () => {
       const plugin = getPlugin();
       if (!plugin?.openNotificationAccessSettings) {
