@@ -980,7 +980,7 @@
         raw=Math.max(0,Math.min(100,raw+getSpectrumAdjustmentDb(hz)*1.2));
       }
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target>spectrumCurve[i]?.52:.28);
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.52 : 0.28);
       if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
       const x=side+position*usableW;
       const y=centerY-(spectrumCurve[i]/100)*(h*.39);
