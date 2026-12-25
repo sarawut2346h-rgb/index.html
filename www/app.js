@@ -137,6 +137,14 @@
   function peqResponseAt(hz) {
     return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
+  function getGraphicGains() {
+    return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
+      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
+    )));
+  }
+  function getPeqGains() {
+    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
+  }
   function getEffectiveGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
       (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])
@@ -193,7 +201,8 @@
   function syncNative() {
     const payload = {
       enabled,
-      gains: getEffectiveGains(),
+      gains: getGraphicGains(),
+      peqGains: getPeqGains(),
       bass: Number($("bassBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       mid: Number($("midBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       treble: Number($("trebleBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
