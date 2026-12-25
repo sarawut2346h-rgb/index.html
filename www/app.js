@@ -993,7 +993,15 @@
     spectrumRenderFrame = 0;
   }
   let spectrumSensitivity = 1.8;
+  let spectrumMeterMode = "all";
   let spectrumVisible = true;
+  function setSpectrumMeterMode(mode){
+    spectrumMeterMode=mode==="bass"?"bass":"all";
+    const select=$("spectrumMeterMode");
+    if(select)select.value=spectrumMeterMode;
+    try{localStorage.setItem("thanadon-spectrum-meter-mode",spectrumMeterMode);}catch(_){}
+    updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
+  }
   function setSpectrumVisible(visible){
     spectrumVisible=!!visible;
     const visual=$("musicSpectrumVisual"),button=$("spectrumVisibilityBtn");
@@ -1042,6 +1050,15 @@
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=Array.isArray(values)?values:[];
     const active=!!hasSignal&&source.length>0;
+    let bassOnlyLevel=0;
+    if(active&&spectrumMeterMode==="bass"){
+      let bassSum=0,bassCount=0;
+      for(let i=0;i<source.length;i++){
+        const hz=source.length<=1?20:20*Math.pow(20000/20,i/(source.length-1));
+        if(hz<=160){bassSum+=Math.max(0,Number(source[i])||0);bassCount++;}
+      }
+      bassOnlyLevel=bassCount?bassSum/bassCount:0;
+    }
     const bands=document.querySelectorAll(".eq-console-band");
     for(let b=0;b<bands.length;b++){
       const cell=bands[b],meter=cell.querySelector(".eq-console-spectrum-meter");
@@ -1055,7 +1072,8 @@
         const weight=offset===0?2:1;
         energy+=(Number(source[index])||0)*weight;total+=weight;
       }
-      const raw=active&&total?Math.max(0,Math.min(100,(energy/total)*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
+      const meterEnergy=spectrumMeterMode==="bass"?bassOnlyLevel:(total?energy/total:0);
+      const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
       if(meter.dataset.level!==String(level)){
         meter.dataset.level=String(level);
@@ -1993,6 +2011,8 @@
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
     $("spectrumVisibilityBtn")?.addEventListener("click",()=>setSpectrumVisible(!spectrumVisible));
     $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));
+    $("spectrumMeterMode")?.addEventListener("change",e=>setSpectrumMeterMode(e.target.value));
+    try{setSpectrumMeterMode(localStorage.getItem("thanadon-spectrum-meter-mode")||"all");}catch(_){setSpectrumMeterMode("all");}
     try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}
     try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
