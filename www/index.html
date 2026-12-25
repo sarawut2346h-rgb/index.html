@@ -1859,7 +1859,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
     <section class="glass-card" id="parametricEqCard">
       <div class="section-head">
-        <div><div class="section-title">Professional Parametric EQ • 4 Bands</div><div class="section-note">ปรับ Frequency, Q และ Gain แยกแต่ละแบนด์ พร้อมกราฟตอบสนองความถี่</div></div>
+        <div><div class="section-title">Professional Parametric EQ • 4 Bands</div><div class="section-note">ปรับ Frequency แบบ Log, Q และ Gain แยก 4 แบนด์ พร้อมกราฟ RBJ</div></div>
         <span class="peq-active" id="peqActiveLabel">เปิดใช้งาน</span>
       </div>
       <div class="peq-layout">
@@ -1870,11 +1870,11 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
           <div class="peq-topline"><strong>PARAMETRIC BANDS</strong><label class="peq-active"><input id="peqEnabled" type="checkbox" checked> Active</label></div>
           <div class="peq-band-buttons" id="peqBandButtons"></div>
           <div class="peq-control"><label for="peqType">Filter Type</label><output>TYPE</output><select id="peqType"><option>Bell</option><option>Low Shelf</option><option>High Shelf</option></select></div>
-          <div class="peq-control"><label for="peqFreq">Frequency</label><output id="peqFreqValue">87.7 Hz</output><input id="peqFreq" type="range" min="20" max="20000" step="0.1" value="87.7"></div>
+          <div class="peq-control"><label for="peqFreq">Frequency</label><output id="peqFreqValue">87.7 Hz</output><input id="peqFreq" type="range" min="0" max="1000" step="1" value="214"></div>
           <div class="peq-control"><label for="peqQ">Q / Bandwidth</label><output id="peqQValue">1.00</output><input id="peqQ" type="range" min="0.3" max="10" step="0.05" value="1"></div>
-          <div class="peq-control"><label for="peqGain">Gain</label><output id="peqGainValue">0.0 dB</output><input id="peqGain" type="range" min="-18" max="18" step="0.1" value="0"></div>
+          <div class="peq-control"><label for="peqGain">Gain</label><output id="peqGainValue">0.0 dB</output><input id="peqGain" type="range" min="-15" max="15" step="0.1" value="0"></div>
           <button class="mini-btn" id="peqReset" type="button">รีเซ็ตแบนด์นี้</button>
-          <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • การประมวลผลบน Android จะส่งเส้นโค้ง PEQ ไปยัง DSP 31 จุดของเครื่อง</div>
+          <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP จะสุ่มเส้นโค้ง RBJ ลง EQ 31 จุดของเครื่อง</div>
         </div>
       </div>
     </section>
