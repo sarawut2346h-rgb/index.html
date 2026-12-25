@@ -2085,6 +2085,12 @@
   Object.assign(APP_I18N, {" dB • กลาง ":[" dB • Mid "," dB • 中音 "," dB • ミッド "," dB • 중음 "]," dB • แหลม ":[" dB • Treble "," dB • 高音 "," dB • トレブル "," dB • 고음 "]," dB (เป็นค่าคร่าว ๆ)":[" dB (approximate)"," dB（近似值）"," dB（概算）"," dB (근사값)"]," Hz • 10 วินาที":[" Hz • 10 seconds"," Hz • 10 秒"," Hz • 10秒"," Hz • 10초"]," • Output ":[" • Output "," • 输出 "," • 出力 "," • 출력 "]," • ID ":[" • ID "," • ID "," • ID "," • ID "],"วินาที":["seconds","秒","秒","초"],"กำลังไล่ความถี่ 35 Hz–":["Sweeping 35 Hz–","正在扫描 35 Hz–","35 Hz～をスイープ中","35Hz~ 스윕 중"]});
   Object.assign(APP_I18N, {"ไม่พบ Native DSP Plugin ใน APK นี้":["Native DSP plugin not found in this APK","此 APK 中未找到原生 DSP 插件","このAPKにネイティブDSPプラグインがありません","이 APK에서 네이티브 DSP 플러그인을 찾을 수 없습니다"],"กำลังวิเคราะห์เสียงภายในเครื่อง":["Analyzing internal audio","正在分析内部音频","内部音声を解析中","내부 오디오 분석 중"],"ไม่พบ Media Session ที่ควบคุมได้":["No controllable Media Session found","未找到可控制的 Media Session","操作可能なMedia Sessionが見つかりません","제어 가능한 Media Session을 찾을 수 없습니다"],"คำสั่งควบคุมสื่อไม่ถูกต้อง":["Invalid media control command","媒体控制命令无效","メディア操作コマンドが無効です","잘못된 미디어 제어 명령"],"แอปต้นทางอาจไม่รองรับคำสั่งนี้":["The source app may not support this command","源应用可能不支持此命令","ソースアプリはこのコマンドに対応していない可能性があります","원본 앱이 이 명령을 지원하지 않을 수 있습니다"],"เปิดหน้าสิทธิ์การแจ้งเตือนไม่สำเร็จ: ":["Could not open notification permission settings: ","无法打开通知权限设置：","通知権限設定を開けませんでした：","알림 권한 설정을 열 수 없습니다: "],"การจับเสียงจากแอปอื่นต้องใช้ Android 10 ขึ้นไป":["Capturing audio from other apps requires Android 10 or later","捕获其他应用的音频需要 Android 10 或更高版本","他のアプリの音声をキャプチャするにはAndroid 10以降が必要です","다른 앱의 오디오를 캡처하려면 Android 10 이상이 필요합니다"],"ยังไม่ได้รับสิทธิ์ RECORD_AUDIO สำหรับจับเสียงจากแอปอื่น":["RECORD_AUDIO permission has not been granted to capture audio from other apps","尚未获得捕获其他应用音频所需的 RECORD_AUDIO 权限","他のアプリの音声キャプチャに必要なRECORD_AUDIO権限がありません","다른 앱의 오디오 캡처를 위한 RECORD_AUDIO 권한이 없습니다"],"เปิดหน้าขออนุญาตจับเสียงไม่ได้: ":["Could not open audio capture permission screen: ","无法打开音频捕获权限页面：","音声キャプチャ許可画面を開けませんでした：","오디오 캡처 권한 화면을 열 수 없습니다: "],"ไม่ได้รับอนุญาตให้จับเสียงภายในเครื่อง":["Permission to capture internal audio was not granted","未获准捕获内部音频","内部音声キャプチャが許可されていません","내부 오디오 캡처 권한이 허용되지 않았습니다"],"เริ่มระบบจับเสียงไม่ได้: ":["Could not start audio capture: ","无法启动音频捕获：","音声キャプチャを開始できません：","오디오 캡처를 시작할 수 없습니다: "],"อุปกรณ์ไม่รองรับ Output Mix Visualizer":["Device does not support Output Mix Visualizer","设备不支持 Output Mix Visualizer","デバイスはOutput Mix Visualizerに対応していません","장치가 Output Mix Visualizer를 지원하지 않습니다"],"ตั้งค่าขนาด FFT ไม่สำเร็จ (":["Could not set FFT size (","无法设置 FFT 大小（","FFTサイズを設定できませんでした（","FFT 크기를 설정하지 못했습니다 ("],"เริ่มอ่าน FFT ไม่สำเร็จ (":["Could not start FFT reading (","无法开始读取 FFT（","FFT読み取りを開始できませんでした（","FFT 읽기를 시작하지 못했습니다 ("],"เปิด Output Mix Visualizer ไม่สำเร็จ (":["Could not start Output Mix Visualizer (","无法启动 Output Mix Visualizer（","Output Mix Visualizerを開始できませんでした（","Output Mix Visualizer를 시작하지 못했습니다 ("],"เครื่องไม่อนุญาตให้อ่านเสียงรวมโดยไม่จับคู่แอป: ":["The device does not allow reading the output mix without matching an app: ","设备不允许在不匹配应用的情况下读取输出混音：","デバイスはアプリを指定せずに出力ミックスを読み取ることを許可していません：","장치가 앱을 지정하지 않고 출력 믹스를 읽는 것을 허용하지 않습니다: "],"ไม่สามารถใช้ DSP ได้: ":["DSP unavailable: ","无法使用 DSP：","DSPを使用できません：","DSP를 사용할 수 없습니다: "],"ลำโพงมือถือ":["Phone speaker","手机扬声器","スマートフォンのスピーカー","휴대폰 스피커"],"ไม่พบอุปกรณ์เสียงภายนอก":["No external audio device found","未找到外部音频设备","外部オーディオ機器が見つかりません","외부 오디오 장치를 찾을 수 없음"],"อุปกรณ์ Bluetooth":["Bluetooth device","蓝牙设备","Bluetooth機器","Bluetooth 장치"],"อุปกรณ์ USB":["USB device","USB 设备","USB機器","USB 장치"],"หูฟังแบบสาย":["Wired headphones","有线耳机","有線ヘッドホン","유선 헤드폰"],"เชื่อมต่อ Bluetooth":["Connect Bluetooth","连接蓝牙","Bluetoothを接続","Bluetooth 연결"],"ตรวจพบเอาต์พุต Bluetooth":["Bluetooth output detected","检测到蓝牙输出","Bluetooth出力を検出","Bluetooth 출력 감지됨"],"อุปกรณ์ USB Audio":["USB audio device","USB 音频设备","USBオーディオ機器","USB 오디오 장치"],"ตรวจพบเอาต์พุต USB":["USB output detected","检测到 USB 输出","USB出力を検出","USB 출력 감지됨"],"หูฟัง / เอาต์พุตแบบสาย":["Headphones / wired output","耳机 / 有线输出","ヘッドホン / 有線出力","헤드폰 / 유선 출력"],"ตรวจพบเอาต์พุตแบบสาย":["Wired output detected","检测到有线输出","有線出力を検出","유선 출력 감지됨"],"เอาต์พุต HDMI":["HDMI output","HDMI 输出","HDMI出力","HDMI 출력"],"ตรวจพบเอาต์พุต HDMI":["HDMI output detected","检测到 HDMI 输出","HDMI出力を検出","HDMI 출력 감지됨"],"อ่านสถานะอุปกรณ์เสียงไม่ได้":["Could not read audio device status","无法读取音频设备状态","オーディオ機器の状態を読み取れません","오디오 장치 상태를 읽을 수 없습니다"],"ลองเปิดแอปใหม่":["Try reopening the app","请尝试重新打开应用","アプリを再起動してください","앱을 다시 실행해 보세요"],"ยังไม่ได้รับอนุญาตสิทธิ์ Bluetooth":["Bluetooth permission has not been granted","尚未获得蓝牙权限","Bluetoothの許可がありません","Bluetooth 권한이 허용되지 않았습니다"],"Bluetooth ปิดอยู่หรืออุปกรณ์ไม่รองรับ":["Bluetooth is off or the device is not supported","蓝牙已关闭或设备不受支持","Bluetoothがオフか、デバイスが対応していません","Bluetooth가 꺼져 있거나 장치가 지원되지 않습니다"],"อ่านจากข้อมูลแบตเตอรี่ที่ Bluetooth รายงาน":["Read from battery information reported by Bluetooth","读取蓝牙报告的电池信息","Bluetoothが報告したバッテリー情報から読み取り","Bluetooth가 보고한 배터리 정보에서 읽음"],"อ่านระดับแบตเตอรี่จาก Android Bluetooth API":["Read battery level from the Android Bluetooth API","通过 Android Bluetooth API 读取电量","Android Bluetooth APIからバッテリー残量を読み取り","Android Bluetooth API에서 배터리 잔량 읽기"],"อุปกรณ์ไม่รายงาน / Android อ่านไม่ได้":["Device does not report / Android cannot read","设备未报告 / Android 无法读取","デバイスが報告しない / Androidで読み取れない","장치가 보고하지 않음 / Android에서 읽을 수 없음"],"อุปกรณ์เชื่อมต่อแล้ว แต่ไม่รายงานเปอร์เซ็นต์แบตเตอรี่ผ่าน Android":["Device connected, but does not report battery percentage to Android","设备已连接，但未向 Android 报告电池百分比","デバイスは接続済みですが、Androidにバッテリー残量を報告していません","장치는 연결되었지만 Android에 배터리 백분율을 보고하지 않습니다"],"ไม่พบข้อมูลแบตเตอรี่":["No battery information","无电池信息","バッテリー情報なし","배터리 정보 없음"],"ยังไม่พบหูฟังหรือลำโพง Bluetooth ที่เชื่อมต่อ":["No connected Bluetooth headphones or speaker found","未找到已连接的蓝牙耳机或扬声器","接続されたBluetoothヘッドホンまたはスピーカーが見つかりません","연결된 Bluetooth 헤드폰 또는 스피커를 찾을 수 없습니다"],"Android ไม่สามารถจับคู่ข้อมูลแบตเตอรี่กับอุปกรณ์นี้ได้":["Android cannot match battery information to this device","Android 无法将电池信息与此设备匹配","Androidはこのデバイスのバッテリー情報を照合できません","Android가 이 장치의 배터리 정보를 일치시킬 수 없습니다"],"อ่านข้อมูลแบตเตอรี่ Bluetooth ไม่สำเร็จ":["Could not read Bluetooth battery information","无法读取蓝牙电池信息","Bluetoothバッテリー情報を読み取れませんでした","Bluetooth 배터리 정보를 읽을 수 없습니다"],"อ่านระดับเสียงอุปกรณ์ไม่ได้: ":["Could not read device volume: ","无法读取设备音量：","デバイス音量を読み取れません：","장치 음량을 읽을 수 없습니다: "],"อุปกรณ์นี้ล็อกระดับเสียงไว้โดยระบบ":["The system has locked this device's volume","系统已锁定此设备的音量","このデバイスの音量はシステムによってロックされています","시스템이 이 장치의 음량을 잠갔습니다"],"ปรับระดับเสียงแล้ว":["Volume adjusted","音量已调整","音量を調整しました","음량 조정됨"],"ระบบปรับระดับเสียงเป็นขั้นตามระดับที่อุปกรณ์รองรับ":["Volume is adjusted in steps supported by the device","音量按设备支持的级别分步调整","音量はデバイスが対応する段階で調整されます","음량은 장치가 지원하는 단계별로 조정됩니다"],"ปรับระดับเสียงอุปกรณ์ไม่ได้: ":["Could not adjust device volume: ","无法调整设备音量：","デバイス音量を調整できません：","장치 음량을 조정할 수 없습니다: "]});
   const APP_LANG_INDEX = {th:0,en:1,zh:2,ja:3,ko:4};
+  function appLocalized(entry, source) {
+    if (!entry) return source || "";
+    const index = APP_LANG_INDEX[appLanguage];
+    if (entry.length === 4) return index === 0 ? (source || "") : (entry[index - 1] || source || "");
+    return entry[index] || entry[0] || source || "";
+  }
   let appLanguage = "th";
   const appOriginalText = new WeakMap();
   function translateAppTextNode(node) {
@@ -2094,19 +2100,19 @@
     const source = prior && current === prior.last ? prior.source : current;
     const trimmed = source.trim();
     let entry = APP_I18N[trimmed], translated = "";
-    if (entry) translated = entry[APP_LANG_INDEX[appLanguage]] || entry[0];
+    if (entry) translated = appLocalized(entry, trimmed);
     else {
       const prefix = Object.keys(APP_I18N).filter(key => (key.endsWith(" ") || key.endsWith("–")) && trimmed.startsWith(key)).sort((x,y)=>y.length-x.length)[0];
       if (prefix) {
         entry = APP_I18N[prefix];
-        translated = (entry[APP_LANG_INDEX[appLanguage]] || entry[0]) + trimmed.slice(prefix.length);
+        translated = appLocalized(entry, prefix) + trimmed.slice(prefix.length);
       }
     }
     if (!entry) { appOriginalText.set(node, {source, last:current}); return; }
     const leading = source.match(/^\s*/)?.[0] || "";
     const trailing = source.match(/\s*$/)?.[0] || "";
     for (const fragment of Object.keys(APP_I18N).filter(key => key.startsWith(" ") || key.startsWith(" •") || key.startsWith(" |"))) {
-      if (translated.includes(fragment)) { const part = APP_I18N[fragment]; translated = translated.split(fragment).join(part[APP_LANG_INDEX[appLanguage]] || part[0]); }
+      if (translated.includes(fragment)) { const part = APP_I18N[fragment]; translated = translated.split(fragment).join(appLocalized(part, fragment)); }
     }
     const next = leading + translated + trailing;
     appOriginalText.set(node, {source, last:next});
@@ -2118,7 +2124,7 @@
     document.querySelectorAll("#languageSettingsCard [data-i18n]").forEach(el => {
       const key = el.dataset.i18n;
       const entry = APP_I18N[key];
-      if (entry) el.textContent = entry[APP_LANG_INDEX[appLanguage]] || entry[0];
+      if (entry) el.textContent = appLocalized(entry, source);
     });
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
@@ -2129,7 +2135,7 @@
         if (original && !el.hasAttribute("data-i18n-"+attr)) el.setAttribute("data-i18n-"+attr, original);
         const source = el.getAttribute("data-i18n-"+attr);
         const entry = APP_I18N[source];
-        if (entry) el.setAttribute(attr, entry[APP_LANG_INDEX[appLanguage]] || entry[0]);
+        if (entry) el.setAttribute(attr, appLocalized(entry, key));
       });
     });
     const select = $("appLanguageSelect");
