@@ -2005,7 +2005,127 @@
     document.addEventListener("visibilitychange",()=>{if(document.hidden){stopSpeakerAnalyzer();stopAnalyzerTones();stopAdvancedMeasurement();}});
   }
 
+
+  // App-wide language layer. Original Thai text remains the translation key,
+  // so changing languages never changes DSP/audio state or stored EQ values.
+  const APP_LANG_KEY = "thanadon-app-language";
+  const APP_I18N = {
+    languageTitle:["ภาษาแอป","App language","应用语言","アプリの言語","앱 언어"],
+    languageHint:["เลือกภาษาที่ต้องการใช้ในทุกหน้าของแอป","Choose the language used throughout the app","选择整个应用使用的语言","アプリ全体で使用する言語を選択","앱 전체에서 사용할 언어 선택"],
+    "ธีมและตั้งค่า":["ธีมและตั้งค่า","Themes & Settings","主题与设置","テーマと設定","테마 및 설정"],
+    "EQ หลัก":["EQ หลัก","Main EQ","主均衡器","メインEQ","메인 EQ"],
+    "เครื่องมือเสียง":["เครื่องมือเสียง","Audio Tools","音频工具","オーディオツール","오디오 도구"],
+    "ปัดซ้ายหรือขวาเพื่อเปลี่ยนหน้า":["ปัดซ้ายหรือขวาเพื่อเปลี่ยนหน้า","Swipe left or right to change pages","左右滑动切换页面","左右にスワイプしてページを切り替え","좌우로 스와이프하여 페이지 전환"],
+    "โหมดแบนด์ความถี่":["โหมดแบนด์ความถี่","Frequency band mode","频段模式","周波数バンドモード","주파수 밴드 모드"],
+    "พรีเซ็ตแนวเพลง (13 แนว)":["พรีเซ็ตแนวเพลง (13 แนว)","Music presets (13 styles)","音乐预设（13种风格）","音楽プリセット（13種類）","음악 프리셋 (13가지)"],
+    "บันทึกค่ากำหนดเอง":["บันทึกค่ากำหนดเอง","Save custom settings","保存自定义设置","カスタム設定を保存","사용자 설정 저장"],
+    "รีเซ็ตทุกแบนด์ (0 dB)":["รีเซ็ตทุกแบนด์ (0 dB)","Reset all bands (0 dB)","重置所有频段（0 dB）","全バンドをリセット（0 dB）","모든 밴드 초기화 (0 dB)"],
+    "ปรับ EQ ตามย่านความถี่":["ปรับ EQ ตามย่านความถี่","Adjust EQ by frequency band","按频段调整均衡器","周波数帯域ごとにEQを調整","주파수 대역별 EQ 조정"],
+    "คลื่นเสียงเพลงแบบเรียลไทม์":["คลื่นเสียงเพลงแบบเรียลไทม์","Real-time music spectrum","实时音乐频谱","リアルタイム音楽スペクトラム","실시간 음악 스펙트럼"],
+    "ตามทุกย่านเสียง":["ตามทุกย่านเสียง","All frequency bands","所有频段","全周波数帯域","모든 주파수 대역"],
+    "เบสเท่านั้น":["เบสเท่านั้น","Bass only","仅低音","低音のみ","저음만"],
+    "ซ่อนคลื่นเสียง":["ซ่อนคลื่นเสียง","Hide spectrum","隐藏频谱","スペクトラムを非表示","스펙트럼 숨기기"],
+    "ความไวคลื่นเสียง":["ความไวคลื่นเสียง","Spectrum sensitivity","频谱灵敏度","スペクトラム感度","스펙트럼 감도"],
+    "เริ่มจับเสียงภายใน":["เริ่มจับเสียงภายใน","Start internal audio capture","开始内部音频捕获","内部音声キャプチャを開始","내부 오디오 캡처 시작"],
+    "หยุดจับเสียงภายใน":["หยุดจับเสียงภายใน","Stop internal audio capture","停止内部音频捕获","内部音声キャプチャを停止","내부 오디오 캡처 중지"],
+    "ตรวจสอบลำโพงมือถือ, Bluetooth และอุปกรณ์ภายนอก":["ตรวจสอบลำโพงมือถือ, Bluetooth และอุปกรณ์ภายนอก","Check phone speakers, Bluetooth and external devices","检查手机扬声器、蓝牙和外部设备","スマートフォンのスピーカー、Bluetooth、外部機器を確認","휴대폰 스피커, Bluetooth 및 외부 장치 확인"],
+    "เปิดไมโครโฟน":["เปิดไมโครโฟน","Enable microphone","启用麦克风","マイクをオン","마이크 켜기"],
+    "ปิดไมโครโฟน":["ปิดไมโครโฟน","Disable microphone","关闭麦克风","マイクをオフ","마이크 끄기"],
+    "ปิดอยู่":["ปิดอยู่","Off","已关闭","オフ","꺼짐"],
+    "รีเซ็ต Peak":["รีเซ็ต Peak","Reset peak","重置峰值","ピークをリセット","피크 초기화"],
+    "ระดับ Peak":["ระดับ Peak","Peak level","峰值电平","ピークレベル","피크 레벨"],
+    "เพิ่มเสียงเบส (Bass Boost)":["เพิ่มเสียงเบส (Bass Boost)","Bass boost","低音增强","低音ブースト","저음 부스트"],
+    "เพิ่มเสียงกลาง (Mid Boost)":["เพิ่มเสียงกลาง (Mid Boost)","Mid boost","中音增强","ミッドブースト","중음 부스트"],
+    "เพิ่มเสียงแหลม (Treble Boost)":["เพิ่มเสียงแหลม (Treble Boost)","Treble boost","高音增强","高音ブースト","고음 부스트"],
+    "พรีแอมป์ (Preamp)":["พรีแอมป์ (Preamp)","Preamp","前置放大","プリアンプ","프리앰프"],
+    "เกนหลัก (Master Gain)":["เกนหลัก (Master Gain)","Master gain","主增益","マスターゲイン","마스터 게인"],
+    "สมดุลเสียงซ้าย - ขวา (L / R Balance)":["สมดุลเสียงซ้าย - ขวา (L / R Balance)","Left / right balance","左右声道平衡","左右バランス","좌우 밸런스"],
+    "สถานะการปรับเสียง (Live Adjustment Status)":["สถานะการปรับเสียง (Live Adjustment Status)","Live adjustment status","实时调节状态","リアルタイム調整ステータス","실시간 조정 상태"],
+    "กดเพื่อแสดงสถานะ":["กดเพื่อแสดงสถานะ","Tap to show status","点击显示状态","タップして状態を表示","눌러서 상태 보기"],
+    "ค่าความถี่ EQ ทุกย่าน":["ค่าความถี่ EQ ทุกย่าน","EQ frequency values","各频段 EQ 频率值","全EQ周波数の値","전체 EQ 주파수 값"],
+    "ค่าปรับเสียงอื่น ๆ":["ค่าปรับเสียงอื่น ๆ","Other audio settings","其他音频设置","その他のオーディオ設定","기타 오디오 설정"],
+    "เริ่มเสียงทดสอบ (60 Hz)":["เริ่มเสียงทดสอบ (60 Hz)","Start test tone (60 Hz)","开始测试音（60 Hz）","テスト音を開始（60 Hz）","테스트 톤 시작 (60 Hz)"],
+    "หยุดเสียงทดสอบ":["หยุดเสียงทดสอบ","Stop test tone","停止测试音","テスト音を停止","테스트 톤 중지"],
+    "เริ่มวิเคราะห์ด้วยไมค์":["เริ่มวิเคราะห์ด้วยไมค์","Start microphone analysis","开始麦克风分析","マイク分析を開始","마이크 분석 시작"],
+    "หยุดวิเคราะห์":["หยุดวิเคราะห์","Stop analysis","停止分析","分析を停止","분석 중지"],
+    "ทดสอบซ้าย":["ทดสอบซ้าย","Test left","测试左声道","左チャンネルをテスト","왼쪽 테스트"],
+    "ทดสอบขวา":["ทดสอบขวา","Test right","测试右声道","右チャンネルをテスト","오른쪽 테스트"],
+    "หยุดเสียง":["หยุดเสียง","Stop sound","停止声音","音声を停止","소리 중지"],
+    "เริ่มวิเคราะห์ Frequency Response":["เริ่มวิเคราะห์ Frequency Response","Start frequency response analysis","开始频率响应分析","周波数特性分析を開始","주파수 응답 분석 시작"],
+    "เริ่มวัด THD โดยประมาณ":["เริ่มวัด THD โดยประมาณ","Start estimated THD measurement","开始估算 THD 测量","THD推定測定を開始","THD 추정 측정 시작"],
+    "หยุดการวิเคราะห์":["หยุดการวิเคราะห์","Stop analysis","停止分析","分析を停止","분석 중지"],
+    "เลือกสีธีม":["เลือกสีธีม","Choose theme color","选择主题颜色","テーマカラーを選択","테마 색상 선택"],
+    "มืด":["มืด","Dark","深色","ダーク","다크"],
+    "สว่าง":["สว่าง","Light","浅色","ライト","라이트"],
+    "ปกติ":["ปกติ","Normal","标准","通常","일반"],
+    "กระจกใส":["กระจกใส","Glass","玻璃","ガラス","글래스"],
+    "แสดงสีธีม":["แสดงสีธีม","Show themes","显示主题","テーマを表示","테마 표시"],
+    "ซ่อนสีธีม":["ซ่อนสีธีม","Hide themes","隐藏主题","テーマを非表示","테마 숨기기"],
+    "โหมดสีพิเศษ • ไฟวิ่งตามจังหวะเพลง":["โหมดสีพิเศษ • ไฟวิ่งตามจังหวะเพลง","Special lighting • Music-reactive effects","特殊灯光 • 随音乐律动","特殊ライト • 音楽連動エフェクト","특수 조명 • 음악 반응 효과"],
+    "แสงตอบสนองตามเสียงเพลงแบบเรียลไทม์":["แสงตอบสนองตามเสียงเพลงแบบเรียลไทม์","Lights react to music in real time","灯光实时响应音乐","音楽にリアルタイムで反応するライト","음악에 실시간으로 반응하는 조명"],
+    "ปิดไฟ":["ปิดไฟ","Lights off","关闭灯光","ライトをオフ","조명 끄기"],
+    "จับเสียงภายใน":["จับเสียงภายใน","Capture internal audio","捕获内部音频","内部音声をキャプチャ","내부 오디오 캡처"],
+    "หยุดจับเสียง":["หยุดจับเสียง","Stop capture","停止捕获","キャプチャを停止","캡처 중지"],
+    "ขนาด / ความหนาของไฟ":["ขนาด / ความหนาของไฟ","Light size / thickness","灯光大小 / 粗细","ライトのサイズ / 太さ","조명 크기 / 두께"],
+    "ความเร็วไฟวิ่ง":["ความเร็วไฟวิ่ง","Light speed","灯光速度","ライト速度","조명 속도"],
+    "ความแรงไฟกระพริบ":["ความแรงไฟกระพริบ","Flash intensity","闪光强度","フラッシュ強度","플래시 강도"],
+    "ความถี่การกระพริบ":["ความถี่การกระพริบ","Flash frequency","闪烁频率","点滅周波数","깜박임 주파수"],
+    "ผู้พัฒนา / ผู้ดูแลระบบ (Admin)":["ผู้พัฒนา / ผู้ดูแลระบบ (Admin)","Developer / Admin","开发者 / 管理员","開発者 / 管理者","개발자 / 관리자"],
+    "ช่องทางติดต่อและติดตาม":["ช่องทางติดต่อและติดตาม","Contact and follow","联系与关注","連絡先・フォロー","연락 및 팔로우"],
+    "เปิด Instagram ผู้ดูแลระบบ":["เปิด Instagram ผู้ดูแลระบบ","Open admin Instagram","打开管理员 Instagram","管理者のInstagramを開く","관리자 Instagram 열기"],
+    "เพิ่มเพื่อนผ่าน LINE":["เพิ่มเพื่อนผ่าน LINE","Add on LINE","通过 LINE 添加好友","LINEで友だち追加","LINE 친구 추가"],
+    "เปิด Facebook ผู้ดูแลระบบ":["เปิด Facebook ผู้ดูแลระบบ","Open admin Facebook","打开管理员 Facebook","管理者のFacebookを開く","관리자 Facebook 열기"]
+  };
+  const APP_LANG_INDEX = {th:0,en:1,zh:2,ja:3,ko:4};
+  let appLanguage = "th";
+  const appOriginalText = new WeakMap();
+  function translateAppTextNode(node) {
+    if (!node || node.nodeType !== 3) return;
+    const raw = appOriginalText.has(node) ? appOriginalText.get(node) : node.nodeValue;
+    if (!appOriginalText.has(node)) appOriginalText.set(node, raw);
+    const trimmed = raw.trim();
+    const entry = APP_I18N[trimmed];
+    if (!entry) return;
+    const translated = entry[APP_LANG_INDEX[appLanguage]] || entry[0];
+    const leading = raw.match(/^\s*/)?.[0] || "";
+    const trailing = raw.match(/\s*$/)?.[0] || "";
+    const next = leading + translated + trailing;
+    if (node.nodeValue !== next) node.nodeValue = next;
+  }
+  function applyAppLanguage(lang, persist = true) {
+    appLanguage = APP_LANG_INDEX[lang] == null ? "th" : lang;
+    document.documentElement.lang = appLanguage;
+    document.querySelectorAll("#languageSettingsCard [data-i18n]").forEach(el => {
+      const key = el.dataset.i18n;
+      const entry = APP_I18N[key];
+      if (entry) el.textContent = entry[APP_LANG_INDEX[appLanguage]] || entry[0];
+    });
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) translateAppTextNode(node);
+    document.querySelectorAll("[placeholder],[title],[aria-label]").forEach(el => {
+      ["placeholder","title","aria-label"].forEach(attr => {
+        const original = el.getAttribute("data-i18n-"+attr) || el.getAttribute(attr);
+        if (original && !el.hasAttribute("data-i18n-"+attr)) el.setAttribute("data-i18n-"+attr, original);
+        const source = el.getAttribute("data-i18n-"+attr);
+        const entry = APP_I18N[source];
+        if (entry) el.setAttribute(attr, entry[APP_LANG_INDEX[appLanguage]] || entry[0]);
+      });
+    });
+    const select = $("appLanguageSelect");
+    if (select && select.value !== appLanguage) select.value = appLanguage;
+    if (persist) { try { localStorage.setItem(APP_LANG_KEY, appLanguage); } catch (_) {} }
+  }
+  function setupAppLanguage() {
+    let saved = "th";
+    try { saved = localStorage.getItem(APP_LANG_KEY) || "th"; } catch (_) {}
+    const select = $("appLanguageSelect");
+    if (select) select.addEventListener("change", () => applyAppLanguage(select.value));
+    applyAppLanguage(saved, false);
+  }
+
   function init() {
+    setupAppLanguage();
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
