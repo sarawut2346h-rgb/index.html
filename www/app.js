@@ -2124,7 +2124,7 @@
     document.querySelectorAll("#languageSettingsCard [data-i18n]").forEach(el => {
       const key = el.dataset.i18n;
       const entry = APP_I18N[key];
-      if (entry) el.textContent = appLocalized(entry, source);
+      if (entry) el.textContent = appLocalized(entry, key);
     });
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
@@ -2135,7 +2135,7 @@
         if (original && !el.hasAttribute("data-i18n-"+attr)) el.setAttribute("data-i18n-"+attr, original);
         const source = el.getAttribute("data-i18n-"+attr);
         const entry = APP_I18N[source];
-        if (entry) el.setAttribute(attr, appLocalized(entry, key));
+        if (entry) el.setAttribute(attr, appLocalized(entry, source));
       });
     });
     const select = $("appLanguageSelect");
