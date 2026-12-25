@@ -615,6 +615,11 @@
         const meter = document.createElement("span");
         meter.className = "eq-console-spectrum-meter";
         meter.setAttribute("aria-hidden","true");
+        for(let segmentIndex=0;segmentIndex<14;segmentIndex++){
+          const segment=document.createElement("i");
+          segment.className="eq-console-spectrum-segment";
+          meter.appendChild(segment);
+        }
         const zero = document.createElement("span");
         zero.className = "eq-console-zero";
         const slider = document.createElement("input");
@@ -979,12 +984,24 @@
       if(!meter)return;
       const freq=Number(cell.dataset.eqFrequency)||20;
       const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
-      const index=source.length?Math.max(0,Math.min(source.length-1,Math.round(position*(source.length-1)))):0;
-      const raw=active?Math.max(0,Math.min(100,(Number(source[index])||0)*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
-      const level=raw<1?0:Math.max(4,Math.min(100,raw));
-      meter.style.height=level+"%";
-      meter.style.setProperty("--meter-color",eqSpectrumColor(position));
-      meter.classList.toggle("is-active",active&&level>1);
+      const center=source.length?Math.round(position*(source.length-1)):0;
+      let energy=0,total=0;
+      for(let offset=-1;offset<=1;offset++){
+        const index=Math.max(0,Math.min(source.length-1,center+offset));
+        const weight=offset===0?2:1;
+        energy+=(Number(source[index])||0)*weight;total+=weight;
+      }
+      const raw=active&&total?Math.max(0,Math.min(100,(energy/total)*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
+      const normalized=raw<1?0:Math.min(100,raw);
+      const lit=Math.max(0,Math.min(14,Math.ceil(normalized/100*14)));
+      const segments=meter.children;
+      for(let i=0;i<segments.length;i++){
+        const on=i<lit;
+        segments[i].classList.toggle("is-lit",on);
+      }
+      meter.dataset.level=String(lit);
+      meter.classList.toggle("is-active",active&&lit>0);
+      meter.setAttribute("aria-label",active?"ระดับเสียง "+freq+" Hz: "+lit+" จาก 14":"ไม่มีสัญญาณเสียง");
     });
     document.querySelector(".eq-console")?.classList.toggle("has-signal",active);
   }
