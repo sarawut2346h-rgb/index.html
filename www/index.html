@@ -1888,6 +1888,10 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
 
     #nowPlayingCard .np-pause-icon{display:inline-block;width:15px;height:19px;box-sizing:border-box;border-left:4px solid #fff;border-right:4px solid #fff;vertical-align:middle;}
+
+    #nowPlayingCard .now-playing-display-toggle{display:inline-flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;flex:0 0 auto;white-space:nowrap}
+    #nowPlayingCard .now-playing-display-toggle .toggle-switch{position:relative;display:inline-block;flex:0 0 46px;width:46px;height:26px;min-width:46px;margin:0}
+    #nowPlayingCard .now-playing-display-toggle .section-note{display:inline-block;position:static;line-height:1.4;white-space:nowrap;margin:0}
 </style>
 </head>
 <body data-theme="flame">
@@ -1944,11 +1948,13 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <button class="mini-btn" id="nowPlayingNextBtn" type="button" aria-label="เพลงถัดไป" title="เพลงถัดไป">⏭</button>
       </div>
       <div class="now-playing-controls">
-        <label class="toggle-switch" style="display:flex;align-items:center;gap:9px;">
-          <input type="checkbox" id="nowPlayingToggle" checked />
-          <span class="toggle-slider"></span>
+        <div class="now-playing-display-toggle">
+          <label class="toggle-switch" aria-label="เปิดหรือปิดการแสดงข้อมูลเพลง">
+            <input type="checkbox" id="nowPlayingToggle" checked />
+            <span class="toggle-slider"></span>
+          </label>
           <span class="section-note">แสดงข้อมูลเพลง</span>
-        </label>
+        </div>
         <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตอ่านข้อมูลเพลง</button>
       </div>
     </section>
