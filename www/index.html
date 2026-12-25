@@ -1672,7 +1672,27 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
   }
 }
 
-</style>
+
+    /* Professional four-band parametric EQ */
+    .peq-layout{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:14px;align-items:stretch}
+    .peq-graph-wrap{min-width:0;background:#090e16;border:1px solid rgba(130,155,180,.2);border-radius:13px;overflow:hidden}
+    #peqGraph{display:block;width:100%;height:300px;touch-action:none;cursor:crosshair}
+    .peq-side{background:linear-gradient(160deg,rgba(35,48,61,.82),rgba(8,14,23,.98));border:1px solid rgba(80,210,185,.28);border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .peq-band-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+    .peq-band-btn{min-height:42px;border:1px solid rgba(130,155,180,.25);border-radius:9px;background:rgba(255,255,255,.035);color:#dce7f0;font-weight:800}
+    .peq-band-btn.active{border:2px solid #4dd9bc;color:#6ff2d2;background:rgba(37,211,174,.13);box-shadow:0 0 14px rgba(37,211,174,.18)}
+    .peq-band-btn.is-off{opacity:.45}
+    .peq-control{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center}
+    .peq-control label{font-size:.78rem;color:#cbd5e1;font-weight:700}
+    .peq-control output{font-size:.82rem;color:#5fe4c5;font-weight:800;font-variant-numeric:tabular-nums}
+    .peq-control input,.peq-control select{grid-column:1/-1;width:100%}
+    .peq-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .peq-active{font-size:.72rem;color:#62e4c4;font-weight:800}
+    .peq-footnote{font-size:.72rem;color:var(--text-secondary);line-height:1.45}
+    @media(max-width:760px){.peq-layout{grid-template-columns:1fr}.peq-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.peq-band-buttons,.peq-topline,.peq-footnote{grid-column:1/-1}#peqGraph{height:240px}}
+    @media(max-width:420px){.peq-side{grid-template-columns:1fr}}
+
+  </style>
 </head>
 <body data-theme="flame">
   <div class="app-shell">
@@ -1776,6 +1796,29 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       <div class="bands-scroll" id="bandsContainer"></div>
     </section>
 
+
+
+    <section class="glass-card" id="parametricEqCard">
+      <div class="section-head">
+        <div><div class="section-title">Professional Parametric EQ • 4 Bands</div><div class="section-note">ปรับ Frequency, Q และ Gain แยกแต่ละแบนด์ พร้อมกราฟตอบสนองความถี่</div></div>
+        <span class="peq-active" id="peqActiveLabel">เปิดใช้งาน</span>
+      </div>
+      <div class="peq-layout">
+        <div class="peq-graph-wrap">
+          <canvas id="peqGraph" aria-label="กราฟ Parametric EQ 20 Hz ถึง 20 kHz"></canvas>
+        </div>
+        <div class="peq-side">
+          <div class="peq-topline"><strong>PARAMETRIC BANDS</strong><label class="peq-active"><input id="peqEnabled" type="checkbox" checked> Active</label></div>
+          <div class="peq-band-buttons" id="peqBandButtons"></div>
+          <div class="peq-control"><label for="peqType">Filter Type</label><output>TYPE</output><select id="peqType"><option>Bell</option><option>Low Shelf</option><option>High Shelf</option></select></div>
+          <div class="peq-control"><label for="peqFreq">Frequency</label><output id="peqFreqValue">87.7 Hz</output><input id="peqFreq" type="range" min="20" max="20000" step="0.1" value="87.7"></div>
+          <div class="peq-control"><label for="peqQ">Q / Bandwidth</label><output id="peqQValue">1.00</output><input id="peqQ" type="range" min="0.3" max="10" step="0.05" value="1"></div>
+          <div class="peq-control"><label for="peqGain">Gain</label><output id="peqGainValue">0.0 dB</output><input id="peqGain" type="range" min="-18" max="18" step="0.1" value="0"></div>
+          <button class="mini-btn" id="peqReset" type="button">รีเซ็ตแบนด์นี้</button>
+          <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • การประมวลผลบน Android จะส่งเส้นโค้ง PEQ ไปยัง DSP 31 จุดของเครื่อง</div>
+        </div>
+      </div>
+    </section>
 
     <!-- Real device playback visualizer -->
     <section class="glass-card" id="musicVisualizerCard">
