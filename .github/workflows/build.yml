@@ -1921,7 +1921,7 @@ jobs:
               public static volatile String packageName = "";
               public static volatile String appName = "";
               public static volatile boolean playing = false;
-              private static volatile MediaController activeController;
+              public static volatile MediaController activeController;
               private MediaSessionManager manager;
               private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
               private ComponentName component;
