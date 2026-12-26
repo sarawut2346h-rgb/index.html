@@ -813,7 +813,7 @@
       list.forEach(freq => {
         let index = frequencies.indexOf(freq);
         const sourceGains=channelGains(channel);
-        const value = index >= 0 ? sourceGains[index] : interpolateGain(freq);
+        const value = index >= 0 ? sourceGains[index] : interpolateGain(freq,sourceGains);
         if (index < 0) {
           index = frequencies.reduce((best,f,i) => Math.abs(Math.log(f/freq)) < Math.abs(Math.log(frequencies[best]/freq)) ? i : best,0);
         }
@@ -884,10 +884,10 @@
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
   }
-  function interpolateGain(freq) {
+  function interpolateGain(freq, source = gains) {
     let best = 0, dist = Infinity;
     frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
-    return gains[best] || 0;
+    return source[best] || 0;
   }
   function renderAdjustmentStatus() {
     const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
