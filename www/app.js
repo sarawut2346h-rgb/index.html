@@ -34,6 +34,8 @@
   };
 
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
+  let eqStereoMode = "linked", gainsLeft = presets.Flat.slice(), gainsRight = presets.Flat.slice();
+  function channelGains(channel){return eqStereoMode==="linked"?gains:(channel==="L"?gainsLeft:gainsRight);}
   // Ten independently editable parametric filters. Their combined RBJ response
   // is evaluated at the 31 native DSP EQ centers for Android's DynamicsProcessing.
   const DEFAULT_PEQ_BANDS = [
@@ -300,6 +302,8 @@
     const payload = {
       enabled,
       gains: getGraphicGains(),
+      gainsLeft: (eqStereoMode==="linked"?gains:gainsLeft).map((v,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,(Number(v)||0)*EQ_RESPONSE_SCALE+bassProfileGainAtHz(frequencies[i])))),
+      gainsRight: (eqStereoMode==="linked"?gains:gainsRight).map((v,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,(Number(v)||0)*EQ_RESPONSE_SCALE+bassProfileGainAtHz(frequencies[i])))),
       peqGains: getPeqGains(),
       bass: Number($("bassBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       mid: Number($("midBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
@@ -788,11 +792,12 @@
     const title = document.createElement("div");
     title.className = "eq-console-title";
     title.innerHTML = '<span class="eq-console-live"></span><span>GRAPHIC EQ • '+bandCount+' BAND L/R</span>';
-    const linked = document.createElement("span");
-    linked.className = "eq-console-link";
-    linked.textContent = "● LINK L/R";
-    linked.title = "แชนเนลซ้ายและขวาใช้ค่า EQ ชุดเดียวกัน";
-    toolbar.append(title, linked);
+    const modeGroup=document.createElement("div");modeGroup.className="eq-console-mode";
+    const linked=document.createElement("button");linked.type="button";linked.className="eq-console-link"+(eqStereoMode==="linked"?" active":"");linked.textContent="LINK L/R";linked.setAttribute("aria-pressed",String(eqStereoMode==="linked"));
+    const separate=document.createElement("button");separate.type="button";separate.className="eq-console-link"+(eqStereoMode==="separate"?" active":"");separate.textContent="SEPARATE L/R";separate.setAttribute("aria-pressed",String(eqStereoMode==="separate"));
+    linked.addEventListener("click",()=>{if(eqStereoMode==="linked")return;eqStereoMode="linked";gains=gains.map((v,i)=>Math.max(-12,Math.min(12,(Number(gainsLeft[i]||0)+Number(gainsRight[i]||0))/2)));gainsLeft=gains.slice();gainsRight=gains.slice();renderBands();applyAudioSettings();syncNative();persist();});
+    separate.addEventListener("click",()=>{if(eqStereoMode==="separate")return;gainsLeft=gains.slice();gainsRight=gains.slice();eqStereoMode="separate";renderBands();applyAudioSettings();syncNative();persist();});
+    modeGroup.append(linked,separate);toolbar.append(title,modeGroup);
     const scroll = document.createElement("div");
     scroll.className = "eq-console-scroll";
     const makeRow = (channel) => {
@@ -807,7 +812,8 @@
       bank.style.setProperty("--eq-band-count", String(list.length));
       list.forEach(freq => {
         let index = frequencies.indexOf(freq);
-        const value = index >= 0 ? gains[index] : interpolateGain(freq);
+        const sourceGains=channelGains(channel);
+        const value = index >= 0 ? sourceGains[index] : interpolateGain(freq);
         if (index < 0) {
           index = frequencies.reduce((best,f,i) => Math.abs(Math.log(f/freq)) < Math.abs(Math.log(frequencies[best]/freq)) ? i : best,0);
         }
@@ -839,13 +845,15 @@
         slider.dataset.eqIndex = String(index);
         slider.setAttribute("aria-label", channel+" channel "+freq+" Hz EQ");
         slider.addEventListener("input", () => {
-          const v = Number(slider.value);
-          gains[index] = v;
-          document.querySelectorAll('.eq-console-slider[data-eq-index="'+index+'"]').forEach(peer => {
-            peer.value = String(v);
-            const peerValue = peer.closest(".eq-console-band")?.querySelector(".eq-console-value");
-            if (peerValue) peerValue.textContent = dbText(v);
-          });
+          const v=Number(slider.value);
+          if(eqStereoMode==="linked"){
+            gains[index]=v;gainsLeft[index]=v;gainsRight[index]=v;
+            document.querySelectorAll('.eq-console-slider[data-eq-index="'+index+'"]').forEach(peer=>{peer.value=String(v);const out=peer.closest(".eq-console-band")?.querySelector(".eq-console-value");if(out)out.textContent=dbText(v);});
+          }else{
+            const target=channel==="L"?gainsLeft:gainsRight;target[index]=v;
+            gains[index]=Number(((Number(gainsLeft[index]||0)+Number(gainsRight[index]||0))/2).toFixed(2));
+            const out=cell.querySelector(".eq-console-value");if(out)out.textContent=dbText(v);
+          }
           activePreset = "กำหนดเอง";
           const presetLabel = $("activePresetLabel");
           if (presetLabel) presetLabel.textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
@@ -945,7 +953,7 @@
     if(!presets[name])return;
     // Preset values are already defined in dB. Do not multiply them;
     // preserve the published curve and the same gain scale used by manual sliders.
-    gains=presets[name].map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
+    gains=presets[name].map(v=>Math.max(-12,Math.min(12,Number(v)||0)));gainsLeft=gains.slice();gainsRight=gains.slice();
     activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
     renderBands();
@@ -963,7 +971,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,instrumentEqEnabled,instrumentEqSelected,instrumentEqProfiles,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,gainsLeft,gainsRight,eqStereoMode,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,instrumentEqEnabled,instrumentEqSelected,instrumentEqProfiles,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -973,6 +981,10 @@
       const s=JSON.parse(localStorage.getItem("no12-eq-state")||"null");if(!s)return;
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
+      eqStereoMode=s.eqStereoMode==="separate"?"separate":"linked";
+      gainsLeft=Array.isArray(s.gainsLeft)&&s.gainsLeft.length===31?s.gainsLeft.map(v=>Math.max(-12,Math.min(12,Number(v)||0))):gains.slice();
+      gainsRight=Array.isArray(s.gainsRight)&&s.gainsRight.length===31?s.gainsRight.map(v=>Math.max(-12,Math.min(12,Number(v)||0))):gains.slice();
+      if(eqStereoMode==="linked"){gainsLeft=gains.slice();gainsRight=gains.slice();}
       if(modes[s.bandCount])bandCount=s.bandCount;
       if(s.peqBandCount!==undefined)peqBandCount=Math.max(1,Math.min(10,Math.round(Number(s.peqBandCount)||10)));
       if(Array.isArray(s.peqBands)&&s.peqBands.length){
