@@ -453,14 +453,15 @@
   function drawBeatLight(timestamp){
     beatLightFrame=0;
     if(beatLightMode==="off"||document.hidden)return;
-    if(timestamp-beatLightLastTime<50){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
+    if(timestamp-beatLightLastTime<beatLightFrameBudget.interval){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
     const canvas=ensureBeatLightCanvas(),rect=canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
     const dpr=Math.min(window.innerWidth<=900?1.25:1.75,window.devicePixelRatio||1),w=rect.width,h=rect.height;
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):30;beatLightLastTime=timestamp;
+    const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):16.67;beatLightLastTime=timestamp;
+    const renderStarted=performance.now();
     // Advance the animation only while captured audio is present. When playback
     // stops, the lights settle instead of continuing to run on a timer.
     beatLightBass+=(beatLightLevel-beatLightBass)*(beatLightLevel > beatLightBass ? 0.42 : 0.16);
@@ -526,6 +527,7 @@
       ctx.lineDashOffset=-beatLightPhase*(w+h)*7;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }
+    adaptVisualFrameBudget(beatLightFrameBudget,performance.now()-renderStarted,performance.now());
     beatLightFrame=requestAnimationFrame(drawBeatLight);
   }
   function updateBeatLightSignal(values,hasSignal,inputRms=0){
@@ -1160,6 +1162,13 @@
   let spectrumVolumeLastReadAt = 0;
   let spectrumRenderFrame = 0;
   let spectrumLastFrameAt = 0;
+  const spectrumFrameBudget={interval:1000/60,slow:0,fastSince:0};
+  const beatLightFrameBudget={interval:1000/60,slow:0,fastSince:0};
+  function adaptVisualFrameBudget(state,cost,now){
+    if(cost>14){state.slow++;state.fastSince=0;if(state.slow>=4)state.interval=1000/30;}
+    else{state.slow=0;if(state.interval>17){if(!state.fastSince)state.fastSince=now;if(now-state.fastSince>=5000)state.interval=1000/60;}}
+    return state.interval;
+  }
   function canRenderMusicSpectrum() {
     const canvas=$("musicSpectrumCanvas");
     return !!canvas&&capturePolling&&!document.hidden&&spectrumVisible&&canvas.getClientRects().length>0;
@@ -1167,9 +1176,11 @@
   function runSpectrumRenderFrame(timestamp) {
     spectrumRenderFrame = 0;
     if (!canRenderMusicSpectrum()) return;
-    if (timestamp - spectrumLastFrameAt >= 50) {
+    if (timestamp - spectrumLastFrameAt >= spectrumFrameBudget.interval) {
       spectrumLastFrameAt = timestamp;
+      const started=performance.now();
       drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
+      adaptVisualFrameBudget(spectrumFrameBudget,performance.now()-started,performance.now());
     }
     spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
   }
@@ -1425,7 +1436,7 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,document.hidden?1000:180);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,document.hidden?1000:80);
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
