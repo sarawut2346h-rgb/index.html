@@ -1956,6 +1956,68 @@ body[data-mode="light"] .mixer-fader-track{background:linear-gradient(180deg,rgb
 @media(max-width:380px){.mixer-fader-control{min-height:168px}.mixer-fader-track{height:140px;min-height:140px}.mixer-fader-input{height:128px!important;min-height:128px!important}}
 </style>
 
+
+<style id="thanadon-yamaha-channel-strip">
+/* Yamaha-inspired channel-strip mixer layout */
+.ctrl-item.has-mixer-fader{
+  box-sizing:border-box!important;flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
+  min-height:292px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+  gap:8px!important;padding:10px 7px 9px!important;border-radius:10px!important;
+  border:1px solid rgba(160,190,210,.28)!important;
+  background:linear-gradient(180deg,#263746 0%,#172431 24%,#101923 100%)!important;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.15),inset 0 -8px 14px rgba(0,0,0,.32),0 3px 9px rgba(0,0,0,.22)!important;
+  overflow:visible!important;text-align:center!important;
+}
+.ctrl-item.has-mixer-fader>.ctrl-top{
+  width:100%!important;min-height:54px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;margin:0!important;
+  padding:5px 3px!important;border-radius:5px!important;background:linear-gradient(180deg,rgba(0,0,0,.38),rgba(255,255,255,.025))!important;
+}
+.ctrl-item.has-mixer-fader .ctrl-name{font-size:.69rem!important;line-height:1.25!important;font-weight:800!important;text-align:center!important;overflow-wrap:anywhere!important;color:#e6edf4!important}
+.ctrl-item.has-mixer-fader .ctrl-val{display:block!important;min-height:16px!important;font-size:.74rem!important;line-height:1.2!important;font-weight:900!important;color:#ffbd72!important}
+.ctrl-item.has-mixer-fader>.mixer-fader-control{
+  order:3!important;position:relative!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;
+  width:100%!important;min-height:190px!important;margin:0!important;padding:8px 4px 5px!important;gap:7px!important;
+  border-radius:6px!important;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.045) 50%,rgba(0,0,0,.42))!important;
+  border:1px solid rgba(210,225,235,.12)!important;box-shadow:inset 0 2px 7px rgba(0,0,0,.55)!important;
+}
+.ctrl-item.has-mixer-fader>.mixer-fader-control:before{
+  content:"";position:absolute;z-index:0;top:12px;bottom:32px;left:50%;width:8px;transform:translateX(-50%);
+  border-radius:5px;background:repeating-linear-gradient(to top,rgba(190,210,225,.5) 0 1px,transparent 1px 13px),linear-gradient(90deg,#050a10,#405363 48%,#080d13);
+  box-shadow:inset 0 0 4px #000,0 0 1px rgba(255,255,255,.3);pointer-events:none;
+}
+.ctrl-item.has-mixer-fader .mixer-fader-track{
+  z-index:1;position:relative;width:100%;height:150px!important;min-height:150px!important;display:flex;align-items:center;justify-content:center;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+.ctrl-item.has-mixer-fader .mixer-fader-input{
+  z-index:2;width:38px!important;height:146px!important;min-height:146px!important;
+  writing-mode:vertical-lr!important;direction:rtl!important;touch-action:pan-x!important;
+}
+.ctrl-item.has-mixer-fader .mixer-fader-input::-webkit-slider-runnable-track{
+  width:7px!important;background:linear-gradient(90deg,#687785,#d0d9df 48%,#667582)!important;border:1px solid rgba(0,0,0,.55)!important;border-radius:3px!important;
+}
+.ctrl-item.has-mixer-fader .mixer-fader-input::-webkit-slider-thumb{
+  width:29px!important;height:18px!important;border-radius:4px!important;background:linear-gradient(180deg,#f4f6f7,#9ca9b3)!important;
+  border:1px solid #263746!important;box-shadow:0 2px 4px rgba(0,0,0,.65)!important;
+}
+.ctrl-item.has-mixer-fader .mixer-fader-limits{
+  z-index:2;display:flex!important;flex-direction:column-reverse!important;justify-content:space-between!important;align-items:center!important;
+  position:absolute!important;top:9px!important;bottom:8px!important;left:5px!important;width:18px!important;
+  font-size:.56rem!important;color:#aab9c4!important;pointer-events:none!important;
+}
+.ctrl-item.has-mixer-fader>.mixer-fader-control .mixer-fader-limits span:last-child{color:#d4e0e8!important}
+.ctrl-item.has-mixer-fader>.mixer-fader-control .mixer-fader-limits span:first-child{color:#9eacb7!important}
+.band-col.has-mixer-fader{
+  flex:0 0 76px!important;min-height:246px!important;padding:10px 7px 9px!important;
+  border-radius:10px!important;background:linear-gradient(180deg,#263746 0%,#172431 24%,#101923 100%)!important;
+  border:1px solid rgba(160,190,210,.28)!important;box-shadow:inset 0 1px 2px rgba(255,255,255,.15),inset 0 -8px 14px rgba(0,0,0,.32)!important;
+}
+.band-col.has-mixer-fader>.mixer-fader-control{min-height:180px!important;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.045) 50%,rgba(0,0,0,.42))!important;border:1px solid rgba(210,225,235,.12)!important;border-radius:6px!important}
+body[data-mode="light"] .ctrl-item.has-mixer-fader,body[data-mode="light"] .band-col.has-mixer-fader{background:linear-gradient(180deg,#e7edf2,#cbd5df 25%,#b8c5d1)!important;border-color:rgba(40,60,80,.25)!important}
+body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!important}
+@media(max-width:380px){.ctrl-item.has-mixer-fader{flex-basis:104px!important;width:104px!important;min-width:104px!important;max-width:104px!important}}
+</style>
+
 </head>
 <body data-theme="flame">
   <div class="app-shell">
