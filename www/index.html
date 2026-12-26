@@ -1094,7 +1094,7 @@
       width: 29px;
       height: 19px;
       margin-left: 0;
-      transform: none;
+      transform: translateX(-14px);
       border-radius: 4px;
       background: linear-gradient(180deg, #d8e1e6, #687782 48%, #26333c 52%, #9aa9b2);
       border: 1px solid #101820;
@@ -1109,7 +1109,7 @@
     input[type="range"].v-slider::-moz-range-thumb {
       width: 27px;
       height: 17px;
-      transform: none;
+      transform: translateX(-14px);
       border-radius: 4px;
       background: linear-gradient(180deg, #d8e1e6, #687782 48%, #26333c 52%, #9aa9b2);
       border: 1px solid #101820;
@@ -1929,184 +1929,9 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
 
-  
-/* MIC LEVEL: dedicated mixer fader markup and dimensions (not EQ-band layout). */
-#micMonitorPanel{
-  display:flex!important;flex-direction:column!important;align-items:stretch!important;
-  width:100%!important;max-width:100%!important;min-width:0!important;
-  box-sizing:border-box!important;overflow:hidden!important;position:relative!important;
-}
-#micMonitorPanel .ctrl-top{width:100%;min-width:0;box-sizing:border-box;gap:8px;flex-wrap:wrap}
-#micMonitorPanel .mic-fader-stage{
-  display:flex!important;justify-content:center!important;align-items:center!important;
-  width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
-  padding:8px 0!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important;
-}
-#micMonitorPanel .mic-mixer-fader{
-  display:flex!important;flex:0 0 156px!important;flex-direction:column!important;
-  align-items:center!important;justify-content:center!important;
-  width:112px!important;min-width:112px!important;max-width:112px!important;
-  height:156px!important;min-height:156px!important;max-height:156px!important;
-  margin:0 auto!important;padding:4px!important;gap:0!important;box-sizing:border-box!important;
-  overflow:hidden!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-track{
-  position:relative!important;display:flex!important;flex:0 0 148px!important;
-  align-items:center!important;justify-content:center!important;
-  width:100%!important;height:148px!important;min-height:148px!important;max-height:148px!important;
-  margin:0!important;padding:0!important;box-sizing:border-box!important;overflow:hidden!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input{
-  position:relative!important;display:block!important;flex:0 0 34px!important;
-  width:34px!important;height:140px!important;min-height:140px!important;max-height:140px!important;
-  margin:0 auto!important;padding:0!important;transform:none!important;
-  -webkit-appearance:none!important;appearance:none!important;
-  writing-mode:vertical-lr!important;direction:rtl!important;
-  touch-action:pan-x!important;box-sizing:border-box!important;
-  background:transparent!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-webkit-slider-runnable-track{
-  width:7px!important;height:100%!important;border:0!important;border-radius:4px!important;
-  background:linear-gradient(90deg,#687785,#d0d9df 48%,#667582)!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-webkit-slider-thumb{
-  -webkit-appearance:none!important;appearance:none!important;
-  width:29px!important;height:18px!important;margin:0!important;border-radius:4px!important;
-  background:linear-gradient(180deg,#f4f6f7,#9ca9b3)!important;
-  border:1px solid #263746!important;box-shadow:0 2px 4px rgba(0,0,0,.65)!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-moz-range-track{
-  width:7px!important;height:100%!important;border:0!important;border-radius:4px!important;background:#9eabb5!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-moz-range-thumb{
-  width:27px!important;height:16px!important;border-radius:4px!important;
-  background:#dce3e8!important;border:1px solid #263746!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-limits{
-  position:absolute!important;z-index:3!important;top:5px!important;bottom:5px!important;left:5px!important;
-  display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;
-  width:20px!important;margin:0!important;padding:0!important;
-  font-size:.58rem!important;line-height:1!important;color:#aab9c4!important;pointer-events:none!important;
-}
-#micMonitorPanel .section-note{max-width:100%;box-sizing:border-box;text-align:center}
-#micMonitorPanel .music-actions{
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  align-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;
-}
-#micMonitorPanel .music-actions button{
-  width:100%!important;min-width:0!important;min-height:58px!important;margin:0!important;
-  white-space:normal!important;box-sizing:border-box!important;
-}
-#micMonitorPanel #micMonitorStatus{grid-column:1 / -1;min-width:0}
-@media(max-width:360px){
-  #micMonitorPanel .music-actions{grid-template-columns:1fr!important}
-  #micMonitorPanel .mic-mixer-fader{flex-basis:148px!important;height:148px!important;min-height:148px!important;max-height:148px!important}
-  #micMonitorPanel .mic-mixer-fader .mixer-fader-track{flex-basis:140px!important;height:140px!important;min-height:140px!important;max-height:140px!important}
-  #micMonitorPanel .mic-mixer-fader .mixer-fader-input{height:132px!important;min-height:132px!important;max-height:132px!important}
-}
-
   </style>
 
 
-
-
-<style id="thanadon-mixer-fader-skin">
-/* Vertical mixer faders replace rotary dials across EQ and audio tools. */
-.mixer-fader-control{box-sizing:border-box;width:100%;min-width:0;min-height:184px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:8px 4px 4px;margin:5px auto;overflow:visible}
-.mixer-fader-track{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:154px;min-height:154px;border-radius:13px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(0,0,0,.13));border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 2px 8px rgba(0,0,0,.22)}
-.mixer-fader-input,.mixer-fader-input.h-slider{appearance:none!important;-webkit-appearance:none!important;display:block!important;position:relative!important;visibility:visible!important;opacity:1!important;clip-path:none!important;pointer-events:auto!important;box-sizing:border-box!important;width:34px!important;height:142px!important;min-height:142px!important;max-width:none!important;margin:0!important;padding:0!important;writing-mode:vertical-lr!important;direction:rtl!important;accent-color:var(--accent-primary,#ff8a32)!important;background:transparent!important;touch-action:pan-x!important;cursor:pointer!important}
-.mixer-fader-input::-webkit-slider-runnable-track{width:7px!important;height:100%!important;border-radius:99px!important;background:linear-gradient(180deg,rgba(255,255,255,.25),var(--accent-primary,#ff8a32) 48%,rgba(255,255,255,.18))!important;border:0!important}
-.mixer-fader-input::-webkit-slider-thumb{-webkit-appearance:none!important;appearance:none!important;width:27px!important;height:17px!important;border-radius:6px!important;background:linear-gradient(180deg,#fff,#b9c3d2)!important;border:2px solid var(--accent-primary,#ff8a32)!important;box-shadow:0 2px 8px rgba(0,0,0,.55),0 0 8px color-mix(in srgb,var(--accent-primary,#ff8a32) 42%,transparent)!important}
-.mixer-fader-input::-moz-range-track{width:7px!important;height:100%!important;border-radius:99px!important;background:rgba(255,255,255,.2)!important}
-.mixer-fader-input::-moz-range-thumb{width:23px!important;height:14px!important;border-radius:6px!important;background:#e8edf5!important;border:2px solid var(--accent-primary,#ff8a32)!important}
-.mixer-fader-limits{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:.62rem;line-height:1;color:var(--text-secondary,#9ca3af);font-variant-numeric:tabular-nums}
-.ctrl-item.has-mixer-fader{overflow:visible!important}
-.ctrl-item.has-mixer-fader>.ctrl-top .ctrl-val{display:block!important}
-.ctrl-item.has-mixer-fader>.mixer-fader-control{flex:1 0 auto}
-.band-col.has-mixer-fader{overflow:visible!important}
-.band-col>.mixer-fader-control{min-height:136px}
-.band-col>.mixer-fader-control .mixer-fader-track{height:112px;min-height:112px}
-.band-col>.mixer-fader-control .mixer-fader-input{height:100px!important;min-height:100px!important}
-.peq-control>.mixer-fader-control{grid-column:1/-1}
-body[data-mode="light"] .mixer-fader-track{background:linear-gradient(180deg,rgba(15,23,42,.035),rgba(15,23,42,.09));border-color:rgba(15,23,42,.12)}
-@media(max-width:380px){.mixer-fader-control{min-height:168px}.mixer-fader-track{height:140px;min-height:140px}.mixer-fader-input{height:128px!important;min-height:128px!important}}
-</style>
-
-
-<style id="thanadon-yamaha-channel-strip">
-/* Yamaha-inspired channel-strip mixer layout */
-.ctrl-item.has-mixer-fader{
-  box-sizing:border-box!important;flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
-  min-height:292px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
-  gap:8px!important;padding:10px 7px 9px!important;border-radius:10px!important;
-  border:1px solid rgba(160,190,210,.28)!important;
-  background:linear-gradient(180deg,#263746 0%,#172431 24%,#101923 100%)!important;
-  box-shadow:inset 0 1px 2px rgba(255,255,255,.15),inset 0 -8px 14px rgba(0,0,0,.32),0 3px 9px rgba(0,0,0,.22)!important;
-  overflow:visible!important;text-align:center!important;
-}
-.ctrl-item.has-mixer-fader>.ctrl-top{
-  width:100%!important;min-height:54px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;margin:0!important;
-  padding:5px 3px!important;border-radius:5px!important;background:linear-gradient(180deg,rgba(0,0,0,.38),rgba(255,255,255,.025))!important;
-}
-.ctrl-item.has-mixer-fader .ctrl-name{font-size:.69rem!important;line-height:1.25!important;font-weight:800!important;text-align:center!important;overflow-wrap:anywhere!important;color:#e6edf4!important}
-.ctrl-item.has-mixer-fader .ctrl-val{display:block!important;min-height:16px!important;font-size:.74rem!important;line-height:1.2!important;font-weight:900!important;color:#ffbd72!important}
-.ctrl-item.has-mixer-fader>.mixer-fader-control{
-  order:3!important;position:relative!important;display:flex!important;flex:0 0 164px!important;
-  flex-direction:column!important;align-items:center!important;justify-content:center!important;
-  width:100%!important;height:164px!important;min-height:164px!important;max-height:164px!important;
-  margin:0 auto!important;padding:5px 4px!important;gap:0!important;box-sizing:border-box!important;
-  border-radius:6px!important;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.045) 50%,rgba(0,0,0,.42))!important;
-  border:1px solid rgba(210,225,235,.12)!important;box-shadow:inset 0 2px 7px rgba(0,0,0,.55)!important;
-  overflow:hidden!important;
-}
-.ctrl-item.has-mixer-fader>.mixer-fader-control:before{
-  content:"";position:absolute;z-index:0;top:9px;bottom:9px;left:50%;width:7px;transform:translateX(-50%);
-  border-radius:5px;background:repeating-linear-gradient(to top,rgba(190,210,225,.5) 0 1px,transparent 1px 11px),linear-gradient(90deg,#050a10,#405363 48%,#080d13);
-  box-shadow:inset 0 0 4px #000,0 0 1px rgba(255,255,255,.3);pointer-events:none;
-}
-.ctrl-item.has-mixer-fader .mixer-fader-track{
-  z-index:1;position:relative;flex:0 0 148px!important;width:100%!important;height:148px!important;
-  min-height:148px!important;max-height:148px!important;display:flex;align-items:center;justify-content:center;
-  margin:0!important;padding:0!important;box-sizing:border-box!important;
-  background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;
-}
-.ctrl-item.has-mixer-fader .mixer-fader-input{
-  z-index:2;display:block!important;flex:0 0 38px!important;width:38px!important;height:140px!important;
-  min-height:140px!important;max-height:140px!important;margin:0 auto!important;padding:0!important;
-  transform:none!important;writing-mode:vertical-lr!important;direction:rtl!important;touch-action:pan-x!important;
-}
-.ctrl-item.has-mixer-fader .mixer-fader-input::-webkit-slider-runnable-track{
-  width:7px!important;background:linear-gradient(90deg,#687785,#d0d9df 48%,#667582)!important;border:1px solid rgba(0,0,0,.55)!important;border-radius:3px!important;
-}
-.ctrl-item.has-mixer-fader .mixer-fader-input::-webkit-slider-thumb{
-  width:29px!important;height:18px!important;border-radius:4px!important;background:linear-gradient(180deg,#f4f6f7,#9ca9b3)!important;
-  border:1px solid #263746!important;box-shadow:0 2px 4px rgba(0,0,0,.65)!important;
-}
-.ctrl-item.has-mixer-fader .mixer-fader-limits{
-  z-index:2;display:flex!important;flex-direction:column-reverse!important;justify-content:space-between!important;align-items:center!important;
-  position:absolute!important;top:9px!important;bottom:8px!important;left:5px!important;width:18px!important;
-  font-size:.56rem!important;color:#aab9c4!important;pointer-events:none!important;
-}
-.ctrl-item.has-mixer-fader>.mixer-fader-control .mixer-fader-limits span:last-child{color:#d4e0e8!important}
-.ctrl-item.has-mixer-fader>.mixer-fader-control .mixer-fader-limits span:first-child{color:#9eacb7!important}
-.band-col.has-mixer-fader{
-  flex:0 0 76px!important;min-height:246px!important;padding:10px 7px 9px!important;
-  border-radius:10px!important;background:linear-gradient(180deg,#263746 0%,#172431 24%,#101923 100%)!important;
-  border:1px solid rgba(160,190,210,.28)!important;box-shadow:inset 0 1px 2px rgba(255,255,255,.15),inset 0 -8px 14px rgba(0,0,0,.32)!important;
-}
-.band-col.has-mixer-fader>.mixer-fader-control{min-height:180px!important;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.045) 50%,rgba(0,0,0,.42))!important;border:1px solid rgba(210,225,235,.12)!important;border-radius:6px!important}
-body[data-mode="light"] .ctrl-item.has-mixer-fader,body[data-mode="light"] .band-col.has-mixer-fader{background:linear-gradient(180deg,#e7edf2,#cbd5df 25%,#b8c5d1)!important;border-color:rgba(40,60,80,.25)!important}
-body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!important}
-@media(max-width:380px){
- .ctrl-item.has-mixer-fader{flex-basis:104px!important;width:104px!important;min-width:104px!important;max-width:104px!important}
- .ctrl-item.has-mixer-fader>.mixer-fader-control{height:154px!important;min-height:154px!important;max-height:154px!important;flex-basis:154px!important}
- .ctrl-item.has-mixer-fader .mixer-fader-track{height:138px!important;min-height:138px!important;max-height:138px!important;flex-basis:138px!important}
- .ctrl-item.has-mixer-fader .mixer-fader-input{height:130px!important;min-height:130px!important;max-height:130px!important}
-}
-
-
-
-</style>
 
 </head>
 <body data-theme="flame">
@@ -2317,12 +2142,13 @@ body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!impo
           <span class="ctrl-name">MIC LEVEL • ปรับเสียงไมโครโฟน</span>
           <span class="ctrl-val" id="micGainValue">100%</span>
         </div>
-        <div class="mic-fader-stage">
-          <div class="mixer-fader-control mic-mixer-fader">
-            <div class="mixer-fader-track">
-              <div class="mixer-fader-limits"><span>200</span><span>0</span></div>
-              <input class="v-slider mixer-fader-input" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+        <div class="tool-fader-stage">
+          <div class="band-col tool-band-col">
+            <div class="band-val" id="micGainCardValue">100%</div>
+            <div class="v-slider-wrap">
+              <input class="v-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
             </div>
+            <div class="band-freq">MIC</div>
           </div>
         </div>
         <div class="section-note">ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด</div>
@@ -2404,9 +2230,9 @@ body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!impo
             </select>
             <div class="ctrl-top" style="margin-top:10px;">
               <span class="section-note">ความเข้มของเบส</span>
-              <span class="ctrl-val" id="bassProfileAmountValue">0%</span>
+              <span class="ctrl-val" id="bassProfileAmountValue">50%</span>
             </div>
-            <input class="h-slider" id="bassProfileAmount" type="range" min="0" max="100" step="1" value="0" />
+            <input class="h-slider" id="bassProfileAmount" type="range" min="0" max="100" step="1" value="50" />
             <div class="section-note" id="bassProfileDescription">เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก</div>
           </div>
 
