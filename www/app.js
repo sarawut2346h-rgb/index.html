@@ -1,3 +1,4 @@
+// Instrument EQ mode: independent instrument profiles mapped into the existing native 31-band PEQ stage.
 (() => {
   "use strict";
 
