@@ -1929,7 +1929,25 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
 
-  </style>
+      /* Mobile WebView scroll/performance tuning: preserve the glass look with
+       cheaper blur and shadows on small screens. */
+    @media (max-width:700px){
+      .glass-card{
+        -webkit-backdrop-filter:blur(10px);
+        backdrop-filter:blur(10px);
+        box-shadow:0 7px 20px rgba(0,0,0,.25);
+      }
+      body[data-surface="liquid"] .glass-card{
+        -webkit-backdrop-filter:blur(14px) saturate(125%);
+        backdrop-filter:blur(14px) saturate(125%);
+      }
+      .page-viewport{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+      .app-page{animation-duration:.12s}
+    }
+    @media (prefers-reduced-motion:reduce){
+      *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+    }
+</style>
 
 
 
