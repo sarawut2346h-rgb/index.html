@@ -1595,6 +1595,8 @@ jobs:
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
 
                       double[] gainsArr = new double[0];
+                      double[] gainsLeftArr = new double[0];
+                      double[] gainsRightArr = new double[0];
                       double[] peqGainsArr = new double[0];
                       if (enabled) {
                           try {
@@ -1612,6 +1614,30 @@ jobs:
                           } catch (Throwable t) {
                               Log.w(TAG, "gains parse failed", t);
                               gainsArr = new double[0];
+                          }
+                      }
+
+                      if (enabled) {
+                          try {
+                              JSONArray rawLeft = call.getData() != null ? call.getData().optJSONArray("gainsLeft") : null;
+                              JSONArray rawRight = call.getData() != null ? call.getData().optJSONArray("gainsRight") : null;
+                              int nLeft = rawLeft != null ? Math.min(32, rawLeft.length()) : 0;
+                              int nRight = rawRight != null ? Math.min(32, rawRight.length()) : 0;
+                              gainsLeftArr = new double[Math.max(nLeft, gainsArr.length)];
+                              gainsRightArr = new double[Math.max(nRight, gainsArr.length)];
+                              double lim = limiter ? 15.0 : 18.0;
+                              for (int i = 0; i < gainsLeftArr.length; i++) {
+                                  double g = i < nLeft ? rawLeft.optDouble(i, 0.0) : (i < gainsArr.length ? gainsArr[i] : 0.0);
+                                  gainsLeftArr[i] = Double.isFinite(g) ? Math.max(-lim, Math.min(lim, g)) : 0.0;
+                              }
+                              for (int i = 0; i < gainsRightArr.length; i++) {
+                                  double g = i < nRight ? rawRight.optDouble(i, 0.0) : (i < gainsArr.length ? gainsArr[i] : 0.0);
+                                  gainsRightArr[i] = Double.isFinite(g) ? Math.max(-lim, Math.min(lim, g)) : 0.0;
+                              }
+                          } catch (Throwable t) {
+                              Log.w(TAG, "stereo gains parse failed; using linked gains", t);
+                              gainsLeftArr = gainsArr.clone();
+                              gainsRightArr = gainsArr.clone();
                           }
                       }
 
@@ -1644,7 +1670,7 @@ jobs:
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
                       double balance = enabled ? safeDouble(call, "balance", 0.0, -1.0, 1.0) : 0.0;
-                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, peqGainsArr, totalBass, boostMb, balance, limiter);
+                      String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsLeftArr, gainsRightArr, peqGainsArr, totalBass, boostMb, balance, limiter);
 
                       // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
