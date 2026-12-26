@@ -1094,7 +1094,7 @@
       width: 29px;
       height: 19px;
       margin-left: 0;
-      transform: translateX(-14px);
+      transform: none;
       border-radius: 4px;
       background: linear-gradient(180deg, #d8e1e6, #687782 48%, #26333c 52%, #9aa9b2);
       border: 1px solid #101820;
@@ -1109,7 +1109,7 @@
     input[type="range"].v-slider::-moz-range-thumb {
       width: 27px;
       height: 17px;
-      transform: translateX(-14px);
+      transform: none;
       border-radius: 4px;
       background: linear-gradient(180deg, #d8e1e6, #687782 48%, #26333c 52%, #9aa9b2);
       border: 1px solid #101820;
@@ -2018,23 +2018,29 @@ body[data-mode="light"] .mixer-fader-track{background:linear-gradient(180deg,rgb
 .ctrl-item.has-mixer-fader .ctrl-name{font-size:.69rem!important;line-height:1.25!important;font-weight:800!important;text-align:center!important;overflow-wrap:anywhere!important;color:#e6edf4!important}
 .ctrl-item.has-mixer-fader .ctrl-val{display:block!important;min-height:16px!important;font-size:.74rem!important;line-height:1.2!important;font-weight:900!important;color:#ffbd72!important}
 .ctrl-item.has-mixer-fader>.mixer-fader-control{
-  order:3!important;position:relative!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;
-  width:100%!important;min-height:190px!important;margin:0!important;padding:8px 4px 5px!important;gap:7px!important;
+  order:3!important;position:relative!important;display:flex!important;flex:0 0 164px!important;
+  flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;height:164px!important;min-height:164px!important;max-height:164px!important;
+  margin:0 auto!important;padding:5px 4px!important;gap:0!important;box-sizing:border-box!important;
   border-radius:6px!important;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.045) 50%,rgba(0,0,0,.42))!important;
   border:1px solid rgba(210,225,235,.12)!important;box-shadow:inset 0 2px 7px rgba(0,0,0,.55)!important;
+  overflow:hidden!important;
 }
 .ctrl-item.has-mixer-fader>.mixer-fader-control:before{
-  content:"";position:absolute;z-index:0;top:12px;bottom:32px;left:50%;width:8px;transform:translateX(-50%);
-  border-radius:5px;background:repeating-linear-gradient(to top,rgba(190,210,225,.5) 0 1px,transparent 1px 13px),linear-gradient(90deg,#050a10,#405363 48%,#080d13);
+  content:"";position:absolute;z-index:0;top:9px;bottom:9px;left:50%;width:7px;transform:translateX(-50%);
+  border-radius:5px;background:repeating-linear-gradient(to top,rgba(190,210,225,.5) 0 1px,transparent 1px 11px),linear-gradient(90deg,#050a10,#405363 48%,#080d13);
   box-shadow:inset 0 0 4px #000,0 0 1px rgba(255,255,255,.3);pointer-events:none;
 }
 .ctrl-item.has-mixer-fader .mixer-fader-track{
-  z-index:1;position:relative;width:100%;height:150px!important;min-height:150px!important;display:flex;align-items:center;justify-content:center;
-  background:transparent!important;border:0!important;box-shadow:none!important;
+  z-index:1;position:relative;flex:0 0 148px!important;width:100%!important;height:148px!important;
+  min-height:148px!important;max-height:148px!important;display:flex;align-items:center;justify-content:center;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;
 }
 .ctrl-item.has-mixer-fader .mixer-fader-input{
-  z-index:2;width:38px!important;height:146px!important;min-height:146px!important;
-  writing-mode:vertical-lr!important;direction:rtl!important;touch-action:pan-x!important;
+  z-index:2;display:block!important;flex:0 0 38px!important;width:38px!important;height:140px!important;
+  min-height:140px!important;max-height:140px!important;margin:0 auto!important;padding:0!important;
+  transform:none!important;writing-mode:vertical-lr!important;direction:rtl!important;touch-action:pan-x!important;
 }
 .ctrl-item.has-mixer-fader .mixer-fader-input::-webkit-slider-runnable-track{
   width:7px!important;background:linear-gradient(90deg,#687785,#d0d9df 48%,#667582)!important;border:1px solid rgba(0,0,0,.55)!important;border-radius:3px!important;
@@ -2058,7 +2064,12 @@ body[data-mode="light"] .mixer-fader-track{background:linear-gradient(180deg,rgb
 .band-col.has-mixer-fader>.mixer-fader-control{min-height:180px!important;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.045) 50%,rgba(0,0,0,.42))!important;border:1px solid rgba(210,225,235,.12)!important;border-radius:6px!important}
 body[data-mode="light"] .ctrl-item.has-mixer-fader,body[data-mode="light"] .band-col.has-mixer-fader{background:linear-gradient(180deg,#e7edf2,#cbd5df 25%,#b8c5d1)!important;border-color:rgba(40,60,80,.25)!important}
 body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!important}
-@media(max-width:380px){.ctrl-item.has-mixer-fader{flex-basis:104px!important;width:104px!important;min-width:104px!important;max-width:104px!important}}
+@media(max-width:380px){
+ .ctrl-item.has-mixer-fader{flex-basis:104px!important;width:104px!important;min-width:104px!important;max-width:104px!important}
+ .ctrl-item.has-mixer-fader>.mixer-fader-control{height:154px!important;min-height:154px!important;max-height:154px!important;flex-basis:154px!important}
+ .ctrl-item.has-mixer-fader .mixer-fader-track{height:138px!important;min-height:138px!important;max-height:138px!important;flex-basis:138px!important}
+ .ctrl-item.has-mixer-fader .mixer-fader-input{height:130px!important;min-height:130px!important;max-height:130px!important}
+}
 </style>
 
 </head>
