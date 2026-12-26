@@ -149,15 +149,28 @@
   // Instrument EQ: one simple amount control per selected instrument profile.
   // These are fixed broad tonal curves; overlapping instruments may also be affected.
   const INSTRUMENT_CURVES = {
-    kick:[[70,0.9,1],[130,1,0.55],[350,1.2,-0.45],[3500,1.1,0.65]],
-    snare:[[200,1,0.7],[600,2,-0.35],[3000,1.1,0.8],[9000,0.9,0.45]],
-    bass:[[70,0.9,1],[300,1,-0.35],[850,1,0.55],[2500,1.1,0.35]],
-    hihat:[[200,1.1,-0.25],[5000,1,0.65],[10000,0.9,0.7]],
-    cymbals:[[200,1,-0.25],[3000,1,0.55],[10000,0.9,0.7]],
-    electricGuitar:[[240,1,0.55],[2500,1,0.65],[6500,1,-0.25]],
-    acousticGuitar:[[90,0.9,0.35],[240,1,0.55],[2500,1,0.6],[7000,0.9,0.35]],
-    piano:[[100,0.9,0.45],[3500,1,0.65],[10000,0.9,0.3]],
-    vocals:[[150,0.9,0.45],[3000,1,0.8],[11000,0.9,0.35]]
+    // Each profile has a deliberately distinct broad tonal fingerprint.
+    // The single Gain slider scales this contour; it is not source separation.
+    kick:[[55,0.85,1.2],[95,1,0.65],[280,1.15,-0.75],[3200,1,0.8]],
+    snare:[[180,1,1.05],[500,1.3,-0.75],[2200,1,1.15],[7500,0.9,0.65]],
+    bass:[[45,0.85,1.15],[140,1,0.65],[400,1.1,-0.8],[1100,1,0.65],[2600,1,0.35]],
+    hihat:[[350,1,-0.55],[6500,0.9,1.05],[10500,0.8,0.95]],
+    cymbals:[[220,1,-0.45],[4200,1,0.8],[9000,0.85,1.05],[14000,0.8,0.55]],
+    electricGuitar:[[180,1,-0.65],[700,1,0.65],[2400,0.9,1.1],[5200,1,-0.45]],
+    acousticGuitar:[[110,0.9,0.7],[280,1,-0.55],[3200,0.95,0.9],[8000,0.85,0.7]],
+    piano:[[90,0.9,0.65],[450,1,-0.35],[2800,1,0.75],[9500,0.85,0.65]],
+    vocals:[[160,0.9,0.75],[450,1.1,-0.45],[2800,0.9,1.15],[10000,0.85,0.7]]
+  };
+  const INSTRUMENT_DESCRIPTIONS = {
+    kick:"เน้นแรงกระแทกและน้ำหนักลูกกระเดื่อง พร้อมลดความขุ่น",
+    snare:"เพิ่มเนื้อกลองและเสียงแตกชัด พร้อมคุมเสียงก้อง",
+    bass:"เพิ่มฐานเสียงต่ำและความชัดของโน้ต ลดเสียงขุ่นช่วงต่ำกลาง",
+    hihat:"เน้นประกายฉิ่งและความคมของปลายเสียง",
+    cymbals:"เพิ่มประกายฉาบและหางเสียงสูง พร้อมลดเสียงทึบ",
+    electricGuitar:"ดันย่านกัด/พุ่งของกีตาร์ไฟฟ้า พร้อมคุมความขุ่นและความแหลมบาด",
+    acousticGuitar:"เพิ่มเนื้อไม้และรายละเอียดสาย ให้เสียงโปร่งขึ้น",
+    piano:"เพิ่มน้ำหนักคีย์และความชัดของหัวโน้ต โดยคงความเป็นธรรมชาติ",
+    vocals:"ดันความชัดของคำร้อง เพิ่มเนื้อเสียงและลมหายใจ"
   };
   const INSTRUMENT_NAMES = {kick:"กลองทุ้ม (Kick)",snare:"สแนร์ (Snare)",bass:"เบส (Bass)",hihat:"ฉิ่ง / Hi-hat",cymbals:"ฉาบ (Cymbals)",electricGuitar:"กีตาร์ไฟฟ้า",acousticGuitar:"กีตาร์โปร่ง",piano:"เปียโน (Piano)",vocals:"เสียงร้อง (Vocals)"};
   let instrumentEqEnabled=false,instrumentEqSelected="kick";
@@ -182,6 +195,9 @@
     const title=document.createElement("strong");title.textContent=INSTRUMENT_NAMES[instrumentEqSelected]||"Instrument";
     const output=document.createElement("output");output.textContent=(instrumentEqProfiles[instrumentEqSelected]>0?"+":"")+Number(instrumentEqProfiles[instrumentEqSelected]||0).toFixed(1)+" dB";
     head.append(title,output);card.appendChild(head);
+    const description=document.createElement("div");description.className="instrument-profile-description";
+    description.textContent=INSTRUMENT_DESCRIPTIONS[instrumentEqSelected]||"ปรับโทนเสียงของโปรไฟล์ที่เลือก";
+    card.appendChild(description);
     const row=document.createElement("label");row.className="instrument-control";
     const line=document.createElement("span");line.className="instrument-control-line";
     const label=document.createElement("span");label.textContent="Gain";
@@ -200,7 +216,12 @@
   function setupInstrumentEq() {
     $("instrumentEqSelect")?.addEventListener("change",event=>{instrumentEqSelected=INSTRUMENT_CURVES[event.target.value]?event.target.value:"kick";renderInstrumentEq();applyInstrumentEqChange();});
     $("instrumentEqEnabled")?.addEventListener("change",event=>{instrumentEqEnabled=event.target.checked;renderInstrumentEq();applyInstrumentEqChange();});
-    $("instrumentEqReset")?.addEventListener("click",()=>{instrumentEqProfiles[instrumentEqSelected]=0;renderInstrumentEq();applyInstrumentEqChange();});
+    $("instrumentEqReset")?.addEventListener("click",()=>{instrumentEqProfiles[instrumentEqSelected]=0;renderInstrumentEq();applyInstrumentEqChange();notify("รีเซ็ต Gain ของเครื่องดนตรีที่เลือกแล้ว");});
+    $("instrumentEqResetAll")?.addEventListener("click",()=>{
+      Object.keys(INSTRUMENT_CURVES).forEach(key=>{instrumentEqProfiles[key]=0;});
+      renderInstrumentEq();applyInstrumentEqChange();
+      notify("รีเซ็ต Gain เครื่องดนตรีทุกชนิดเป็น 0 dB แล้ว");
+    });
     renderInstrumentEq();
   }
 
