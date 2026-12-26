@@ -1740,7 +1740,9 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
 
     .instrument-eq-card{border-color:rgba(77,217,188,.32)}
-    .instrument-mode-tools{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:10px}
+    .instrument-reset-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .instrument-profile-description{font-size:12px;line-height:1.5;opacity:.76;margin:-2px 0 12px}
+  .instrument-mode-tools{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:10px}
     .instrument-mode-tools label{font-size:.82rem;font-weight:700;color:var(--text-secondary)}
     .instrument-mode-tools select{grid-column:1/-1;width:100%;min-height:42px}
     .instrument-eq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -2015,7 +2017,10 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       <div class="instrument-mode-tools">
         <label for="instrumentEqSelect">เลือกเครื่องดนตรี</label>
         <select id="instrumentEqSelect" aria-label="เลือกเครื่องดนตรี"></select>
-        <button class="mini-btn" id="instrumentEqReset" type="button">รีเซ็ตเครื่องดนตรีนี้</button>
+        <div class="instrument-reset-actions">
+          <button class="mini-btn" id="instrumentEqReset" type="button">รีเซ็ตเครื่องดนตรีนี้</button>
+          <button class="mini-btn accent" id="instrumentEqResetAll" type="button">รีเซ็ตเครื่องดนตรีทุกชนิด</button>
+        </div>
       </div>
       <div class="instrument-eq-grid" id="instrumentEqControls"></div>
       <div class="peq-footnote" id="instrumentEqStatus">Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ</div>
