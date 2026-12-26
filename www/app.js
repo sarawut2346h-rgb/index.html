@@ -253,7 +253,7 @@
     if(select)select.value=bassProfile;
     if(amount)amount.value=String(bassProfileAmount);
     if($("bassProfileValue"))$("bassProfileValue").textContent=bassProfileNames[bassProfile]||"ปิด";
-    if($("bassProfileAmountValue"))$("bassProfileAmountValue").textContent=bassProfileAmount+"%";
+    if($("bassProfileAmountValue"))$("bassProfileAmountValue").textContent=(bassProfile==="off"?0:bassProfileAmount)+"%";
     if($("bassProfileDescription"))$("bassProfileDescription").textContent=
       bassProfile==="deep"?"เพิ่มย่านต่ำลึกอย่างพอดี เน้นน้ำหนักช่วง 30–90 Hz":
       bassProfile==="soft"?"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":
@@ -913,7 +913,7 @@
     const rows=[
       ["Bass Boost",dbText($("bassBoostSlider").value)],
       ["โหมดเบส",bassProfileNames[bassProfile]||"ปิด"],
-      ["ความเข้มเบส",bassProfileAmount+"%"],
+      ["ความเข้มเบส",(bassProfile==="off"?0:bassProfileAmount)+"%"],
       ["Mid Boost",dbText($("midBoostSlider").value)],
       ["Treble Boost",dbText($("trebleBoostSlider").value)],
       ["Preamp",dbText($("preampSlider").value)],
