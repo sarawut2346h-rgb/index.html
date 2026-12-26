@@ -177,10 +177,15 @@
   let instrumentEqProfiles=Object.fromEntries(Object.keys(INSTRUMENT_CURVES).map(key=>[key,0]));
   function instrumentEqResponseAt(hz) {
     if(!instrumentEqEnabled)return 0;
-    const amount=Number(instrumentEqProfiles[instrumentEqSelected])||0;
-    if(!amount)return 0;
-    return INSTRUMENT_CURVES[instrumentEqSelected].reduce((sum,[freq,q,shape])=>
-      sum+peqBandResponse({freq,q,gain:shape*amount,enabled:true},hz),0);
+    // Mix every instrument profile together. The selected profile is only
+    // the editing target; it must not be the only active EQ contour.
+    return Object.keys(INSTRUMENT_CURVES).reduce((total,key)=>{
+      const amount=Number(instrumentEqProfiles[key])||0;
+      if(!amount)return total;
+      const response=INSTRUMENT_CURVES[key].reduce((sum,[freq,q,shape])=>
+        sum+peqBandResponse({freq,q,gain:shape*amount,enabled:true},hz),0);
+      return total+response;
+    },0);
   }
   function renderInstrumentEq() {
     const host=$("instrumentEqControls"),select=$("instrumentEqSelect"),toggle=$("instrumentEqEnabled");
@@ -203,8 +208,13 @@
     const label=document.createElement("span");label.textContent="Gain";
     line.append(label);
     const input=document.createElement("input");input.type="range";input.min="-12";input.max="12";input.step="0.1";input.value=String(instrumentEqProfiles[instrumentEqSelected]||0);
-    input.addEventListener("input",()=>{instrumentEqProfiles[instrumentEqSelected]=Number(input.value);output.textContent=(input.value>0?"+":"")+Number(input.value).toFixed(1)+" dB";applyInstrumentEqChange(false);});
-    input.addEventListener("change",()=>persist());
+    input.addEventListener("input",()=>{
+      instrumentEqProfiles[instrumentEqSelected]=Number(input.value);
+      output.textContent=(input.value>0?"+":"")+Number(input.value).toFixed(1)+" dB";
+      applyInstrumentEqChange(false);
+      scheduleSmoothPersist();
+    });
+    input.addEventListener("change",()=>{flushSmoothChanges();persist();});
     row.append(line,input);card.appendChild(row);host.appendChild(card);
     const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ปรับ Gain ของโปรไฟล์ที่เลือก":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
   }
