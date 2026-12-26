@@ -903,7 +903,8 @@
       pointer-events:none;display:block;opacity:0;transition:opacity .22s ease;
     }
     body[data-special] #beatLightCanvas{opacity:1}
-    @media(prefers-reduced-motion:reduce){#beatLightCanvas{display:none!important}}
+    /* Keep user-enabled music-reactive lights visible even when Android reduces system animations. */
+    @media(prefers-reduced-motion:reduce){#beatLightCanvas{display:block!important;transition:none!important}}
     
     /* Now Playing: polished mini-player; accent follows the source app */
     #nowPlayingCard{--np-accent:var(--accent-primary);--np-accent-2:var(--accent-secondary);position:relative;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--np-accent) 19%,transparent),transparent 58%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--np-accent-2) 13%,transparent),transparent 55%),var(--bg-card);border-color:color-mix(in srgb,var(--np-accent) 42%,var(--border-subtle));transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
