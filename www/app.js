@@ -453,10 +453,10 @@
   function drawBeatLight(timestamp){
     beatLightFrame=0;
     if(beatLightMode==="off"||document.hidden)return;
-    if(timestamp-beatLightLastTime<30){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
+    if(timestamp-beatLightLastTime<50){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
     const canvas=ensureBeatLightCanvas(),rect=canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
-    const dpr=Math.min(2,window.devicePixelRatio||1),w=rect.width,h=rect.height;
+    const dpr=Math.min(window.innerWidth<=900?1.25:1.75,window.devicePixelRatio||1),w=rect.width,h=rect.height;
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -1167,7 +1167,7 @@
   function runSpectrumRenderFrame(timestamp) {
     spectrumRenderFrame = 0;
     if (!canRenderMusicSpectrum()) return;
-    if (timestamp - spectrumLastFrameAt >= 33) {
+    if (timestamp - spectrumLastFrameAt >= 50) {
       spectrumLastFrameAt = timestamp;
       drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
     }
@@ -1286,7 +1286,7 @@
     if(!canvas)return;
     const rect=canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2)return;
-    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    const dpr=Math.max(1,Math.min(window.innerWidth<=900?1.25:1.75,window.devicePixelRatio||1));
     const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     const ctx=canvas.getContext("2d");
@@ -1354,6 +1354,7 @@
     const deck=document.querySelector(".eq-console");
     if(deck)deck.classList.toggle("has-signal",active);
   }
+  let lastEqMeterUpdateAt = 0;
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
     const plugin=getPlugin();
@@ -1394,7 +1395,7 @@
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestSignal = signal;
-      updateEqSpectrumMeters(values,signal);
+      if(Date.now()-lastEqMeterUpdateAt>=200){lastEqMeterUpdateAt=Date.now();updateEqSpectrumMeters(values,signal);}
       document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
@@ -1424,7 +1425,7 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,document.hidden?1000:120);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,document.hidden?1000:180);
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
