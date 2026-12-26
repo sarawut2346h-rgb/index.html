@@ -1930,101 +1930,49 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
 
   
-/* MIC LEVEL layout repair: full-width panel and truly centered vertical mixer fader */
+/* MIC LEVEL: keep the fader inside its own compact panel; never inherit EQ-band sizing. */
 #micMonitorPanel{
-  display:block!important;
-  grid-column:1 / -1!important;
-  justify-self:stretch!important;
-  align-self:stretch!important;
-  width:100%!important;
-  max-width:100%!important;
-  min-width:0!important;
-  box-sizing:border-box!important;
-  overflow:visible!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;overflow:hidden!important;position:relative!important;
 }
 #micMonitorPanel .ctrl-top{width:100%;min-width:0;box-sizing:border-box;gap:8px;flex-wrap:wrap}
-#micMonitorPanel .tool-fader-stage{
-  display:flex!important;
-  justify-content:center!important;
-  align-items:center!important;
-  width:100%!important;
-  min-width:0!important;
-  min-height:226px!important;
-  padding:10px 0 8px!important;
-  box-sizing:border-box!important;
-  overflow:visible!important;
+#micMonitorPanel .mic-fader-stage{
+  display:flex!important;justify-content:center!important;align-items:center!important;
+  width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
+  padding:12px 0!important;margin:0!important;box-sizing:border-box!important;
+  overflow:hidden!important;
 }
-#micMonitorPanel .tool-band-col{
-  display:flex!important;
-  flex:0 0 96px!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:flex-start!important;
-  width:96px!important;
-  max-width:96px!important;
-  min-width:96px!important;
-  min-height:210px!important;
-  box-sizing:border-box!important;
+#micMonitorPanel .mic-fader-stage>.mixer-fader-control{
+  width:112px!important;min-width:112px!important;max-width:112px!important;
+  min-height:0!important;height:auto!important;margin:0 auto!important;padding:0!important;
+  gap:7px!important;overflow:hidden!important;
 }
-#micMonitorPanel .tool-band-col .band-val,
-#micMonitorPanel .tool-band-col .band-freq{width:100%;text-align:center;box-sizing:border-box}
-#micMonitorPanel .tool-band-col .v-slider-wrap{
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  width:58px!important;
-  height:150px!important;
-  min-height:150px!important;
-  margin:0 auto!important;
-  box-sizing:border-box!important;
+#micMonitorPanel .mic-fader-stage .mixer-fader-track{
+  width:100%!important;height:164px!important;min-height:164px!important;
+  box-sizing:border-box!important;overflow:hidden!important;
 }
-#micMonitorPanel input[type="range"].v-slider{
-  display:block!important;
-  position:relative!important;
-  width:38px!important;
-  min-width:38px!important;
-  height:142px!important;
-  min-height:142px!important;
-  flex:0 0 38px!important;
-  margin:0 auto!important;
-  padding:0!important;
-  writing-mode:vertical-lr!important;
-  direction:rtl!important;
-  transform:none!important;
-  box-sizing:border-box!important;
-  touch-action:pan-x!important;
+#micMonitorPanel .mic-fader-stage input[type="range"].mixer-fader-input{
+  width:34px!important;height:150px!important;min-height:150px!important;
+  margin:0!important;transform:none!important;writing-mode:vertical-lr!important;
+  direction:rtl!important;touch-action:pan-x!important;
 }
-#micMonitorPanel input[type="range"].v-slider::-webkit-slider-thumb{
-  transform:none!important;
-  margin:0!important;
-}
-#micMonitorPanel input[type="range"].v-slider::-moz-range-thumb{
-  transform:none!important;
-  margin:0!important;
-}
+#micMonitorPanel .mic-fader-stage .mixer-fader-limits{width:100%!important}
 #micMonitorPanel .music-actions{
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  align-items:stretch!important;
-  gap:8px!important;
-  width:100%!important;
-  min-width:0!important;
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;
   box-sizing:border-box!important;
 }
 #micMonitorPanel .music-actions button{
-  width:100%!important;
-  min-width:0!important;
-  min-height:58px!important;
-  margin:0!important;
-  white-space:normal!important;
-  box-sizing:border-box!important;
+  width:100%!important;min-width:0!important;min-height:58px!important;margin:0!important;
+  white-space:normal!important;box-sizing:border-box!important;
 }
 #micMonitorPanel #micMonitorStatus{grid-column:1 / -1;min-width:0}
 @media(max-width:360px){
   #micMonitorPanel .music-actions{grid-template-columns:1fr!important}
 }
 
-</style>
+  </style>
 
 
 
@@ -2322,14 +2270,8 @@ body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!impo
           <span class="ctrl-name">MIC LEVEL • ปรับเสียงไมโครโฟน</span>
           <span class="ctrl-val" id="micGainValue">100%</span>
         </div>
-        <div class="tool-fader-stage">
-          <div class="band-col tool-band-col">
-            <div class="band-val" id="micGainCardValue">100%</div>
-            <div class="v-slider-wrap">
-              <input class="v-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
-            </div>
-            <div class="band-freq">MIC</div>
-          </div>
+        <div class="tool-fader-stage mic-fader-stage">
+          <input class="v-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
         </div>
         <div class="section-note">ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด</div>
         <div class="music-actions" style="margin-top:10px;">
