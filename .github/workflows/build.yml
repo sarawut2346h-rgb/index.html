@@ -109,9 +109,9 @@ jobs:
 
             var T = { enabled:true, preamp:0, masterGain:0, balance:0, masterBoost:0, limiter:true,
                       bass:0, mid:0, treble:0, crossover:0.5, subEnabled:false, subGain:0, subCutoff:80,
-                      bandMode:"custom", gains:[], peqGains:[] };
+                      bandMode:"custom", gains:[], gainsLeft:[], gainsRight:[], peqGains:[] };
             var S = { preamp:0, masterGain:0, balance:0, masterBoost:0, bass:0, mid:0, treble:0, crossover:0.5,
-                      subEnabled:false, subGain:0, subCutoff:80, gains:[], peqGains:[] };
+                      subEnabled:false, subGain:0, subCutoff:80, gains:[], gainsLeft:[], gainsRight:[], peqGains:[] };
 
             var rampTimer = null, beatTimer = null;
             var nativeBins = null, nativePollBusy = false;
@@ -201,8 +201,9 @@ jobs:
             }
 
             /* ---------- Native payload ---------- */
-            function buildGains(){
-              var count = Math.max(10, Math.min(32, Math.max(T.gains.length, S.gains.length)));
+            function buildGains(source){
+              var values = Array.isArray(source) && source.length ? source : S.gains;
+              var count = Math.max(10, Math.min(32, Math.max(T.gains.length, S.gains.length, values.length)));
               var out = [];
               if (!T.enabled) { for (var z = 0; z < count; z++) out.push(0); return out; }
 
@@ -215,7 +216,7 @@ jobs:
 
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
-                var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
+                var raw = (values[i] !== undefined) ? clamp(values[i], -15, 15) : 0;
                 var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
                 var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
                 var hz = EQ_FREQS[i] !== undefined ? EQ_FREQS[i] : 20 * Math.pow(1000, pos);
@@ -246,6 +247,8 @@ jobs:
               return {
                 enabled: on,
                 gains: buildGains(),
+                gainsLeft: buildGains(S.gainsLeft),
+                gainsRight: buildGains(S.gainsRight),
                 peqGains: buildPeqGains(),
                 bass: on ? Number(clamp(S.bass, 0, 15).toFixed(2)) : 0,
                 masterBoost: Number((T.limiter ? Math.min(boostRaw, 6) : boostRaw).toFixed(2)),
@@ -294,8 +297,11 @@ jobs:
               }
               if (!!T.subEnabled !== !!S.subEnabled) return false;
               var len = Math.max(T.gains.length, S.gains.length);
-              for (var j = 0; j < len; j++) {
-                if (Math.abs((S.gains[j] || 0) - (T.gains[j] || 0)) > 0.005) return false;
+              for (var j = 0; j < len; j++) if (Math.abs((S.gains[j] || 0) - (T.gains[j] || 0)) > 0.005) return false;
+              for (var ch = 0; ch < 2; ch++) {
+                var key = ch === 0 ? "gainsLeft" : "gainsRight";
+                var channelLen = Math.max(T[key].length, S[key].length);
+                for (var q = 0; q < channelLen; q++) if (Math.abs((S[key][q] || 0) - (T[key][q] || 0)) > 0.005) return false;
               }
               var peqLen = Math.max(T.peqGains.length, S.peqGains.length);
               for (var k = 0; k < peqLen; k++) {
@@ -311,6 +317,11 @@ jobs:
                 var len = Math.max(T.gains.length, S.gains.length), next = [];
                 for (var i = 0; i < len; i++) next.push(stepToward(S.gains[i] || 0, T.gains[i] || 0, 0.75));
                 S.gains = next;
+                ["gainsLeft","gainsRight"].forEach(function(key){
+                  var n=Math.max(T[key].length,S[key].length),out=[];
+                  for(var q=0;q<n;q++)out.push(stepToward(S[key][q]||0,T[key][q]||0,0.75));
+                  S[key]=out;
+                });
                 var peqLen = Math.max(T.peqGains.length, S.peqGains.length), peqNext = [];
                 for (var p = 0; p < peqLen; p++) peqNext.push(stepToward(S.peqGains[p] || 0, T.peqGains[p] || 0, 0.75));
                 S.peqGains = peqNext;
@@ -328,6 +339,8 @@ jobs:
                 KEYS.forEach(function(k){ S[k] = T[k]; });
                 S.subEnabled = !!T.subEnabled;
                 S.gains = T.gains.slice(0, 32);
+                S.gainsLeft = T.gainsLeft.slice(0,32);
+                S.gainsRight = T.gainsRight.slice(0,32);
                 S.peqGains = T.peqGains.slice(0, 32);
                 if (rampTimer) { clearInterval(rampTimer); rampTimer = null; }
                 push(true);
@@ -377,9 +390,9 @@ jobs:
                 var prev = !!T.enabled;
                 if (patch && typeof patch === "object") {
                   var p = Object.assign({}, patch);
-                  if (Array.isArray(p.gains)) {
-                    p.gains = p.gains.slice(0, 32).map(function(x){ return clamp(x, -18, 18); });
-                  }
+                  if (Array.isArray(p.gains)) p.gains = p.gains.slice(0, 32).map(function(x){ return clamp(x, -18, 18); });
+                  if (Array.isArray(p.gainsLeft)) p.gainsLeft = p.gainsLeft.slice(0, 32).map(function(x){ return clamp(x, -18, 18); });
+                  if (Array.isArray(p.gainsRight)) p.gainsRight = p.gainsRight.slice(0, 32).map(function(x){ return clamp(x, -18, 18); });
                   if (Array.isArray(p.peqGains)) {
                     p.peqGains = p.peqGains.slice(0, 32).map(function(x){ return clamp(x, -15, 15); });
                   }
