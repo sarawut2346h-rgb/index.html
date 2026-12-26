@@ -971,6 +971,7 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
+  let captureFallbackAttempted = false, captureFallbackError = "";
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -1205,6 +1206,16 @@
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
       // Ignore capture noise and hide bars at zero device volume without stopping capture.
       const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
+      const captureMode=String(result?.captureMode||"media_projection");
+      // If playback capture is alive but returns silence, try Android Output Mix Visualizer once.
+      // This remains subject to Android's normal audio-visualizer permission and device support.
+      if(captureMode==="media_projection"&&active&&Number(result?.readCount)>0&&!signal&&spectrumDeviceVolumePercent>0&&!captureFallbackAttempted&&Date.now()-captureStartedAt>3500){
+        captureFallbackAttempted=true;
+        if(plugin?.startOutputMixCapture){
+          try{await plugin.startOutputMixCapture();captureFallbackError="";setMusicStatus("กำลังสลับไปใช้ระบบจับเสียงสำรอง...");}
+          catch(fallbackErr){captureFallbackError=String(fallbackErr?.message||fallbackErr||"ไม่ทราบสาเหตุ");console.warn("[No12] Output Mix fallback unavailable",fallbackErr);}
+        }else captureFallbackError="APK นี้ไม่มีระบบจับเสียงสำรอง";
+      }
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
@@ -1219,7 +1230,11 @@
         capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
-      } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
+      } else if(captureMode==="output_mix_visualizer"&&Number(result?.readCount)>0&&!signal){
+        setMusicStatus("ระบบจับเสียงสำรองทำงาน • ยังไม่พบสัญญาณเสียง");
+      } else if(captureFallbackError){
+        setMusicStatus("จับเสียงจากแอปต้นทางไม่ได้ • ระบบสำรองใช้ไม่ได้: "+captureFallbackError);
+      } else if(captureMode==="media_projection"&&active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
         setMusicStatus("ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง");
       } else {
         setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
@@ -1239,7 +1254,7 @@
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
-    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
+    captureStarting=true;captureFallbackAttempted=false;captureFallbackError="";$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
     const plugin=getPlugin();
     if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
@@ -1259,7 +1274,7 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    capturePolling=false;captureFallbackAttempted=false;captureFallbackError="";clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
