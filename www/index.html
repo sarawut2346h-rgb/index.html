@@ -1738,6 +1738,22 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 }
 
 
+
+    .instrument-eq-card{border-color:rgba(77,217,188,.32)}
+    .instrument-mode-tools{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:10px}
+    .instrument-mode-tools label{font-size:.82rem;font-weight:700;color:var(--text-secondary)}
+    .instrument-mode-tools select{grid-column:1/-1;width:100%;min-height:42px}
+    .instrument-eq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .instrument-filter{min-width:0;padding:11px;border:1px solid var(--border-subtle);border-radius:13px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:9px}
+    .instrument-filter-head,.instrument-control-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .instrument-filter-head strong{font-size:.86rem}
+    .instrument-filter-enable{display:flex;align-items:center;gap:5px;font-size:.72rem;color:var(--text-secondary)}
+    .instrument-control{display:flex;flex-direction:column;gap:4px;min-width:0}
+    .instrument-control-line{font-size:.72rem;color:var(--text-secondary)}
+    .instrument-control output{font-size:.75rem;font-weight:800;color:#5fe4c5;font-variant-numeric:tabular-nums}
+    .instrument-control input{width:100%;min-width:0}
+    @media(max-width:520px){.instrument-eq-grid{grid-template-columns:1fr}}
+
     /* Professional four-band parametric EQ */
     .peq-layout{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:14px;align-items:stretch}
     .peq-graph-wrap{min-width:0;background:#090e16;border:1px solid rgba(130,155,180,.2);border-radius:13px;overflow:hidden}
@@ -1987,7 +2003,23 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     </nav>
     <div class="page-hint" id="pageHint">ปัดซ้ายหรือขวาเพื่อเปลี่ยนหน้า</div>
     <div class="page-viewport" id="pageViewport">
-      <div class="app-page active" data-page="0">
+  
+    <section class="glass-card instrument-eq-card" id="instrumentEqCard">
+      <div class="section-head">
+        <div><div class="section-title">INSTRUMENT EQ MODE</div><div class="section-note">ปรับโทนเสียงตามส่วนประกอบความถี่ของเครื่องดนตรี • แยกค่าจาก Parametric EQ</div></div>
+        <label class="peq-active"><input id="instrumentEqEnabled" type="checkbox"> Active</label>
+      </div>
+      <div class="instrument-mode-tools">
+        <label for="instrumentEqSelect">เลือกเครื่องดนตรี</label>
+        <select id="instrumentEqSelect" aria-label="เลือกเครื่องดนตรี"></select>
+        <button class="mini-btn" id="instrumentEqReset" type="button">รีเซ็ตเครื่องดนตรีนี้</button>
+      </div>
+      <div class="instrument-eq-grid" id="instrumentEqControls"></div>
+      <div class="peq-footnote" id="instrumentEqStatus">Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ</div>
+      <div class="peq-footnote">ปรับ Frequency, Gain และ Q ของแต่ละส่วนเสียงได้อิสระ ระบบนำเส้นโค้งไปประมวลผลผ่าน Native DSP 31 แบนด์ จึงมีความละเอียดตามขั้นความถี่ของเอนจิน ไม่ใช่การแยกเสียงต้นฉบับของเครื่องดนตรี</div>
+    </section>
+
+    <div class="app-page active" data-page="0">
     <!-- Band Mode & Presets -->
     <section class="glass-card">
       <div class="section-head">
