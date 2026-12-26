@@ -1889,6 +1889,10 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     }
 
 
+    #nowPlayingCard .now-playing-transport .mini-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s ease,background-color .08s ease,opacity .08s ease}
+    #nowPlayingCard .now-playing-transport .mini-btn:active,
+    #nowPlayingCard .now-playing-transport .mini-btn.np-command-active{transform:scale(.94);background:rgba(255,255,255,.20)!important}
+    #nowPlayingCard .now-playing-transport .mini-btn[aria-busy="true"]{opacity:.88}
     #nowPlayingCard .np-pause-icon{display:inline-block;width:15px;height:19px;box-sizing:border-box;border-left:4px solid #fff;border-right:4px solid #fff;vertical-align:middle;}
 
     #nowPlayingCard .now-playing-display-toggle{display:inline-flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;flex:0 0 auto;white-space:nowrap}
