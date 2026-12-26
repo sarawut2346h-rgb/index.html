@@ -1930,7 +1930,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
 
   
-/* MIC LEVEL: keep the fader inside its own compact panel; never inherit EQ-band sizing. */
+/* MIC LEVEL: dedicated mixer fader markup and dimensions (not EQ-band layout). */
 #micMonitorPanel{
   display:flex!important;flex-direction:column!important;align-items:stretch!important;
   width:100%!important;max-width:100%!important;min-width:0!important;
@@ -1940,28 +1940,58 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 #micMonitorPanel .mic-fader-stage{
   display:flex!important;justify-content:center!important;align-items:center!important;
   width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
-  padding:12px 0!important;margin:0!important;box-sizing:border-box!important;
+  padding:8px 0!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important;
+}
+#micMonitorPanel .mic-mixer-fader{
+  display:flex!important;flex:0 0 156px!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;
+  width:112px!important;min-width:112px!important;max-width:112px!important;
+  height:156px!important;min-height:156px!important;max-height:156px!important;
+  margin:0 auto!important;padding:4px!important;gap:0!important;box-sizing:border-box!important;
   overflow:hidden!important;
 }
-#micMonitorPanel .mic-fader-stage>.mixer-fader-control{
-  width:112px!important;min-width:112px!important;max-width:112px!important;
-  min-height:0!important;height:auto!important;margin:0 auto!important;padding:0!important;
-  gap:7px!important;overflow:hidden!important;
-}
-#micMonitorPanel .mic-fader-stage .mixer-fader-track{
+#micMonitorPanel .mic-mixer-fader .mixer-fader-track{
+  position:relative!important;display:flex!important;flex:0 0 148px!important;
+  align-items:center!important;justify-content:center!important;
   width:100%!important;height:148px!important;min-height:148px!important;max-height:148px!important;
   margin:0!important;padding:0!important;box-sizing:border-box!important;overflow:hidden!important;
 }
-#micMonitorPanel .mic-fader-stage input[type="range"].mixer-fader-input{
-  display:block!important;width:34px!important;height:140px!important;min-height:140px!important;max-height:140px!important;
-  margin:0 auto!important;padding:0!important;transform:none!important;writing-mode:vertical-lr!important;
-  direction:rtl!important;touch-action:pan-x!important;
+#micMonitorPanel .mic-mixer-fader .mixer-fader-input{
+  position:relative!important;display:block!important;flex:0 0 34px!important;
+  width:34px!important;height:140px!important;min-height:140px!important;max-height:140px!important;
+  margin:0 auto!important;padding:0!important;transform:none!important;
+  -webkit-appearance:none!important;appearance:none!important;
+  writing-mode:vertical-lr!important;direction:rtl!important;
+  touch-action:pan-x!important;box-sizing:border-box!important;
+  background:transparent!important;
 }
-#micMonitorPanel .mic-fader-stage .mixer-fader-limits{width:100%!important}
+#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-webkit-slider-runnable-track{
+  width:7px!important;height:100%!important;border:0!important;border-radius:4px!important;
+  background:linear-gradient(90deg,#687785,#d0d9df 48%,#667582)!important;
+}
+#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-webkit-slider-thumb{
+  -webkit-appearance:none!important;appearance:none!important;
+  width:29px!important;height:18px!important;margin:0!important;border-radius:4px!important;
+  background:linear-gradient(180deg,#f4f6f7,#9ca9b3)!important;
+  border:1px solid #263746!important;box-shadow:0 2px 4px rgba(0,0,0,.65)!important;
+}
+#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-moz-range-track{
+  width:7px!important;height:100%!important;border:0!important;border-radius:4px!important;background:#9eabb5!important;
+}
+#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-moz-range-thumb{
+  width:27px!important;height:16px!important;border-radius:4px!important;
+  background:#dce3e8!important;border:1px solid #263746!important;
+}
+#micMonitorPanel .mic-mixer-fader .mixer-fader-limits{
+  position:absolute!important;z-index:3!important;top:5px!important;bottom:5px!important;left:5px!important;
+  display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;
+  width:20px!important;margin:0!important;padding:0!important;
+  font-size:.58rem!important;line-height:1!important;color:#aab9c4!important;pointer-events:none!important;
+}
+#micMonitorPanel .section-note{max-width:100%;box-sizing:border-box;text-align:center}
 #micMonitorPanel .music-actions{
   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  align-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;
-  box-sizing:border-box!important;
+  align-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;
 }
 #micMonitorPanel .music-actions button{
   width:100%!important;min-width:0!important;min-height:58px!important;margin:0!important;
@@ -1970,6 +2000,9 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 #micMonitorPanel #micMonitorStatus{grid-column:1 / -1;min-width:0}
 @media(max-width:360px){
   #micMonitorPanel .music-actions{grid-template-columns:1fr!important}
+  #micMonitorPanel .mic-mixer-fader{flex-basis:148px!important;height:148px!important;min-height:148px!important;max-height:148px!important}
+  #micMonitorPanel .mic-mixer-fader .mixer-fader-track{flex-basis:140px!important;height:140px!important;min-height:140px!important;max-height:140px!important}
+  #micMonitorPanel .mic-mixer-fader .mixer-fader-input{height:132px!important;min-height:132px!important;max-height:132px!important}
 }
 
   </style>
@@ -2281,8 +2314,13 @@ body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!impo
           <span class="ctrl-name">MIC LEVEL • ปรับเสียงไมโครโฟน</span>
           <span class="ctrl-val" id="micGainValue">100%</span>
         </div>
-        <div class="tool-fader-stage mic-fader-stage">
-          <input class="v-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+        <div class="mic-fader-stage">
+          <div class="mixer-fader-control mic-mixer-fader">
+            <div class="mixer-fader-track">
+              <div class="mixer-fader-limits"><span>200</span><span>0</span></div>
+              <input class="v-slider mixer-fader-input" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+            </div>
+          </div>
         </div>
         <div class="section-note">ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด</div>
         <div class="music-actions" style="margin-top:10px;">
