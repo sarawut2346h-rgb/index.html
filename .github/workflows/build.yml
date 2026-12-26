@@ -1131,8 +1131,17 @@ jobs:
             public static long aiPcmWriteIndex(){
               synchronized(AI_PCM_LOCK){return aiPcmWriteIndex;}
             }
-            // Reads samples beginning at an absolute sample cursor. If a consumer
-            // falls behind, the oldest available samples are returned safely.
+            public static long aiPcmOldestIndex(){
+              synchronized(AI_PCM_LOCK){return Math.max(0L,aiPcmWriteIndex-AI_PCM_RING.length);}
+            }
+            public static void resetAiPcm(){
+              synchronized(AI_PCM_LOCK){
+                java.util.Arrays.fill(AI_PCM_RING,(short)0);
+                aiPcmWriteIndex=0L;
+              }
+            }
+            // Reads samples beginning at an absolute sample cursor. Consumers can
+            // compare their cursor with aiPcmOldestIndex() to detect an overrun.
             public static int readAiPcm(long fromIndex,short[] destination){
               if(destination==null||destination.length==0)return 0;
               synchronized(AI_PCM_LOCK){
@@ -1146,7 +1155,7 @@ jobs:
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","Thanadon Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
-              captureStatus="starting";captureError="";readCount=0;inputRms=0;
+              captureStatus="starting";captureError="";readCount=0;inputRms=0;resetAiPcm();
               int result=i.getIntExtra("resultCode",0); Intent data=i.getParcelableExtra("projectionData");
               Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12internal"):new Notification.Builder(this);
               Notification n=b.setContentTitle("Thanadon Eq Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
@@ -1185,6 +1194,7 @@ jobs:
                 try{n=r.read(samples,0,size);}catch(Throwable t){Log.e("No12Capture","playback read failed",t);break;}
                 if(n<0){Log.w("No12Capture","playback read error "+n);captureError="AudioRecord.read returned "+n;captureStatus="error";break;}
                 if(n==0)continue;
+                if(!running||recorder!=r)break;
                 // Preserve raw mono PCM before the legacy spectrum analyzer transforms it.
                 No12PlaybackCaptureService.appendAiPcm(samples,n);
                 readCount++;double rms=0;
@@ -1231,7 +1241,7 @@ jobs:
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}resetAiPcm();bins=new int[24];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
