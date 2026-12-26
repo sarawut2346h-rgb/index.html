@@ -1947,6 +1947,21 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     @media (prefers-reduced-motion:reduce){
       *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
     }
+    /* Lower GPU cost on phones/tablets while keeping translucent card styling. */
+    @media (max-width:900px){
+      *,*::before,*::after{
+        -webkit-backdrop-filter:none!important;
+        backdrop-filter:none!important;
+      }
+      .glass-card{
+        -webkit-backdrop-filter:blur(4px)!important;
+        backdrop-filter:blur(4px)!important;
+        box-shadow:0 5px 14px rgba(0,0,0,.20)!important;
+      }
+      #nowPlayingCard,#beatLightCanvas{ -webkit-backdrop-filter:none!important;backdrop-filter:none!important; }
+      .page-viewport{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y}
+      .app-shell{transform:none!important;filter:none!important}
+    }
 </style>
 
 
