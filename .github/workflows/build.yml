@@ -1110,8 +1110,39 @@ jobs:
           package com.no12.equalizer;
           import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
           public class No12PlaybackCaptureService extends Service {
-            private static volatile int[] bins=new int[24]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
+            private static volatile int[] bins=new int[24]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0;
+            // Isolated bounded PCM tap for the future on-device AI engine.
+            // Existing spectrum/FFT capture remains unchanged.
+            private static final Object AI_PCM_LOCK=new Object();
+            private static final short[] AI_PCM_RING=new short[32768];
+            private static long aiPcmWriteIndex=0L;
+            private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
             public static int[] spectrum(){return bins.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
+            public static void appendAiPcm(short[] source,int count){
+              if(source==null||count<=0)return;
+              int n=Math.min(count,source.length);
+              synchronized(AI_PCM_LOCK){
+                for(int i=0;i<n;i++){
+                  AI_PCM_RING[(int)(aiPcmWriteIndex%AI_PCM_RING.length)]=source[i];
+                  aiPcmWriteIndex++;
+                }
+              }
+            }
+            public static long aiPcmWriteIndex(){
+              synchronized(AI_PCM_LOCK){return aiPcmWriteIndex;}
+            }
+            // Reads samples beginning at an absolute sample cursor. If a consumer
+            // falls behind, the oldest available samples are returned safely.
+            public static int readAiPcm(long fromIndex,short[] destination){
+              if(destination==null||destination.length==0)return 0;
+              synchronized(AI_PCM_LOCK){
+                long end=aiPcmWriteIndex;
+                long start=Math.max(Math.max(0L,fromIndex),end-AI_PCM_RING.length);
+                int count=(int)Math.min(destination.length,Math.max(0L,end-start));
+                for(int i=0;i<count;i++)destination[i]=AI_PCM_RING[(int)((start+i)%AI_PCM_RING.length)];
+                return count;
+              }
+            }
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","Thanadon Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
@@ -1154,6 +1185,8 @@ jobs:
                 try{n=r.read(samples,0,size);}catch(Throwable t){Log.e("No12Capture","playback read failed",t);break;}
                 if(n<0){Log.w("No12Capture","playback read error "+n);captureError="AudioRecord.read returned "+n;captureStatus="error";break;}
                 if(n==0)continue;
+                // Preserve raw mono PCM before the legacy spectrum analyzer transforms it.
+                No12PlaybackCaptureService.appendAiPcm(samples,n);
                 readCount++;double rms=0;
                 for(int i=0;i<n;i++){double v=samples[i]/32768.0;rms+=v*v;}
                 rms=Math.sqrt(rms/n);inputRms=rms;
