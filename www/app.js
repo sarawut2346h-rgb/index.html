@@ -262,6 +262,7 @@
   }
   function setBassProfile(mode) {
     bassProfile=["deep","soft","sub"].includes(mode)?mode:"off";
+    if(bassProfile==="off")bassProfileAmount=0;
     updateBassProfileUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
   }
   function setBassProfileAmount(value) {
@@ -1000,7 +1001,7 @@
       }
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
-      bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??0)));
+      bassProfileAmount=bassProfile==="off"?0:Math.max(0,Math.min(100,Number(s.bassProfileAmount??0)));
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
