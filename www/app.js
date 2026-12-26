@@ -1680,14 +1680,13 @@
     toggle.addEventListener("change", () => setNowPlayingVisible(toggle.checked));
     const bindTransport = (id, action) => {
       const button = $(id); if (!button) return;
-      let commandPending = false;
+      let pendingCommands = 0;
       button.addEventListener("click", () => {
         const plugin = getPlugin();
         if (!plugin?.controlNowPlaying) { notify("กรุณาใช้ APK Android รุ่นที่รองรับการควบคุมเพลง"); return; }
         // Keep the control tappable and show feedback immediately. Do not wait
         // for a metadata refresh before allowing the next user interaction.
-        if (commandPending) return;
-        commandPending = true;
+        pendingCommands++;
         button.classList.add("np-command-active");
         button.setAttribute("aria-busy", "true");
         if (action === "playPause") {
@@ -1713,9 +1712,11 @@
           notify("ส่งคำสั่งควบคุมเพลงไม่สำเร็จ");
           refreshNowPlaying();
         }).finally(() => {
-          commandPending = false;
-          button.classList.remove("np-command-active");
-          button.removeAttribute("aria-busy");
+          pendingCommands = Math.max(0, pendingCommands - 1);
+          if (!pendingCommands) {
+            button.classList.remove("np-command-active");
+            button.removeAttribute("aria-busy");
+          }
         });
       });
     };
