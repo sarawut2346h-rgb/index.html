@@ -284,6 +284,7 @@
   }
 
   let beatLightFrame = 0, beatLightMode = "off", beatLightBass = 0, beatLightLevel = 0;
+  let beatLightResponseMode = "full", beatLightSpectrumValues = [];
   let beatLightLastTime = 0, beatLightPhase = 0;
   let beatLightSpeed = 2, beatLightFlash = 35, beatLightFlashRate = 2;
   let beatLightSize = 1;
@@ -396,7 +397,7 @@
       ctx.setLineDash([Math.max(18,w*.075),Math.max(18,w*.055)]);ctx.lineDashOffset=-beatLightPhase*(w+h)*10;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="sparkle"){
-      const count=70,bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=70,bins=Array.isArray(beatLightSpectrumValues)?beatLightSpectrumValues:[];
       for(let i=0;i<count;i++){
         const t=(i/count+beatLightPhase*.22)%1,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[i%bins.length])||0)/100)):0;
@@ -407,7 +408,7 @@
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="equalizer"){
-      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(beatLightSpectrumValues)?beatLightSpectrumValues:[];
       for(let i=0;i<count;i++){
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[Math.floor(i/count*bins.length)])||0)/100)):0;
         const lit=Math.max(.07,v*1.35)*(.4+beatLightBass*.8),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
@@ -430,20 +431,30 @@
   }
   function updateBeatLightSignal(values,hasSignal,inputRms=0){
     const bins=Array.isArray(values)?values:[];
-    if(!hasSignal||!bins.length){beatLightLevel=0;return;}
-    // Weight the low-frequency bins more heavily so the border reacts to bass,
-    // while retaining a little energy from nearby bands for kick/snare impact.
-    const n=Math.max(1,Math.min(10,Math.ceil(bins.length*.22)));
-    let weighted=0,totalWeight=0;
-    for(let i=0;i<n;i++){
-      const weight=1-(i/n)*.42;
-      const value=Math.max(0,Math.min(100,Number(bins[i])||0));
-      weighted+=value*weight;totalWeight+=weight;
+    if(!bins.length){
+      beatLightLevel=0;beatLightSpectrumValues=[];return;
     }
-    const spectrumLevel=totalWeight?weighted/totalWeight:0;
-    const rmsDb=20*Math.log10(Math.max(1e-7,Number(inputRms)||0));
-    const rmsLevel=Math.max(0,Math.min(100,(rmsDb+90)*1.5));
-    const level=Math.max(spectrumLevel,rmsLevel*.65);
+    // The native analyzer exposes 24 logarithmic bands spanning 20 Hz–20 kHz.
+    // 20–160 Hz therefore occupies approximately the first 8 bands.
+    const bassBandCount=Math.max(1,Math.min(bins.length,Math.ceil(bins.length*Math.log(160/20)/Math.log(20000/20))));
+    const selected=beatLightResponseMode==="bass"
+      ? bins.slice(0,bassBandCount)
+      : bins.slice();
+    beatLightSpectrumValues=beatLightResponseMode==="bass"
+      ? bins.map((value,index)=>index<bassBandCount?value:0)
+      : bins.slice();
+    if(!hasSignal){
+      beatLightLevel=0;return;
+    }
+    let sum=0,peak=0;
+    for(const raw of selected){
+      const value=Math.max(0,Math.min(100,Number(raw)||0));
+      sum+=value;peak=Math.max(peak,value);
+    }
+    const average=selected.length?sum/selected.length:0;
+    // Use only the selected spectrum bands. Global RMS is deliberately excluded:
+    // it would let vocals/high frequencies trigger the bass-only mode.
+    const level=Math.max(average,peak*.28);
     beatLightLevel=Math.max(0,Math.min(1,(level-0.8)/42));
   }
   document.addEventListener("visibilitychange",()=>{
@@ -489,6 +500,31 @@
       });
       paint();
     }
+    document.querySelectorAll("[data-beat-response]").forEach(button=>{
+      button.addEventListener("click",()=>{
+        beatLightResponseMode=button.dataset.beatResponse==="bass"?"bass":"full";
+        document.querySelectorAll("[data-beat-response]").forEach(item=>{
+          const active=item===button;
+          item.classList.toggle("accent",active);
+          item.setAttribute("aria-pressed",active?"true":"false");
+        });
+        try{localStorage.setItem("no12-beatLightResponseMode",beatLightResponseMode);}catch(_){}
+        updateBeatLightSignal(spectrumLatestValues,spectrumLatestSignal);
+        const status=$("beatLightStatus");
+        if(status)status.textContent=beatLightResponseMode==="bass"
+          ?"โหมดเฉพาะเบส • ไฟตอบสนองเฉพาะ 20–160 Hz"
+          :"โหมดทุกย่าน • ไฟตอบสนองตามเบส เสียงกลาง และเสียงแหลม";
+      });
+    });
+    try{
+      const savedResponse=localStorage.getItem("no12-beatLightResponseMode");
+      if(savedResponse==="bass")beatLightResponseMode="bass";
+    }catch(_){}
+    document.querySelectorAll("[data-beat-response]").forEach(item=>{
+      const active=item.dataset.beatResponse===beatLightResponseMode;
+      item.classList.toggle("accent",active);
+      item.setAttribute("aria-pressed",active?"true":"false");
+    });
     $("beatLightCaptureBtn")?.addEventListener("click",startPlaybackCapture);
     $("beatLightStopCaptureBtn")?.addEventListener("click",stopPlaybackCapture);
     const controls=[
