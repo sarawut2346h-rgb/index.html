@@ -2104,24 +2104,7 @@ body[data-mode="light"] .ctrl-item.has-mixer-fader .ctrl-name{color:#172433!impo
  .ctrl-item.has-mixer-fader .mixer-fader-input{height:130px!important;min-height:130px!important;max-height:130px!important}
 }
 
-<style id="thanadon-fader-center-calibration">
-/* Center the visible thumb on the rail, not merely the range input box.
-   WebView geometry: rail=7px, WebKit thumb=29px => (29-7)/2 = 11px. */
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-webkit-slider-thumb{
-  margin-left:-11px!important;
-}
-#micMonitorPanel .mic-mixer-fader .mixer-fader-input::-moz-range-thumb{
-  margin-left:-10px!important;
-}
-/* Yamaha channel faders: 7px rail, 29px thumb => 11px correction. */
-.ctrl-item.has-mixer-fader .mixer-fader-input::-webkit-slider-thumb{
-  margin-left:-11px!important;
-}
-/* Base mixer skin uses a 27px thumb on a 7px rail => 10px correction. */
-.mixer-fader-input::-webkit-slider-thumb{
-  margin-left:-10px!important;
-}
-</style>
+
 
 </style>
 
