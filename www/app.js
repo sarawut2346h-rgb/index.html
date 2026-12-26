@@ -465,6 +465,9 @@
     // stops, the lights settle instead of continuing to run on a timer.
     beatLightBass+=(beatLightLevel-beatLightBass)*(beatLightLevel > beatLightBass ? 0.42 : 0.16);
     const audioActive=beatLightBass>.018;
+    if(!audioActive&&beatLightBass<.005&&beatLightLevel<.005){
+      ctx.clearRect(0,0,w,h);beatLightFrame=0;return;
+    }
     if(audioActive){
       beatLightPhase=(beatLightPhase+dt*.00016*beatLightSpeed)%1;
       beatLightFlashPhase=(beatLightFlashPhase+dt*beatLightFlashRate*.006283)%6.283185;
@@ -552,9 +555,16 @@
     // it would let vocals/high frequencies trigger the bass-only mode.
     const level=Math.max(average,peak*.28);
     beatLightLevel=Math.max(0,Math.min(1,(level-0.8)/42));
+    if(beatLightMode!=="off"&&!document.hidden&&beatLightLevel>.005&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
   }
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+    if(document.hidden){
+      stopSpectrumRender();
+    }else{
+      startSpectrumRender();
+      if(capturePolling){clearTimeout(captureTimer);captureTimer=setTimeout(pollPlaybackCapture,0);}
+      if(beatLightMode!=="off"&&!beatLightFrame&&(beatLightLevel>.005||beatLightBass>.005))beatLightFrame=requestAnimationFrame(drawBeatLight);
+    }
   });
   function setupBeatLightControls(){
     const autoPicker=$("beatLightAutoColorPicker");
@@ -1414,7 +1424,7 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,document.hidden?1000:120);
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
@@ -1461,7 +1471,7 @@
     if (enabled) {
       if (nowPlayingTimer) clearInterval(nowPlayingTimer);
       refreshNowPlaying();
-      nowPlayingTimer = setInterval(refreshNowPlaying, 1800);
+      nowPlayingTimer = setInterval(() => { if (!document.hidden) refreshNowPlaying(); }, 1800);
     } else if (nowPlayingTimer) {
       clearInterval(nowPlayingTimer);
       nowPlayingTimer = null;
