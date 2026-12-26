@@ -1933,6 +1933,29 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
 
 
+
+<style id="thanadon-mixer-fader-skin">
+/* Vertical mixer faders replace rotary dials across EQ and audio tools. */
+.mixer-fader-control{box-sizing:border-box;width:100%;min-width:0;min-height:184px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:8px 4px 4px;margin:5px auto;overflow:visible}
+.mixer-fader-track{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:154px;min-height:154px;border-radius:13px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(0,0,0,.13));border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 2px 8px rgba(0,0,0,.22)}
+.mixer-fader-input,.mixer-fader-input.h-slider{appearance:none!important;-webkit-appearance:none!important;display:block!important;position:relative!important;visibility:visible!important;opacity:1!important;clip-path:none!important;pointer-events:auto!important;box-sizing:border-box!important;width:34px!important;height:142px!important;min-height:142px!important;max-width:none!important;margin:0!important;padding:0!important;writing-mode:vertical-lr!important;direction:rtl!important;accent-color:var(--accent-primary,#ff8a32)!important;background:transparent!important;touch-action:pan-x!important;cursor:pointer!important}
+.mixer-fader-input::-webkit-slider-runnable-track{width:7px!important;height:100%!important;border-radius:99px!important;background:linear-gradient(180deg,rgba(255,255,255,.25),var(--accent-primary,#ff8a32) 48%,rgba(255,255,255,.18))!important;border:0!important}
+.mixer-fader-input::-webkit-slider-thumb{-webkit-appearance:none!important;appearance:none!important;width:27px!important;height:17px!important;border-radius:6px!important;background:linear-gradient(180deg,#fff,#b9c3d2)!important;border:2px solid var(--accent-primary,#ff8a32)!important;box-shadow:0 2px 8px rgba(0,0,0,.55),0 0 8px color-mix(in srgb,var(--accent-primary,#ff8a32) 42%,transparent)!important}
+.mixer-fader-input::-moz-range-track{width:7px!important;height:100%!important;border-radius:99px!important;background:rgba(255,255,255,.2)!important}
+.mixer-fader-input::-moz-range-thumb{width:23px!important;height:14px!important;border-radius:6px!important;background:#e8edf5!important;border:2px solid var(--accent-primary,#ff8a32)!important}
+.mixer-fader-limits{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:.62rem;line-height:1;color:var(--text-secondary,#9ca3af);font-variant-numeric:tabular-nums}
+.ctrl-item.has-mixer-fader{overflow:visible!important}
+.ctrl-item.has-mixer-fader>.ctrl-top .ctrl-val{display:block!important}
+.ctrl-item.has-mixer-fader>.mixer-fader-control{flex:1 0 auto}
+.band-col.has-mixer-fader{overflow:visible!important}
+.band-col>.mixer-fader-control{min-height:136px}
+.band-col>.mixer-fader-control .mixer-fader-track{height:112px;min-height:112px}
+.band-col>.mixer-fader-control .mixer-fader-input{height:100px!important;min-height:100px!important}
+.peq-control>.mixer-fader-control{grid-column:1/-1}
+body[data-mode="light"] .mixer-fader-track{background:linear-gradient(180deg,rgba(15,23,42,.035),rgba(15,23,42,.09));border-color:rgba(15,23,42,.12)}
+@media(max-width:380px){.mixer-fader-control{min-height:168px}.mixer-fader-track{height:140px;min-height:140px}.mixer-fader-input{height:128px!important;min-height:128px!important}}
+</style>
+
 </head>
 <body data-theme="flame">
   <div class="app-shell">
@@ -2232,7 +2255,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
               <span class="section-note">ความเข้มของเบส</span>
               <span class="ctrl-val" id="bassProfileAmountValue">50%</span>
             </div>
-            <input class="h-slider" id="bassProfileAmount" type="range" min="0" max="100" step="1" value="50" />
+            <input class="h-slider" id="bassProfileAmount" type="range" min="0" max="100" step="1" value="0" />
             <div class="section-note" id="bassProfileDescription">เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก</div>
           </div>
 
