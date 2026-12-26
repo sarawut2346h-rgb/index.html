@@ -2,7 +2,7 @@ name: Build Thanadon Eq Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls", "fix/spotify-outputmix-fallback" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/spotify-outputmix-fallback", "feature/ai-audio-engine-pcm" ]
   workflow_dispatch:
 
 permissions:
