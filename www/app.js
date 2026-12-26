@@ -48,6 +48,7 @@
     {freq:16000,q:1,gain:0,type:"Bell",enabled:true}
   ];
   let peqBands = DEFAULT_PEQ_BANDS.map(band=>({...band}));
+  let peqBandCount = 10;
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
@@ -141,7 +142,7 @@
     return Number.isFinite(db)?Math.max(-36,Math.min(36,db)):0;
   }
   function peqResponseAt(hz) {
-    return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
+    return peqBands.slice(0,peqBandCount).reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
   function getGraphicGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
@@ -582,14 +583,25 @@
   }
 
 
-  function initParametricEq(){
+  function renderPeqBandButtons(){
     const host=$("peqBandButtons");if(!host)return;
     host.innerHTML="";
-    peqBands.forEach((band,i)=>{
+    peqBands.slice(0,peqBandCount).forEach((band,i)=>{
       const b=document.createElement("button");b.type="button";b.className="peq-band-btn"+(i===peqSelectedBand?" active":"")+(band.enabled?"":" is-off");
       b.textContent=String(i+1);b.setAttribute("aria-label","เลือก PEQ band "+(i+1));
       b.addEventListener("click",()=>{peqSelectedBand=i;updateParametricEqUI();});
       host.appendChild(b);
+    });
+    const count=$("peqBandCount");if(count)count.value=String(peqBandCount);
+  }
+  function initParametricEq(){
+    const host=$("peqBandButtons");if(!host)return;
+    renderPeqBandButtons();
+    $("peqBandCount")?.addEventListener("change",ev=>{
+      peqBandCount=Math.max(1,Math.min(10,Math.round(Number(ev.target.value)||10)));
+      if(peqSelectedBand>=peqBandCount)peqSelectedBand=peqBandCount-1;
+      renderPeqBandButtons();updateParametricEqUI();
+      applyAudioSettings();flushSmoothChanges();
     });
     const freq=$("peqFreq"),q=$("peqQ"),gain=$("peqGain"),type=$("peqType"),toggle=$("peqEnabled");
     if(!freq||!q||!gain||!type||!toggle)return;
@@ -635,10 +647,12 @@
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
     if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
     if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
+    if($("peqBandCountValue"))$("peqBandCountValue").textContent=peqBandCount+" / 10";
     if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
     if(refreshButtons){
       document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("active",i===peqSelectedBand));
       document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("is-off",!peqBands[i].enabled));
+      const count=$("peqBandCount");if(count)count.value=String(peqBandCount);
     }
     if(!peqGraphFrame)peqGraphFrame=requestAnimationFrame(()=>{peqGraphFrame=0;drawParametricEqGraph();});
   }
@@ -653,8 +667,9 @@
     const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((PEQ_MAX_GAIN-db)/(PEQ_MAX_GAIN-PEQ_MIN_GAIN))*ph;
     for(let db=PEQ_MIN_GAIN;db<=PEQ_MAX_GAIN;db+=5){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
     [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(hz=>{const xx=x(hz);c.strokeStyle="rgba(140,160,180,.16)";c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.fillStyle="#aab8c8";c.font=(9*dpr)+"px sans-serif";c.textAlign="center";c.fillText(hz>=1000?(hz/1000)+"k":String(hz),xx,h-9*dpr);});
-    const response=hz=>peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
-    peqBands.forEach((band,i)=>{
+    const activeBands=peqBands.slice(0,peqBandCount);
+    const response=hz=>activeBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
+    activeBands.forEach((band,i)=>{
       if(!band.enabled)return;
       c.beginPath();c.strokeStyle=i===peqSelectedBand?"rgba(255,204,100,.85)":"rgba(70,220,190,.38)";c.lineWidth=(i===peqSelectedBand?2.1:1.3)*dpr;
       for(let n=0;n<=300;n++){const hz=20*Math.pow(1000,n/300),xx=x(hz),yy=y(peqBandResponse(band,hz));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
@@ -857,7 +872,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -868,6 +883,7 @@
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
+      if(s.peqBandCount!==undefined)peqBandCount=Math.max(1,Math.min(10,Math.round(Number(s.peqBandCount)||10)));
       if(Array.isArray(s.peqBands)&&s.peqBands.length){
         // Migrate older four-band saves without losing their existing settings;
         // initialize bands 5–10 from defaults on first launch after this update.
@@ -882,6 +898,7 @@
           };
         });
       }
+      peqBandCount=Math.max(1,Math.min(10,peqBandCount));
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
@@ -2186,6 +2203,7 @@
     "เปิดหรือปิดการแสดงข้อมูลเพลง":["เปิดหรือปิดการแสดงข้อมูลเพลง","Show or hide music information","显示或隐藏歌曲信息","曲情報の表示/非表示","음악 정보 표시/숨기기"],
     "หน้าฟังก์ชัน":["หน้าฟังก์ชัน","Feature page","功能页面","機能ページ","기능 페이지"],
     "เลือกจำนวนแบนด์ EQ":["เลือกจำนวนแบนด์ EQ","Select EQ band count","选择 EQ 频段数量","EQバンド数を選択","EQ 밴드 수 선택"],
+    "จำนวน PARAMETRIC BANDS":["จำนวน PARAMETRIC BANDS","Number of PARAMETRIC BANDS","参数频段数量","パラメトリックバンド数","파라메트릭 밴드 수"],
     "กราฟ Parametric EQ 20 Hz ถึง 20 kHz":["กราฟ Parametric EQ 20 Hz ถึง 20 kHz","Parametric EQ graph, 20 Hz to 20 kHz","参数均衡器曲线，20 Hz 至 20 kHz","20 Hz～20 kHzのパラメトリックEQグラフ","20 Hz~20 kHz 파라메트릭 EQ 그래프"],
     "กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์":["กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์","Real-time music spectrum graph","实时音乐频谱图","リアルタイム音楽スペクトラムグラフ","실시간 음악 스펙트럼 그래프"],
     "โหมดไฟแสดงย่านเสียง":["โหมดไฟแสดงย่านเสียง","Audio spectrum lighting mode","音频频谱灯光模式","オーディオスペクトラム照明モード","오디오 스펙트럼 조명 모드"],
