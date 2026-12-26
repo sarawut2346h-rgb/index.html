@@ -147,23 +147,28 @@
   }
 
   // Instrument EQ profiles are independent of the user's 10-band PEQ settings.
+  // Frequency landmarks are mix-engineering starting points, not fixed instrument boundaries.
+  // A real instrument's spectrum changes with tuning, playing style, microphone and arrangement.
   const INSTRUMENT_DEFAULTS = {
-    kick:[["Sub / Weight",55,0.85],["Body / Punch",95,1.1],["Beater / Click",3200,1.4]],
-    snare:[["Body",190,1.0],["Crack / Attack",2400,1.25],["Wire / Crisp",6500,1.1]],
-    bass:[["Fundamental",80,0.9],["Note Definition",700,1.0],["String Attack",2400,1.25]],
-    hihat:[["Stick / Tick",6500,1.2],["Metal / Sizzle",9500,1.0],["Air",13500,0.8]],
-    cymbals:[["Body",4800,0.9],["Shimmer",9000,0.85],["Air",14500,0.75]],
-    guitar:[["Body",180,0.9],["Presence",2200,1.0],["Pick / Edge",4200,1.1]],
-    piano:[["Low Body",120,0.85],["Note Body",520,0.9],["Hammer / Attack",3200,1.0]],
-    vocals:[["Body",180,0.9],["Presence",3000,1.0],["Air",10500,0.8]]
+    kick:[["Depth / Weight",70,1.0],["Knock / Body",130,1.0],["Boxiness",350,1.2],["Beater Attack",3500,1.1]],
+    snare:[["Body / Fatness",200,1.0],["Ring / Resonance",600,2.0],["Crack / Attack",3000,1.1],["Wire / Snap",9000,0.9]],
+    bass:[["Low Bottom",70,0.9],["Note Character",300,1.0],["Pluck / Definition",850,1.0],["Pop / String Attack",2500,1.1]],
+    hihat:[["Gong / Low Resonance",200,1.1],["Harshness",5000,1.0],["Shimmer",10000,0.9]],
+    cymbals:[["Clunk / Low Resonance",200,1.0],["Stick / Presence",3000,1.0],["Sizzle / Shimmer",10000,0.9]],
+    electricGuitar:[["Body / Fullness",240,1.0],["Bite / Presence",2500,1.0],["Fizz / Edge",6500,1.0]],
+    acousticGuitar:[["Low Weight",90,0.9],["Body",240,1.0],["Presence",2500,1.0],["String Detail",7000,0.9]],
+    piano:[["Low Body",100,0.9],["Presence",3500,1.0],["Hammer Attack",10000,0.9]],
+    vocals:[["Chest / Body",150,0.9],["Presence / Intelligibility",3000,1.0],["Breath / Air",11000,0.9]]
   };
-  const INSTRUMENT_NAMES = {kick:"กลองทุ้ม (Kick)",snare:"สแนร์ (Snare)",bass:"เบส (Bass)",hihat:"ฉิ่ง / Hi-hat",cymbals:"ฉาบ (Cymbals)",guitar:"กีตาร์ (Guitar)",piano:"เปียโน (Piano)",vocals:"เสียงร้อง (Vocals)"};
+  const INSTRUMENT_NAMES = {kick:"กลองทุ้ม (Kick)",snare:"สแนร์ (Snare)",bass:"เบส (Bass)",hihat:"ฉิ่ง / Hi-hat",cymbals:"ฉาบ (Cymbals)",electricGuitar:"กีตาร์ไฟฟ้า",acousticGuitar:"กีตาร์โปร่ง",piano:"เปียโน (Piano)",vocals:"เสียงร้อง (Vocals)"};
   let instrumentEqEnabled = false, instrumentEqSelected = "kick";
   let instrumentEqProfiles = Object.fromEntries(Object.entries(INSTRUMENT_DEFAULTS).map(([key,items])=>[key,items.map(([name,freq,q])=>({name,freq,q,gain:0,enabled:true}))]));
   function instrumentEqResponseAt(hz) {
     if(!instrumentEqEnabled)return 0;
+    // Apply ONLY the currently selected instrument profile; other profiles stay stored but inactive.
+    const filters=instrumentEqProfiles[instrumentEqSelected]||[];
     let sum=0;
-    Object.values(instrumentEqProfiles).forEach(filters=>filters.forEach(filter=>{sum+=peqBandResponse(filter,hz);}));
+    filters.forEach(filter=>{sum+=peqBandResponse(filter,hz);});
     return Math.max(-24,Math.min(24,sum));
   }
   function renderInstrumentEq() {
@@ -200,7 +205,7 @@
       });
       host.appendChild(card);
     });
-    const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ใช้โปรไฟล์ทุกเครื่องดนตรีที่ปรับค่าไว้":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
+    const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ใช้เฉพาะโปรไฟล์เครื่องดนตรีที่เลือก":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
   }
   function applyInstrumentEqChange(save=true) {
     applyAudioSettings();syncNative();renderAdjustmentStatus();
@@ -208,7 +213,7 @@
     const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ปรับ DSP แล้ว":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
   }
   function setupInstrumentEq() {
-    $("instrumentEqSelect")?.addEventListener("change",event=>{instrumentEqSelected=event.target.value;renderInstrumentEq();});
+    $("instrumentEqSelect")?.addEventListener("change",event=>{instrumentEqSelected=INSTRUMENT_DEFAULTS[event.target.value]?event.target.value:"kick";renderInstrumentEq();applyInstrumentEqChange();});
     $("instrumentEqEnabled")?.addEventListener("change",event=>{instrumentEqEnabled=event.target.checked;renderInstrumentEq();applyInstrumentEqChange();});
     $("instrumentEqReset")?.addEventListener("click",()=>{
       instrumentEqProfiles[instrumentEqSelected]=(INSTRUMENT_DEFAULTS[instrumentEqSelected]||[]).map(([name,freq,q])=>({name,freq,q,gain:0,enabled:true}));
