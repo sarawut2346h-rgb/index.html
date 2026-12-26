@@ -2,7 +2,7 @@ name: Build Thanadon Eq Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/spotify-outputmix-fallback" ]
   workflow_dispatch:
 
 permissions:
@@ -1403,6 +1403,13 @@ jobs:
                   }
               }
 
+              @PluginMethod
+              public synchronized void startOutputMixCapture(PluginCall call) {
+                  // Keep MediaProjection running until Output Mix successfully starts.
+                  // getVisualizerData will prefer Output Mix once its callback is active.
+                  startOutputMixVisualizer(call);
+              }
+
               private synchronized void startOutputMixVisualizer(PluginCall call) {
                   try {
                       releaseVisualizer();
@@ -1616,8 +1623,9 @@ jobs:
                   JSObject ret = new JSObject();
                   org.json.JSONArray values = new org.json.JSONArray();
                   String projectionStatus = No12PlaybackCaptureService.captureStatus();
-                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus);
-                  if (projectionWasRequested) {
+                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
+                  boolean outputMixSelected = outputMixActive && "capturing".equals(outputMixStatus);
+                  if (projectionWasRequested && !outputMixSelected) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
                       ret.put("active", No12PlaybackCaptureService.isActive());
                       ret.put("captureStatus", projectionStatus);

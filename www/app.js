@@ -1,3 +1,4 @@
+// Instrument EQ mode: independent instrument profiles mapped into the existing native 31-band PEQ stage.
 (() => {
   "use strict";
 
@@ -48,6 +49,7 @@
     {freq:16000,q:1,gain:0,type:"Bell",enabled:true}
   ];
   let peqBands = DEFAULT_PEQ_BANDS.map(band=>({...band}));
+  let peqBandCount = 10;
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
@@ -141,19 +143,99 @@
     return Number.isFinite(db)?Math.max(-36,Math.min(36,db)):0;
   }
   function peqResponseAt(hz) {
-    return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
+    return peqBands.slice(0,peqBandCount).reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
+
+  // Instrument EQ: one simple amount control per selected instrument profile.
+  // These are fixed broad tonal curves; overlapping instruments may also be affected.
+  const INSTRUMENT_CURVES = {
+    // Each profile has a deliberately distinct broad tonal fingerprint.
+    // The single Gain slider scales this contour; it is not source separation.
+    kick:[[55,0.85,1.2],[95,1,0.65],[280,1.15,-0.75],[3200,1,0.8]],
+    snare:[[180,1,1.05],[500,1.3,-0.75],[2200,1,1.15],[7500,0.9,0.65]],
+    bass:[[45,0.85,1.15],[140,1,0.65],[400,1.1,-0.8],[1100,1,0.65],[2600,1,0.35]],
+    hihat:[[350,1,-0.55],[6500,0.9,1.05],[10500,0.8,0.95]],
+    cymbals:[[220,1,-0.45],[4200,1,0.8],[9000,0.85,1.05],[14000,0.8,0.55]],
+    electricGuitar:[[180,1,-0.65],[700,1,0.65],[2400,0.9,1.1],[5200,1,-0.45]],
+    acousticGuitar:[[110,0.9,0.7],[280,1,-0.55],[3200,0.95,0.9],[8000,0.85,0.7]],
+    piano:[[90,0.9,0.65],[450,1,-0.35],[2800,1,0.75],[9500,0.85,0.65]],
+    vocals:[[160,0.9,0.75],[450,1.1,-0.45],[2800,0.9,1.15],[10000,0.85,0.7]]
+  };
+  const INSTRUMENT_DESCRIPTIONS = {
+    kick:"เน้นแรงกระแทกและน้ำหนักลูกกระเดื่อง พร้อมลดความขุ่น",
+    snare:"เพิ่มเนื้อกลองและเสียงแตกชัด พร้อมคุมเสียงก้อง",
+    bass:"เพิ่มฐานเสียงต่ำและความชัดของโน้ต ลดเสียงขุ่นช่วงต่ำกลาง",
+    hihat:"เน้นประกายฉิ่งและความคมของปลายเสียง",
+    cymbals:"เพิ่มประกายฉาบและหางเสียงสูง พร้อมลดเสียงทึบ",
+    electricGuitar:"ดันย่านกัด/พุ่งของกีตาร์ไฟฟ้า พร้อมคุมความขุ่นและความแหลมบาด",
+    acousticGuitar:"เพิ่มเนื้อไม้และรายละเอียดสาย ให้เสียงโปร่งขึ้น",
+    piano:"เพิ่มน้ำหนักคีย์และความชัดของหัวโน้ต โดยคงความเป็นธรรมชาติ",
+    vocals:"ดันความชัดของคำร้อง เพิ่มเนื้อเสียงและลมหายใจ"
+  };
+  const INSTRUMENT_NAMES = {kick:"กลองทุ้ม (Kick)",snare:"สแนร์ (Snare)",bass:"เบส (Bass)",hihat:"ฉิ่ง / Hi-hat",cymbals:"ฉาบ (Cymbals)",electricGuitar:"กีตาร์ไฟฟ้า",acousticGuitar:"กีตาร์โปร่ง",piano:"เปียโน (Piano)",vocals:"เสียงร้อง (Vocals)"};
+  let instrumentEqEnabled=false,instrumentEqSelected="kick";
+  let instrumentEqProfiles=Object.fromEntries(Object.keys(INSTRUMENT_CURVES).map(key=>[key,0]));
+  function instrumentEqResponseAt(hz) {
+    if(!instrumentEqEnabled)return 0;
+    const amount=Number(instrumentEqProfiles[instrumentEqSelected])||0;
+    if(!amount)return 0;
+    return INSTRUMENT_CURVES[instrumentEqSelected].reduce((sum,[freq,q,shape])=>
+      sum+peqBandResponse({freq,q,gain:shape*amount,enabled:true},hz),0);
+  }
+  function renderInstrumentEq() {
+    const host=$("instrumentEqControls"),select=$("instrumentEqSelect"),toggle=$("instrumentEqEnabled");
+    if(!host||!select)return;
+    select.innerHTML="";
+    Object.entries(INSTRUMENT_NAMES).forEach(([key,label])=>{const option=document.createElement("option");option.value=key;option.textContent=label;select.appendChild(option);});
+    select.value=instrumentEqSelected;
+    if(toggle)toggle.checked=instrumentEqEnabled;
+    host.innerHTML="";
+    const card=document.createElement("div");card.className="instrument-filter";
+    const head=document.createElement("div");head.className="instrument-filter-head";
+    const title=document.createElement("strong");title.textContent=INSTRUMENT_NAMES[instrumentEqSelected]||"Instrument";
+    const output=document.createElement("output");output.textContent=(instrumentEqProfiles[instrumentEqSelected]>0?"+":"")+Number(instrumentEqProfiles[instrumentEqSelected]||0).toFixed(1)+" dB";
+    head.append(title,output);card.appendChild(head);
+    const description=document.createElement("div");description.className="instrument-profile-description";
+    description.textContent=INSTRUMENT_DESCRIPTIONS[instrumentEqSelected]||"ปรับโทนเสียงของโปรไฟล์ที่เลือก";
+    card.appendChild(description);
+    const row=document.createElement("label");row.className="instrument-control";
+    const line=document.createElement("span");line.className="instrument-control-line";
+    const label=document.createElement("span");label.textContent="Gain";
+    line.append(label);
+    const input=document.createElement("input");input.type="range";input.min="-12";input.max="12";input.step="0.1";input.value=String(instrumentEqProfiles[instrumentEqSelected]||0);
+    input.addEventListener("input",()=>{instrumentEqProfiles[instrumentEqSelected]=Number(input.value);output.textContent=(input.value>0?"+":"")+Number(input.value).toFixed(1)+" dB";applyInstrumentEqChange(false);});
+    input.addEventListener("change",()=>persist());
+    row.append(line,input);card.appendChild(row);host.appendChild(card);
+    const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ปรับ Gain ของโปรไฟล์ที่เลือก":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
+  }
+  function applyInstrumentEqChange(save=true) {
+    applyAudioSettings();syncNative();renderAdjustmentStatus();
+    if(save)persist();
+    const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ปรับ DSP แล้ว":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
+  }
+  function setupInstrumentEq() {
+    $("instrumentEqSelect")?.addEventListener("change",event=>{instrumentEqSelected=INSTRUMENT_CURVES[event.target.value]?event.target.value:"kick";renderInstrumentEq();applyInstrumentEqChange();});
+    $("instrumentEqEnabled")?.addEventListener("change",event=>{instrumentEqEnabled=event.target.checked;renderInstrumentEq();applyInstrumentEqChange();});
+    $("instrumentEqReset")?.addEventListener("click",()=>{instrumentEqProfiles[instrumentEqSelected]=0;renderInstrumentEq();applyInstrumentEqChange();notify("รีเซ็ต Gain ของเครื่องดนตรีที่เลือกแล้ว");});
+    $("instrumentEqResetAll")?.addEventListener("click",()=>{
+      Object.keys(INSTRUMENT_CURVES).forEach(key=>{instrumentEqProfiles[key]=0;});
+      renderInstrumentEq();applyInstrumentEqChange();
+      notify("รีเซ็ต Gain เครื่องดนตรีทุกชนิดเป็น 0 dB แล้ว");
+    });
+    renderInstrumentEq();
+  }
+
   function getGraphicGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
       (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
     )));
   }
   function getPeqGains() {
-    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
+    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz)+instrumentEqResponseAt(hz))));
   }
   function getEffectiveGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
-      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])
+      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i]) + instrumentEqResponseAt(frequencies[i])
     )));
   }
   function updateBassProfileUI() {
@@ -284,6 +366,7 @@
   }
 
   let beatLightFrame = 0, beatLightMode = "off", beatLightBass = 0, beatLightLevel = 0;
+  let beatLightResponseMode = "full", beatLightSpectrumValues = [];
   let beatLightLastTime = 0, beatLightPhase = 0;
   let beatLightSpeed = 2, beatLightFlash = 35, beatLightFlashRate = 2;
   let beatLightSize = 1;
@@ -396,7 +479,7 @@
       ctx.setLineDash([Math.max(18,w*.075),Math.max(18,w*.055)]);ctx.lineDashOffset=-beatLightPhase*(w+h)*10;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="sparkle"){
-      const count=70,bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=70,bins=Array.isArray(beatLightSpectrumValues)?beatLightSpectrumValues:[];
       for(let i=0;i<count;i++){
         const t=(i/count+beatLightPhase*.22)%1,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[i%bins.length])||0)/100)):0;
@@ -407,7 +490,7 @@
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="equalizer"){
-      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(beatLightSpectrumValues)?beatLightSpectrumValues:[];
       for(let i=0;i<count;i++){
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[Math.floor(i/count*bins.length)])||0)/100)):0;
         const lit=Math.max(.07,v*1.35)*(.4+beatLightBass*.8),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
@@ -430,20 +513,30 @@
   }
   function updateBeatLightSignal(values,hasSignal,inputRms=0){
     const bins=Array.isArray(values)?values:[];
-    if(!hasSignal||!bins.length){beatLightLevel=0;return;}
-    // Weight the low-frequency bins more heavily so the border reacts to bass,
-    // while retaining a little energy from nearby bands for kick/snare impact.
-    const n=Math.max(1,Math.min(10,Math.ceil(bins.length*.22)));
-    let weighted=0,totalWeight=0;
-    for(let i=0;i<n;i++){
-      const weight=1-(i/n)*.42;
-      const value=Math.max(0,Math.min(100,Number(bins[i])||0));
-      weighted+=value*weight;totalWeight+=weight;
+    if(!bins.length){
+      beatLightLevel=0;beatLightSpectrumValues=[];return;
     }
-    const spectrumLevel=totalWeight?weighted/totalWeight:0;
-    const rmsDb=20*Math.log10(Math.max(1e-7,Number(inputRms)||0));
-    const rmsLevel=Math.max(0,Math.min(100,(rmsDb+90)*1.5));
-    const level=Math.max(spectrumLevel,rmsLevel*.65);
+    // The native analyzer exposes 24 logarithmic bands spanning 20 Hz–20 kHz.
+    // 20–160 Hz therefore occupies approximately the first 8 bands.
+    const bassBandCount=Math.max(1,Math.min(bins.length,Math.ceil(bins.length*Math.log(160/20)/Math.log(20000/20))));
+    const selected=beatLightResponseMode==="bass"
+      ? bins.slice(0,bassBandCount)
+      : bins.slice();
+    beatLightSpectrumValues=beatLightResponseMode==="bass"
+      ? bins.map((value,index)=>index<bassBandCount?value:0)
+      : bins.slice();
+    if(!hasSignal){
+      beatLightLevel=0;return;
+    }
+    let sum=0,peak=0;
+    for(const raw of selected){
+      const value=Math.max(0,Math.min(100,Number(raw)||0));
+      sum+=value;peak=Math.max(peak,value);
+    }
+    const average=selected.length?sum/selected.length:0;
+    // Use only the selected spectrum bands. Global RMS is deliberately excluded:
+    // it would let vocals/high frequencies trigger the bass-only mode.
+    const level=Math.max(average,peak*.28);
     beatLightLevel=Math.max(0,Math.min(1,(level-0.8)/42));
   }
   document.addEventListener("visibilitychange",()=>{
@@ -489,6 +582,31 @@
       });
       paint();
     }
+    document.querySelectorAll("[data-beat-response]").forEach(button=>{
+      button.addEventListener("click",()=>{
+        beatLightResponseMode=button.dataset.beatResponse==="bass"?"bass":"full";
+        document.querySelectorAll("[data-beat-response]").forEach(item=>{
+          const active=item===button;
+          item.classList.toggle("accent",active);
+          item.setAttribute("aria-pressed",active?"true":"false");
+        });
+        try{localStorage.setItem("no12-beatLightResponseMode",beatLightResponseMode);}catch(_){}
+        updateBeatLightSignal(spectrumLatestValues,spectrumLatestSignal);
+        const status=$("beatLightStatus");
+        if(status)status.textContent=beatLightResponseMode==="bass"
+          ?"โหมดเฉพาะเบส • ไฟตอบสนองเฉพาะ 20–160 Hz"
+          :"โหมดทุกย่าน • ไฟตอบสนองตามเบส เสียงกลาง และเสียงแหลม";
+      });
+    });
+    try{
+      const savedResponse=localStorage.getItem("no12-beatLightResponseMode");
+      if(savedResponse==="bass")beatLightResponseMode="bass";
+    }catch(_){}
+    document.querySelectorAll("[data-beat-response]").forEach(item=>{
+      const active=item.dataset.beatResponse===beatLightResponseMode;
+      item.classList.toggle("accent",active);
+      item.setAttribute("aria-pressed",active?"true":"false");
+    });
     $("beatLightCaptureBtn")?.addEventListener("click",startPlaybackCapture);
     $("beatLightStopCaptureBtn")?.addEventListener("click",stopPlaybackCapture);
     const controls=[
@@ -546,14 +664,25 @@
   }
 
 
-  function initParametricEq(){
+  function renderPeqBandButtons(){
     const host=$("peqBandButtons");if(!host)return;
     host.innerHTML="";
-    peqBands.forEach((band,i)=>{
+    peqBands.slice(0,peqBandCount).forEach((band,i)=>{
       const b=document.createElement("button");b.type="button";b.className="peq-band-btn"+(i===peqSelectedBand?" active":"")+(band.enabled?"":" is-off");
       b.textContent=String(i+1);b.setAttribute("aria-label","เลือก PEQ band "+(i+1));
       b.addEventListener("click",()=>{peqSelectedBand=i;updateParametricEqUI();});
       host.appendChild(b);
+    });
+    const count=$("peqBandCount");if(count)count.value=String(peqBandCount);
+  }
+  function initParametricEq(){
+    const host=$("peqBandButtons");if(!host)return;
+    renderPeqBandButtons();
+    $("peqBandCount")?.addEventListener("change",ev=>{
+      peqBandCount=Math.max(1,Math.min(10,Math.round(Number(ev.target.value)||10)));
+      if(peqSelectedBand>=peqBandCount)peqSelectedBand=peqBandCount-1;
+      renderPeqBandButtons();updateParametricEqUI();
+      applyAudioSettings();flushSmoothChanges();
     });
     const freq=$("peqFreq"),q=$("peqQ"),gain=$("peqGain"),type=$("peqType"),toggle=$("peqEnabled");
     if(!freq||!q||!gain||!type||!toggle)return;
@@ -599,10 +728,12 @@
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
     if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
     if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
+    if($("peqBandCountValue"))$("peqBandCountValue").textContent=peqBandCount+" / 10";
     if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
     if(refreshButtons){
       document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("active",i===peqSelectedBand));
       document.querySelectorAll(".peq-band-btn").forEach((el,i)=>el.classList.toggle("is-off",!peqBands[i].enabled));
+      const count=$("peqBandCount");if(count)count.value=String(peqBandCount);
     }
     if(!peqGraphFrame)peqGraphFrame=requestAnimationFrame(()=>{peqGraphFrame=0;drawParametricEqGraph();});
   }
@@ -617,8 +748,9 @@
     const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((PEQ_MAX_GAIN-db)/(PEQ_MAX_GAIN-PEQ_MIN_GAIN))*ph;
     for(let db=PEQ_MIN_GAIN;db<=PEQ_MAX_GAIN;db+=5){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
     [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(hz=>{const xx=x(hz);c.strokeStyle="rgba(140,160,180,.16)";c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.fillStyle="#aab8c8";c.font=(9*dpr)+"px sans-serif";c.textAlign="center";c.fillText(hz>=1000?(hz/1000)+"k":String(hz),xx,h-9*dpr);});
-    const response=hz=>peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
-    peqBands.forEach((band,i)=>{
+    const activeBands=peqBands.slice(0,peqBandCount);
+    const response=hz=>activeBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
+    activeBands.forEach((band,i)=>{
       if(!band.enabled)return;
       c.beginPath();c.strokeStyle=i===peqSelectedBand?"rgba(255,204,100,.85)":"rgba(70,220,190,.38)";c.lineWidth=(i===peqSelectedBand?2.1:1.3)*dpr;
       for(let n=0;n<=300;n++){const hz=20*Math.pow(1000,n/300),xx=x(hz),yy=y(peqBandResponse(band,hz));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
@@ -821,7 +953,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,instrumentEqEnabled,instrumentEqSelected,instrumentEqProfiles,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -832,6 +964,7 @@
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
+      if(s.peqBandCount!==undefined)peqBandCount=Math.max(1,Math.min(10,Math.round(Number(s.peqBandCount)||10)));
       if(Array.isArray(s.peqBands)&&s.peqBands.length){
         // Migrate older four-band saves without losing their existing settings;
         // initialize bands 5–10 from defaults on first launch after this update.
@@ -844,6 +977,15 @@
             type:["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell",
             enabled:b.enabled!==false
           };
+        });
+      }
+      peqBandCount=Math.max(1,Math.min(10,peqBandCount));
+      if(s.instrumentEqEnabled!==undefined)instrumentEqEnabled=!!s.instrumentEqEnabled;
+      if(s.instrumentEqSelected&&INSTRUMENT_CURVES[s.instrumentEqSelected])instrumentEqSelected=s.instrumentEqSelected;
+      if(s.instrumentEqProfiles&&typeof s.instrumentEqProfiles==="object"){
+        Object.keys(INSTRUMENT_CURVES).forEach(key=>{
+          const saved=s.instrumentEqProfiles[key];
+          instrumentEqProfiles[key]=Number.isFinite(Number(saved))?Math.max(-12,Math.min(12,Number(saved))):0;
         });
       }
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
@@ -971,6 +1113,7 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
+  let captureFallbackAttempted = false, captureFallbackError = "";
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -1205,6 +1348,16 @@
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
       // Ignore capture noise and hide bars at zero device volume without stopping capture.
       const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
+      const captureMode=String(result?.captureMode||"media_projection");
+      // If playback capture is alive but returns silence, try Android Output Mix Visualizer once.
+      // This remains subject to Android's normal audio-visualizer permission and device support.
+      if(captureMode==="media_projection"&&active&&Number(result?.readCount)>0&&!signal&&spectrumDeviceVolumePercent>0&&!captureFallbackAttempted&&Date.now()-captureStartedAt>3500){
+        captureFallbackAttempted=true;
+        if(plugin?.startOutputMixCapture){
+          try{await plugin.startOutputMixCapture();captureFallbackError="";setMusicStatus("กำลังสลับไปใช้ระบบจับเสียงสำรอง...");}
+          catch(fallbackErr){captureFallbackError=String(fallbackErr?.message||fallbackErr||"ไม่ทราบสาเหตุ");console.warn("[No12] Output Mix fallback unavailable",fallbackErr);}
+        }else captureFallbackError="APK นี้ไม่มีระบบจับเสียงสำรอง";
+      }
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
@@ -1219,7 +1372,11 @@
         capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
-      } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
+      } else if(captureMode==="output_mix_visualizer"&&Number(result?.readCount)>0&&!signal){
+        setMusicStatus("ระบบจับเสียงสำรองทำงาน • ยังไม่พบสัญญาณเสียง");
+      } else if(captureFallbackError){
+        setMusicStatus("จับเสียงจากแอปต้นทางไม่ได้ • ระบบสำรองใช้ไม่ได้: "+captureFallbackError);
+      } else if(captureMode==="media_projection"&&active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
         setMusicStatus("ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง");
       } else {
         setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
@@ -1239,7 +1396,7 @@
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
-    captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
+    captureStarting=true;captureFallbackAttempted=false;captureFallbackError="";$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
     const plugin=getPlugin();
     if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
@@ -1259,7 +1416,7 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    capturePolling=false;captureFallbackAttempted=false;captureFallbackError="";clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
@@ -1612,17 +1769,44 @@
     toggle.addEventListener("change", () => setNowPlayingVisible(toggle.checked));
     const bindTransport = (id, action) => {
       const button = $(id); if (!button) return;
-      button.addEventListener("click", async () => {
+      let pendingCommands = 0;
+      button.addEventListener("click", () => {
         const plugin = getPlugin();
         if (!plugin?.controlNowPlaying) { notify("กรุณาใช้ APK Android รุ่นที่รองรับการควบคุมเพลง"); return; }
-        button.disabled = true;
-        try {
-          const result = await plugin.controlNowPlaying({ action });
-          if (result?.success === false) notify(result.message || "แอปต้นทางไม่รองรับคำสั่งนี้");
-          await new Promise(resolve => setTimeout(resolve, 180));
-          await refreshNowPlaying();
-        } catch (err) { console.warn("[No12] Media transport failed", err); notify("ส่งคำสั่งควบคุมเพลงไม่สำเร็จ"); }
-        finally { button.disabled = false; }
+        // Keep the control tappable and show feedback immediately. Do not wait
+        // for a metadata refresh before allowing the next user interaction.
+        pendingCommands++;
+        button.classList.add("np-command-active");
+        button.setAttribute("aria-busy", "true");
+        if (action === "playPause") {
+          const state = $("nowPlayingState"), icon = $("nowPlayingPlayPauseBtn");
+          const currentlyPlaying = state?.textContent === "PLAYING";
+          if (state) state.textContent = currentlyPlaying ? "PAUSED" : "PLAYING";
+          if (icon) icon.innerHTML = currentlyPlaying ? "▶" : '<span class="np-pause-icon" aria-hidden="true"></span>';
+        }
+        let command;
+        try { command = plugin.controlNowPlaying({ action }); }
+        catch (err) { command = Promise.reject(err); }
+        Promise.resolve(command).then(result => {
+          if (result?.success === false) {
+            notify(result.message || "แอปต้นทางไม่รองรับคำสั่งนี้");
+            refreshNowPlaying();
+          } else {
+            // Android updates MediaSession asynchronously; refresh in the
+            // background so the tap itself never waits on the UI update.
+            setTimeout(() => refreshNowPlaying(), 280);
+          }
+        }).catch(err => {
+          console.warn("[No12] Media transport failed", err);
+          notify("ส่งคำสั่งควบคุมเพลงไม่สำเร็จ");
+          refreshNowPlaying();
+        }).finally(() => {
+          pendingCommands = Math.max(0, pendingCommands - 1);
+          if (!pendingCommands) {
+            button.classList.remove("np-command-active");
+            button.removeAttribute("aria-busy");
+          }
+        });
       });
     };
     bindTransport("nowPlayingPrevBtn", "previous");
@@ -2135,6 +2319,7 @@
     "เปิดหรือปิดการแสดงข้อมูลเพลง":["เปิดหรือปิดการแสดงข้อมูลเพลง","Show or hide music information","显示或隐藏歌曲信息","曲情報の表示/非表示","음악 정보 표시/숨기기"],
     "หน้าฟังก์ชัน":["หน้าฟังก์ชัน","Feature page","功能页面","機能ページ","기능 페이지"],
     "เลือกจำนวนแบนด์ EQ":["เลือกจำนวนแบนด์ EQ","Select EQ band count","选择 EQ 频段数量","EQバンド数を選択","EQ 밴드 수 선택"],
+    "จำนวน PARAMETRIC BANDS":["จำนวน PARAMETRIC BANDS","Number of PARAMETRIC BANDS","参数频段数量","パラメトリックバンド数","파라메트릭 밴드 수"],
     "กราฟ Parametric EQ 20 Hz ถึง 20 kHz":["กราฟ Parametric EQ 20 Hz ถึง 20 kHz","Parametric EQ graph, 20 Hz to 20 kHz","参数均衡器曲线，20 Hz 至 20 kHz","20 Hz～20 kHzのパラメトリックEQグラフ","20 Hz~20 kHz 파라메트릭 EQ 그래프"],
     "กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์":["กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์","Real-time music spectrum graph","实时音乐频谱图","リアルタイム音楽スペクトラムグラフ","실시간 음악 스펙트럼 그래프"],
     "โหมดไฟแสดงย่านเสียง":["โหมดไฟแสดงย่านเสียง","Audio spectrum lighting mode","音频频谱灯光模式","オーディオスペクトラム照明モード","오디오 스펙트럼 조명 모드"],
@@ -2281,7 +2466,7 @@
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
     setupSpeakerAnalyzerTools();
-    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();initParametricEq();
+    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();initParametricEq();setupInstrumentEq();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
