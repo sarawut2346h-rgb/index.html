@@ -1680,17 +1680,43 @@
     toggle.addEventListener("change", () => setNowPlayingVisible(toggle.checked));
     const bindTransport = (id, action) => {
       const button = $(id); if (!button) return;
-      button.addEventListener("click", async () => {
+      let commandPending = false;
+      button.addEventListener("click", () => {
         const plugin = getPlugin();
         if (!plugin?.controlNowPlaying) { notify("กรุณาใช้ APK Android รุ่นที่รองรับการควบคุมเพลง"); return; }
-        button.disabled = true;
-        try {
-          const result = await plugin.controlNowPlaying({ action });
-          if (result?.success === false) notify(result.message || "แอปต้นทางไม่รองรับคำสั่งนี้");
-          await new Promise(resolve => setTimeout(resolve, 180));
-          await refreshNowPlaying();
-        } catch (err) { console.warn("[No12] Media transport failed", err); notify("ส่งคำสั่งควบคุมเพลงไม่สำเร็จ"); }
-        finally { button.disabled = false; }
+        // Keep the control tappable and show feedback immediately. Do not wait
+        // for a metadata refresh before allowing the next user interaction.
+        if (commandPending) return;
+        commandPending = true;
+        button.classList.add("np-command-active");
+        button.setAttribute("aria-busy", "true");
+        if (action === "playPause") {
+          const state = $("nowPlayingState"), icon = $("nowPlayingPlayPauseBtn");
+          const currentlyPlaying = state?.textContent === "PLAYING";
+          if (state) state.textContent = currentlyPlaying ? "PAUSED" : "PLAYING";
+          if (icon) icon.innerHTML = currentlyPlaying ? "▶" : '<span class="np-pause-icon" aria-hidden="true"></span>';
+        }
+        let command;
+        try { command = plugin.controlNowPlaying({ action }); }
+        catch (err) { command = Promise.reject(err); }
+        Promise.resolve(command).then(result => {
+          if (result?.success === false) {
+            notify(result.message || "แอปต้นทางไม่รองรับคำสั่งนี้");
+            refreshNowPlaying();
+          } else {
+            // Android updates MediaSession asynchronously; refresh in the
+            // background so the tap itself never waits on the UI update.
+            setTimeout(() => refreshNowPlaying(), 280);
+          }
+        }).catch(err => {
+          console.warn("[No12] Media transport failed", err);
+          notify("ส่งคำสั่งควบคุมเพลงไม่สำเร็จ");
+          refreshNowPlaying();
+        }).finally(() => {
+          commandPending = false;
+          button.classList.remove("np-command-active");
+          button.removeAttribute("aria-busy");
+        });
       });
     };
     bindTransport("nowPlayingPrevBtn", "previous");
