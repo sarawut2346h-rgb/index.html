@@ -144,17 +144,89 @@
   function peqResponseAt(hz) {
     return peqBands.slice(0,peqBandCount).reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
+
+  // Instrument EQ profiles are independent of the user's 10-band PEQ settings.
+  const INSTRUMENT_DEFAULTS = {
+    kick:[["Sub / Weight",55,0.85],["Body / Punch",95,1.1],["Beater / Click",3200,1.4]],
+    snare:[["Body",190,1.0],["Crack / Attack",2400,1.25],["Wire / Crisp",6500,1.1]],
+    bass:[["Fundamental",80,0.9],["Note Definition",700,1.0],["String Attack",2400,1.25]],
+    hihat:[["Stick / Tick",6500,1.2],["Metal / Sizzle",9500,1.0],["Air",13500,0.8]],
+    cymbals:[["Body",4800,0.9],["Shimmer",9000,0.85],["Air",14500,0.75]],
+    guitar:[["Body",180,0.9],["Presence",2200,1.0],["Pick / Edge",4200,1.1]],
+    piano:[["Low Body",120,0.85],["Note Body",520,0.9],["Hammer / Attack",3200,1.0]],
+    vocals:[["Body",180,0.9],["Presence",3000,1.0],["Air",10500,0.8]]
+  };
+  const INSTRUMENT_NAMES = {kick:"กลองทุ้ม (Kick)",snare:"สแนร์ (Snare)",bass:"เบส (Bass)",hihat:"ฉิ่ง / Hi-hat",cymbals:"ฉาบ (Cymbals)",guitar:"กีตาร์ (Guitar)",piano:"เปียโน (Piano)",vocals:"เสียงร้อง (Vocals)"};
+  let instrumentEqEnabled = false, instrumentEqSelected = "kick";
+  let instrumentEqProfiles = Object.fromEntries(Object.entries(INSTRUMENT_DEFAULTS).map(([key,items])=>[key,items.map(([name,freq,q])=>({name,freq,q,gain:0,enabled:true}))]));
+  function instrumentEqResponseAt(hz) {
+    if(!instrumentEqEnabled)return 0;
+    let sum=0;
+    Object.values(instrumentEqProfiles).forEach(filters=>filters.forEach(filter=>{sum+=peqBandResponse(filter,hz);}));
+    return Math.max(-24,Math.min(24,sum));
+  }
+  function renderInstrumentEq() {
+    const host=$("instrumentEqControls"), select=$("instrumentEqSelect"), toggle=$("instrumentEqEnabled");
+    if(!host||!select)return;
+    select.innerHTML="";
+    Object.entries(INSTRUMENT_NAMES).forEach(([key,label])=>{const option=document.createElement("option");option.value=key;option.textContent=label;select.appendChild(option);});
+    select.value=instrumentEqSelected;
+    if(toggle)toggle.checked=instrumentEqEnabled;
+    host.innerHTML="";
+    (instrumentEqProfiles[instrumentEqSelected]||[]).forEach((filter,index)=>{
+      const card=document.createElement("div");card.className="instrument-filter";
+      const title=document.createElement("strong");title.textContent=filter.name;
+      const enabledLabel=document.createElement("label");enabledLabel.className="instrument-filter-enable";
+      const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=filter.enabled!==false;
+      enabled.addEventListener("change",()=>{filter.enabled=enabled.checked;applyInstrumentEqChange();});
+      enabledLabel.append(enabled,document.createTextNode("ใช้"));
+      const top=document.createElement("div");top.className="instrument-filter-head";top.append(title,enabledLabel);card.appendChild(top);
+      const controls=[
+        {key:"freq",label:"Frequency",min:0,max:1000,step:1,format:v=>{const hz=20*Math.pow(1000,v/1000);return hz>=1000?(hz/1000).toFixed(2)+" kHz":Math.round(hz)+" Hz";},toSlider:v=>Math.round(Math.log(Math.max(20,Math.min(20000,v))/20)/Math.log(1000)*1000),fromSlider:v=>20*Math.pow(1000,v/1000)},
+        {key:"gain",label:"Gain",min:-12,max:12,step:0.1,format:v=>(v>0?"+":"")+Number(v).toFixed(1)+" dB",toSlider:v=>v,fromSlider:v=>v},
+        {key:"q",label:"Q",min:0.3,max:10,step:0.05,format:v=>Number(v).toFixed(2),toSlider:v=>v,fromSlider:v=>v}
+      ];
+      controls.forEach(spec=>{
+        const row=document.createElement("label");row.className="instrument-control";
+        const line=document.createElement("span");line.className="instrument-control-line";
+        const name=document.createElement("span");name.textContent=spec.label;
+        const output=document.createElement("output");output.textContent=spec.format(filter[spec.key]);
+        line.append(name,output);
+        const input=document.createElement("input");input.type="range";input.min=String(spec.min);input.max=String(spec.max);input.step=String(spec.step);input.value=String(spec.toSlider(filter[spec.key]));
+        input.addEventListener("input",()=>{filter[spec.key]=spec.fromSlider(Number(input.value));output.textContent=spec.format(filter[spec.key]);applyInstrumentEqChange(false);});
+        input.addEventListener("change",()=>{persist();});
+        row.append(line,input);card.appendChild(row);
+      });
+      host.appendChild(card);
+    });
+    const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ใช้โปรไฟล์ทุกเครื่องดนตรีที่ปรับค่าไว้":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
+  }
+  function applyInstrumentEqChange(save=true) {
+    applyAudioSettings();syncNative();renderAdjustmentStatus();
+    if(save)persist();
+    const status=$("instrumentEqStatus");if(status)status.textContent=instrumentEqEnabled?"Instrument EQ เปิด • ปรับ DSP แล้ว":"Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ";
+  }
+  function setupInstrumentEq() {
+    $("instrumentEqSelect")?.addEventListener("change",event=>{instrumentEqSelected=event.target.value;renderInstrumentEq();});
+    $("instrumentEqEnabled")?.addEventListener("change",event=>{instrumentEqEnabled=event.target.checked;renderInstrumentEq();applyInstrumentEqChange();});
+    $("instrumentEqReset")?.addEventListener("click",()=>{
+      instrumentEqProfiles[instrumentEqSelected]=(INSTRUMENT_DEFAULTS[instrumentEqSelected]||[]).map(([name,freq,q])=>({name,freq,q,gain:0,enabled:true}));
+      renderInstrumentEq();applyInstrumentEqChange();
+    });
+    renderInstrumentEq();
+  }
+
   function getGraphicGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
       (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
     )));
   }
   function getPeqGains() {
-    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
+    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz)+instrumentEqResponseAt(hz))));
   }
   function getEffectiveGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
-      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])
+      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i]) + instrumentEqResponseAt(frequencies[i])
     )));
   }
   function updateBassProfileUI() {
@@ -872,7 +944,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,instrumentEqEnabled,instrumentEqSelected,instrumentEqProfiles,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -899,6 +971,17 @@
         });
       }
       peqBandCount=Math.max(1,Math.min(10,peqBandCount));
+      if(s.instrumentEqEnabled!==undefined)instrumentEqEnabled=!!s.instrumentEqEnabled;
+      if(s.instrumentEqSelected&&INSTRUMENT_DEFAULTS[s.instrumentEqSelected])instrumentEqSelected=s.instrumentEqSelected;
+      if(s.instrumentEqProfiles&&typeof s.instrumentEqProfiles==="object"){
+        Object.keys(INSTRUMENT_DEFAULTS).forEach(key=>{
+          const saved=Array.isArray(s.instrumentEqProfiles[key])?s.instrumentEqProfiles[key]:[];
+          instrumentEqProfiles[key]=INSTRUMENT_DEFAULTS[key].map(([name,freq,q],i)=>{
+            const f=saved[i]||{};
+            return {name,freq:Math.max(20,Math.min(20000,Number(f.freq)||freq)),q:Math.max(0.3,Math.min(10,Number(f.q)||q)),gain:Math.max(-12,Math.min(12,Number(f.gain)||0)),enabled:f.enabled!==false};
+          });
+        });
+      }
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
@@ -2377,7 +2460,7 @@
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
     setupSpeakerAnalyzerTools();
-    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();initParametricEq();
+    restore();updateBassProfileUI();renderThemes();renderPresets();renderBands();initParametricEq();setupInstrumentEq();
     // Wire the special animated color-mode controls and restore the saved selection.
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.addEventListener("click", () => setSpecialMode(button.dataset.specialMode));
