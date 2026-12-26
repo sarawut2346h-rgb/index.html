@@ -253,7 +253,7 @@
     if(select)select.value=bassProfile;
     if(amount)amount.value=String(bassProfileAmount);
     if($("bassProfileValue"))$("bassProfileValue").textContent=bassProfileNames[bassProfile]||"ปิด";
-    if($("bassProfileAmountValue"))$("bassProfileAmountValue").textContent=(bassProfile==="off"?0:bassProfileAmount)+"%";
+    if($("bassProfileAmountValue"))$("bassProfileAmountValue").textContent=bassProfileAmount+"%";
     if($("bassProfileDescription"))$("bassProfileDescription").textContent=
       bassProfile==="deep"?"เพิ่มย่านต่ำลึกอย่างพอดี เน้นน้ำหนักช่วง 30–90 Hz":
       bassProfile==="soft"?"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":
@@ -262,7 +262,6 @@
   }
   function setBassProfile(mode) {
     bassProfile=["deep","soft","sub"].includes(mode)?mode:"off";
-    if(bassProfile==="off")bassProfileAmount=0;
     updateBassProfileUI();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
   }
   function setBassProfileAmount(value) {
@@ -913,7 +912,7 @@
     const rows=[
       ["Bass Boost",dbText($("bassBoostSlider").value)],
       ["โหมดเบส",bassProfileNames[bassProfile]||"ปิด"],
-      ["ความเข้มเบส",(bassProfile==="off"?0:bassProfileAmount)+"%"],
+      ["ความเข้มเบส",bassProfileAmount+"%"],
       ["Mid Boost",dbText($("midBoostSlider").value)],
       ["Treble Boost",dbText($("trebleBoostSlider").value)],
       ["Preamp",dbText($("preampSlider").value)],
@@ -1001,7 +1000,7 @@
       }
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
-      bassProfileAmount=bassProfile==="off"?0:Math.max(0,Math.min(100,Number(s.bassProfileAmount??0)));
+      bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??0)));
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
@@ -2538,50 +2537,105 @@
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 
 
-  // Native vertical mixer faders: keep each original range input as the single source of truth.
-  function installMixerFaders() {
+  // Premium rotary UI: original range inputs remain the single source of truth.
+  function installRotaryControls() {
     const format=(input)=>{
-      const v=Number(input.value),id=input.id||"",min=Number(input.min||0),max=Number(input.max||100);
-      if(id.includes("Amount")||id.includes("micGain")||id.includes("deviceVol"))return Math.round(v)+"%";
+      const v=Number(input.value),min=Number(input.min||0),max=Number(input.max||100),id=input.id||"";
+      if(id.includes("Sensitivity"))return v.toFixed(1)+"x";
+      if(id.includes("Amount")||id.includes("micGain"))return Math.round(v)+"%";
       if(id.toLowerCase().includes("freq")||id.includes("subCutoff"))return Math.round(v)+" Hz";
-      if(id.toLowerCase().includes("balance"))return v===0?"กลาง":(v<0?"ซ้าย ":"ขว ")+Math.abs(v)+"%";
-      return (v>0?"+":"")+v.toFixed(Number(input.step||1)<1?1:0)+((min<0||max<=20)?" dB":"");
+      if(id.toLowerCase().includes("balance"))return Math.round(v);
+      return (v>0?"+":"")+(Number.isInteger(v)?v.toFixed(0):v.toFixed(1))+((min<0||max<=20)?" dB":"");
     };
-    const scanInput=(input)=>{
-      if(input.dataset.mixerFaderMounted==="1"||input.disabled)return;
-      const band=input.closest(".band-col"),item=input.closest(".ctrl-item"),peq=input.closest(".peq-control");
-      if(!band&&!item&&!peq)return;
+    const labelFor=input=>{
+      const col=input.closest(".band-col");if(col)return col.querySelector(".band-freq")?.textContent.trim()||"EQ";
+      const item=input.closest(".ctrl-item");return item?.querySelector(".ctrl-name")?.textContent.trim()||input.getAttribute("aria-label")||input.id||"ปรับเสียง";
+    };
+    const build=input=>{
+      if(input.dataset.rotaryMounted==="1"||input.disabled)return;
+      const band=input.closest(".band-col"),item=input.closest(".ctrl-item"),peq=input.closest(".peq-control");if(!band&&!item&&!peq)return;
       if(input.id==="spectrumSensitivity"||input.id==="bluetoothBatterySlider")return;
-      input.dataset.mixerFaderMounted="1";
-      input.classList.add("mixer-fader-input");
-      const min=Number(input.min||0),max=Number(input.max||100);
-      const root=document.createElement("div");root.className="mixer-fader-control";
-      root.setAttribute("data-mixer-fader","");
-      const track=document.createElement("div");track.className="mixer-fader-track";
-      const limits=document.createElement("div");limits.className="mixer-fader-limits";
-      const low=document.createElement("span"),high=document.createElement("span");
-      low.textContent=String(min);high.textContent=String(max);
-      limits.append(low,high);
-      const wrap=input.closest(".v-slider-wrap");
-      if(wrap){wrap.insertAdjacentElement("afterend",root);wrap.style.display="none";}
-      else input.insertAdjacentElement("afterend",root);
-      track.appendChild(input);root.append(track,limits);
+      input.dataset.rotaryMounted="1";input.classList.add("rotary-source");if(band)band.classList.add("has-rotary");if(item)item.classList.add("has-rotary");
+      const min=Number(input.min||0),max=Number(input.max||100),step=Number(input.step)||1;
+      const root=document.createElement("div");root.className="rotary-control";
+      const dial=document.createElement("div");dial.className="rotary-dial";dial.tabIndex=0;dial.setAttribute("role","slider");dial.setAttribute("aria-label",labelFor(input));
+      const ticks=document.createElement("div");ticks.className="rotary-ticks";
+      for(let n=0;n<=30;n++){const t=document.createElement("i");if(n%5===0)t.className="major";t.style.transform="rotate("+(-135+n*9)+"deg)";ticks.appendChild(t);}
+      const indicator=document.createElement("span");indicator.className="rotary-indicator";
+      const number=document.createElement("span");number.className="rotary-number";dial.append(ticks,indicator,number);
+      const caption=document.createElement("div");caption.className="rotary-caption";caption.textContent=labelFor(input);
+      const exact=document.createElement("input");exact.type="number";exact.className="rotary-exact";exact.setAttribute("aria-label","ใส่ค่าที่ต้องการ "+labelFor(input));exact.min=String(min);exact.max=String(max);exact.step=String(step);exact.inputMode="decimal";
+      const range=document.createElement("div");range.className="rotary-range";const lo=document.createElement("span"),hi=document.createElement("span");lo.textContent=min;hi.textContent=max;range.append(lo,hi);root.append(dial,exact,caption,range);
+      const wrap=input.closest(".v-slider-wrap");if(wrap){wrap.insertAdjacentElement("afterend",root);wrap.style.display="none";}else input.insertAdjacentElement("afterend",root);
       const sync=()=>{
-        const value=format(input);
-        root.setAttribute("aria-label",(item?.querySelector(".ctrl-name")?.textContent||band?.querySelector(".band-freq")?.textContent||"ปรับเสียง")+" "+value);
-        input.setAttribute("aria-valuetext",value);
+        const p=Math.max(0,Math.min(1,(Number(input.value)-min)/(max-min||1)));
+        root.style.setProperty("--rotary-p",p);indicator.style.transform="rotate("+(-135+p*270)+"deg)";
+        number.textContent=format(input);exact.value=input.value;
+        dial.setAttribute("aria-valuemin",min);dial.setAttribute("aria-valuemax",max);dial.setAttribute("aria-valuenow",input.value);
       };
       input.addEventListener("input",sync);input.addEventListener("change",sync);sync();
-      if(item)item.classList.add("has-mixer-fader");
-      if(band)band.classList.add("has-mixer-fader");
+      const applyValue=raw=>{
+        if(!Number.isFinite(raw))return;
+        const bounded=Math.max(min,Math.min(max,raw));
+        const stepped=min+Math.round((bounded-min)/step)*step;
+        const precision=(String(step).split(".")[1]||"").length;
+        const clean=Number(stepped.toFixed(Math.min(precision+2,6)));
+        if(String(clean)===input.value){sync();return;}
+        input.value=String(clean);input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      exact.addEventListener("change",()=>applyValue(Number(exact.value)));
+      exact.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();applyValue(Number(exact.value));exact.blur();}});
+      exact.addEventListener("blur",()=>{if(exact.value==="")sync();else applyValue(Number(exact.value));});
+      let activePointer=null,startY=0,startX=0,startValue=0,gestureMode=null;
+      dial.addEventListener("pointerdown",ev=>{
+        if(ev.pointerType==="mouse"&&ev.button!==0)return;
+        activePointer=ev.pointerId;startY=ev.clientY;startX=ev.clientX;startValue=Number(input.value);gestureMode=null;
+        // Do not capture or cancel here: let Android WebView recognize horizontal swipes.
+      });
+      dial.addEventListener("pointermove",ev=>{
+        if(activePointer===null||ev.pointerId!==activePointer||gestureMode==="scroll")return;
+        const dx=ev.clientX-startX,dy=ev.clientY-startY;
+        if(gestureMode===null){
+          if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+          if(Math.abs(dy)>=Math.abs(dx)){
+            // Let the browser handle vertical page scrolling from the dial area.
+            gestureMode="scroll";
+            return;
+          }
+          // Horizontal drag adjusts the rotary value; vertical movement scrolls the page.
+          gestureMode="value";
+          try{dial.setPointerCapture(ev.pointerId);}catch(_){}
+          dial.classList.add("is-dragging");
+        }
+        if(gestureMode==="value"){
+          // Vertical drag adjusts the value; horizontal gestures remain native scrolls.
+          applyValue(startValue+(dx/140)*(max-min));
+          ev.preventDefault();
+        }
+      });
+      const finish=ev=>{
+        if(activePointer===null||ev.pointerId!==activePointer)return;
+        const dx=ev.clientX-startX,dy=ev.clientY-startY;
+        if(gestureMode===null&&Math.hypot(dx,dy)<=8){
+          // Tap position around the dial selects the corresponding value on the 270° arc.
+          const rect=dial.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+          const angle=Math.atan2(ev.clientX-cx,cy-ev.clientY)*180/Math.PI;
+          const progress=Math.max(0,Math.min(1,(angle+135)/270));
+          applyValue(min+progress*(max-min));
+        }
+        activePointer=null;gestureMode=null;dial.classList.remove("is-dragging");
+        try{if(dial.hasPointerCapture?.(ev.pointerId))dial.releasePointerCapture(ev.pointerId);}catch(_){}
+      };
+      dial.addEventListener("pointerup",finish);dial.addEventListener("pointercancel",ev=>{if(activePointer===ev.pointerId){activePointer=null;gestureMode=null;dial.classList.remove("is-dragging");}});
+      dial.addEventListener("lostpointercapture",()=>{activePointer=null;gestureMode=null;dial.classList.remove("is-dragging");});
+      dial.addEventListener("keydown",ev=>{
+        let v=Number(input.value);if(ev.key==="ArrowUp"||ev.key==="ArrowRight")v+=step;else if(ev.key==="ArrowDown"||ev.key==="ArrowLeft")v-=step;else if(ev.key==="Home")v=min;else if(ev.key==="End")v=max;else return;
+        ev.preventDefault();applyValue(v);
+      });
     };
-    const scan=node=>{
-      if(node.matches?.('input[type="range"]'))scanInput(node);
-      node.querySelectorAll?.('input[type="range"]').forEach(scanInput);
-    };
-    scan(document);
-    new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node);}))).observe(document.body,{childList:true,subtree:true});
+    const scan=node=>{if(node.matches?.('input[type="range"]'))build(node);node.querySelectorAll?.('input[type="range"]').forEach(build);};
+    scan(document);new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node);}))).observe(document.body,{childList:true,subtree:true});
   }
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installMixerFaders,{once:true});else installMixerFaders();
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installRotaryControls,{once:true});else installRotaryControls();
 
 })();
