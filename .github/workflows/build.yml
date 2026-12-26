@@ -2124,7 +2124,7 @@ jobs:
 
           # Keep the app in landscape in either sensor direction.
           import re
-          activity_pattern = r'<activity\\b(?=[^>]*android:name="(?:[^"]*\\.)?MainActivity")[^>]*>'
+          activity_pattern = r'<activity\b(?=[^>]*android:name="(?:[^"]*\.)?MainActivity")[^>]*>'
           match = re.search(activity_pattern, s)
           if not match:
               raise SystemExit("MainActivity declaration not found; refusing to build with unknown orientation")
