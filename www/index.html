@@ -1963,6 +1963,82 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       .page-viewport{-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y}
       .app-shell{transform:none!important;filter:none!important}
     }
+
+    /* Landscape console: fit all 31 Graphic EQ bands in each L/R row. */
+    @media (orientation:landscape) and (min-width:700px){
+      .eq-console-scroll{
+        width:100%;
+        overflow-x:hidden;
+        overflow-y:hidden;
+      }
+      .eq-console-row{
+        box-sizing:border-box;
+        display:flex;
+        width:100%;
+        min-width:0;
+        gap:4px;
+      }
+      .eq-console-channel{
+        box-sizing:border-box;
+        width:clamp(42px,5.2vw,64px);
+        flex:0 0 clamp(42px,5.2vw,64px);
+      }
+      .eq-console-bank{
+        display:grid;
+        grid-template-columns:repeat(31,minmax(0,1fr));
+        align-items:stretch;
+        flex:1 1 0;
+        width:0;
+        min-width:0;
+        gap:2px;
+      }
+      .eq-console-band{
+        box-sizing:border-box;
+        display:flex;
+        width:auto;
+        min-width:0;
+        min-height:0;
+        flex:initial;
+        gap:2px;
+        padding:4px 0;
+        overflow:hidden;
+      }
+      .eq-console-value{
+        min-height:14px;
+        font-size:clamp(6px,.62vw,9px);
+        letter-spacing:-.25px;
+      }
+      .eq-console-track{
+        min-height:76px;
+        height:clamp(76px,15vh,112px);
+        width:100%;
+        gap:1px;
+      }
+      .eq-console-spectrum-meter{
+        width:3px;
+        flex:0 0 3px;
+        height:100%;
+      }
+      .eq-console-spectrum-segment{
+        width:3px;
+        min-height:1px;
+      }
+      input[type="range"].eq-console-slider{
+        width:16px;
+        max-width:16px;
+        height:clamp(74px,14vh,106px);
+        min-width:0;
+      }
+      input[type="range"].eq-console-slider::-webkit-slider-thumb{
+        width:14px;
+        height:10px;
+      }
+      .eq-console-freq{
+        min-height:15px;
+        font-size:clamp(6px,.62vw,9px);
+        letter-spacing:-.25px;
+      }
+    }
 </style>
 
 
