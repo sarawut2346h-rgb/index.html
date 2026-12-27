@@ -1759,6 +1759,7 @@ jobs:
                   outputMixActive = false;
                   outputMixBins = new int[31];
                   outputMixFrequencyBins = new int[31];
+                  outputMixPeakFrequenciesHz = new double[31];
                   outputMixRms = 0.0;
               }
 
