@@ -1243,6 +1243,8 @@ jobs:
                   for(int band=1;band<bandCount;band++){
                     if(Math.abs(Math.log(centers[band]/peakHz))<Math.abs(Math.log(centers[nearest]/peakHz)))nearest=band;
                   }
+                  // Do not report a band when the FFT resolution is wider than that band's interval.
+                  if(binHz>(high[nearest]-low[nearest]))continue;
                   int level=(int)Math.max(0,Math.min(100,Math.round((peakDb+90.0)*(100.0/78.0))));
                   if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
@@ -1559,6 +1561,10 @@ jobs:
                                       for(int band=1;band<count;band++){
                                           if(Math.abs(Math.log(centers[band]/peakHz))<Math.abs(Math.log(centers[nearest]/peakHz)))nearest=band;
                                       }
+                                      double bandLow = nearest == 0 ? centers[0] * centers[0] / Math.sqrt(centers[0] * centers[1]) : Math.sqrt(centers[nearest - 1] * centers[nearest]);
+                                      double bandHigh = nearest == count - 1 ? centers[nearest] * centers[nearest] / Math.sqrt(centers[nearest - 1] * centers[nearest]) : Math.sqrt(centers[nearest] * centers[nearest + 1]);
+                                      // Low-resolution device Visualizer data must not claim narrow bass bands.
+                                      if (binHz > (bandHigh - bandLow)) continue;
                                       int level=(int)Math.max(0,Math.min(100,Math.round((peakDb+60.0)*(100.0/60.0))));
                                       if(level>peakNext[nearest]){peakNext[nearest]=level;peakHzNext[nearest]=peakHz;}
                                   }
