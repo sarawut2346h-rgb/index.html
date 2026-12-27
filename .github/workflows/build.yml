@@ -1497,8 +1497,15 @@ jobs:
                               try {
                                   final int count = 31;
                                   final double[] centers = {20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000};
-                                  final double sampleHz = Math.max(8000.0, samplingRate / 1000.0);
-                                  final double binHz = sampleHz / Math.max(2, fft.length);
+                                  final double sampleHz = samplingRate / 1000.0; // Android Visualizer reports milli-Hz.
+                                  // FFT byte array stores N/2 complex bins, so the transform size is fft.length/2.
+                                  if (!Double.isFinite(sampleHz) || sampleHz < 8000.0 || sampleHz > 192000.0 || fft == null || fft.length < 32 || (fft.length & 1) != 0) {
+                                      outputMixFrequencyBins = new int[count];
+                                      outputMixPeakFrequenciesHz = new double[count];
+                                      outputMixStatus = "invalid_fft_data";
+                                      return;
+                                  }
+                                  final double binHz = sampleHz / (fft.length / 2.0);
                                   int[] next = new int[count];
                                   int[] peakNext = new int[count];
                                   double[] peakHzNext = new double[count];
