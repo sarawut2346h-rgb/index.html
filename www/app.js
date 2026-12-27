@@ -811,7 +811,23 @@
       persist();
       renderBands();
     });
-    toolbar.append(title, linked, viewToggle);
+    const responseToggle=document.createElement("button");
+    responseToggle.type="button";
+    responseToggle.className="eq-console-mode-toggle";
+    responseToggle.textContent=spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL";
+    responseToggle.setAttribute("aria-pressed",String(spectrumResponseMode==="frequency"));
+    responseToggle.title="สลับการตอบสนองของมิเตอร์ระหว่างแบบปกติกับแยกตามความถี่ FFT";
+    responseToggle.addEventListener("click",()=>{
+      spectrumResponseMode=spectrumResponseMode==="frequency"?"normal":"frequency";
+      try{localStorage.setItem("thanadon-spectrum-response-mode",spectrumResponseMode);}catch(_){}
+      responseToggle.textContent=spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL";
+      responseToggle.setAttribute("aria-pressed",String(spectrumResponseMode==="frequency"));
+      responseToggle.title=spectrumResponseMode==="frequency"
+        ?"FREQUENCY: ใช้ FFT band ที่ใกล้ความถี่ของแท่ง EQ แต่ละแท่งมากที่สุด"
+        :"NORMAL: แสดงมิเตอร์แบบเดิมที่เกลี่ยพลังงานจาก FFT band ข้างเคียง";
+      updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
+    });
+    toolbar.append(title, linked, responseToggle, viewToggle);
     const scroll = document.createElement("div");
     scroll.className = "eq-console-scroll";
     const makeRow = (channel) => {
@@ -1181,6 +1197,7 @@
   }
   let spectrumSensitivity = 1.8;
   let spectrumMeterMode = "all";
+  let spectrumResponseMode = "normal";
   let spectrumVisible = true;
   function setSpectrumMeterMode(mode){
     spectrumMeterMode=mode==="bass"?"bass":"all";
@@ -1243,16 +1260,24 @@
       if(!meter)continue;
       const freq=Number(cell.dataset.eqFrequency)||20;
       const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
-      const center=source.length?Math.round(position*(source.length-1)):0;
+      const center=source.length?position*(source.length-1):0;
       let energy=0,total=0;
-      for(let offset=-1;offset<=1;offset++){
-        const index=Math.max(0,Math.min(source.length-1,center+offset));
-        const weight=offset===0?2:1;
-        energy+=(Number(source[index])||0)*weight;total+=weight;
+      if(source.length&&spectrumResponseMode==="frequency"){
+        // Frequency mode uses only the nearest native FFT band. It avoids
+        // spreading one transient into the neighboring EQ columns.
+        const index=Math.max(0,Math.min(source.length-1,Math.round(center)));
+        energy=Math.max(0,Number(source[index])||0);
+        total=1;
+      }else if(source.length){
+        // NORMAL keeps the existing smoother, wider three-bin response.
+        const nearest=Math.round(center);
+        for(let offset=-1;offset<=1;offset++){
+          const index=Math.max(0,Math.min(source.length-1,nearest+offset));
+          const weight=offset===0?2:1;
+          energy+=(Number(source[index])||0)*weight;total+=weight;
+        }
       }
-      // In bass-only mode, illuminate only EQ bands within the bass range.
-      // Keep each low band frequency-specific instead of copying one bass average
-      // across every column.
+      // Bass-only remains an independent frequency-range filter.
       const meterEnergy=spectrumMeterMode==="bass"
         ? (freq<=160?(total?energy/total:0):0)
         : (total?energy/total:0);
@@ -2499,6 +2524,7 @@
     $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));
     $("spectrumMeterMode")?.addEventListener("change",e=>setSpectrumMeterMode(e.target.value));
     try{setSpectrumMeterMode(localStorage.getItem("thanadon-spectrum-meter-mode")||"all");}catch(_){setSpectrumMeterMode("all");}
+    try{spectrumResponseMode=localStorage.getItem("thanadon-spectrum-response-mode")==="frequency"?"frequency":"normal";}catch(_){spectrumResponseMode="normal";}
     try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}
     try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
