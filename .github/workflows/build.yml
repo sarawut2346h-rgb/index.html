@@ -1721,7 +1721,7 @@ jobs:
                   if (projectionWasRequested && !outputMixSelected) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
                       for (int value : No12PlaybackCaptureService.frequencySpectrum()) frequencyValues.put(value);
-                      for (double value : No12PlaybackCaptureService.peakFrequenciesHz()) peakFrequencyValues.put(value);
+                      for (double value : No12PlaybackCaptureService.peakFrequenciesHz()) peakFrequencyValues.put((Object) Double.valueOf(value));
                       ret.put("active", No12PlaybackCaptureService.isActive());
                       ret.put("captureStatus", projectionStatus);
                       ret.put("captureError", No12PlaybackCaptureService.captureError());
@@ -1731,7 +1731,7 @@ jobs:
                   } else {
                       for (int value : outputMixBins) values.put(value);
                       for (int value : outputMixFrequencyBins) frequencyValues.put(value);
-                      for (double value : outputMixPeakFrequenciesHz) peakFrequencyValues.put(value);
+                      for (double value : outputMixPeakFrequenciesHz) peakFrequencyValues.put((Object) Double.valueOf(value));
                       ret.put("active", outputMixActive);
                       ret.put("captureStatus", outputMixStatus);
                       ret.put("captureError", outputMixError);
