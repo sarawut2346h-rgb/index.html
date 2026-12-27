@@ -1208,14 +1208,15 @@ jobs:
                   magnitude[k]=Math.sqrt(re[k]*re[k]+im[k]*im[k])*Math.sqrt(2.0)/windowSum;
                   dbSpectrum[k]=20.0*Math.log10(Math.max(1.0e-9,magnitude[k]));
                 }
-                for(int k=7;k<size/2-7;k++){
+                for(int k=Math.max(2,(int)Math.ceil(20.0/binHz));k<size/2-1;k++){
                   double peakDb=dbSpectrum[k];
                   if(peakDb<-72.0||peakDb<dbSpectrum[k-1]||peakDb<dbSpectrum[k+1])continue;
                   double floorPower=0.0;int floorCount=0;
-                  for(int offset=4;offset<=6;offset++){
-                    floorPower+=magnitude[k-offset]*magnitude[k-offset]+magnitude[k+offset]*magnitude[k+offset];
-                    floorCount+=2;
+                  for(int offset=2;offset<=4;offset++){
+                    if(k-offset>0){floorPower+=magnitude[k-offset]*magnitude[k-offset];floorCount++;}
+                    if(k+offset<=size/2){floorPower+=magnitude[k+offset]*magnitude[k+offset];floorCount++;}
                   }
+                  if(floorCount==0)continue;
                   double floorDb=10.0*Math.log10(Math.max(1.0e-18,floorPower/floorCount));
                   if(peakDb-floorDb<7.0)continue;
                   double left=Math.log(Math.max(1.0e-12,magnitude[k-1]));
@@ -1517,14 +1518,15 @@ jobs:
                                       next[band] = (int)Math.max(0, Math.min(100, Math.round((db + 60.0) * (100.0 / 60.0))));
                                   }
 
-                                  for(int k=7;k<fft.length/2-7;k++){
+                                  for(int k=2;k<fft.length/2-1;k++){
                                       double peak=fftMagnitude[k];
                                       if(peak<2.0||peak<fftMagnitude[k-1]||peak<fftMagnitude[k+1])continue;
                                       double localFloor=0.0;int localCount=0;
-                                      for(int offset=4;offset<=6;offset++){
-                                          localFloor+=fftMagnitude[k-offset]+fftMagnitude[k+offset];
-                                          localCount+=2;
+                                      for(int offset=2;offset<=4;offset++){
+                                          if(k-offset>0){localFloor+=fftMagnitude[k-offset];localCount++;}
+                                          if(k+offset<fft.length/2){localFloor+=fftMagnitude[k+offset];localCount++;}
                                       }
+                                      if(localCount==0)continue;
                                       double peakDb=20.0*Math.log10(Math.max(1.0e-6,peak));
                                       double floorDb=20.0*Math.log10(Math.max(1.0e-6,localFloor/localCount));
                                       if(peakDb-floorDb<7.0)continue;
