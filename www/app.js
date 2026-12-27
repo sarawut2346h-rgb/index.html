@@ -1293,6 +1293,7 @@
     if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
     if(peaks){
       peaks.hidden=!spectrumPeaksVisible;
+      peaks.style.display=spectrumPeaksVisible?"":"none";
       if(spectrumPeaksVisible){
         const strongest=spectrumLatestPeakFrequencies.map((hz,i)=>({hz:Number(hz)||0,level:Number(spectrumLatestFrequencyValues[i])||0}))
           .filter(item=>item.hz>=17.8&&item.level>0).sort((a,b)=>b.level-a.level).slice(0,3);
