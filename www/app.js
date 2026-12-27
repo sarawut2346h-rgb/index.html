@@ -841,7 +841,7 @@
       updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
       updateEqModeStatus(spectrumLatestSignal);
     });
-    toolbar.append(title, linked, responseToggle, peaksToggle, viewToggle);
+    toolbar.append(title, linked, responseToggle, viewToggle, peaksToggle);
     const modeStatus=document.createElement("div");
     modeStatus.className="eq-console-status";
     modeStatus.id="eqModeStatus";
