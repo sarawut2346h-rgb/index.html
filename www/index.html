@@ -2040,9 +2040,8 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       }
     }
 
-    /* Center Graphic EQ fader thumbs on their actual rails.
-       The shared .v-slider thumb had a -14px X translation, which
-       displaced these narrow mixer faders from the rail center. */
+    /* Center the EQ thumb by half of its own width, not by the
+       legacy shared v-slider offset. Landscape uses a 14px thumb. */
     input[type="range"].eq-console-slider{
       box-sizing:border-box;
       margin-left:0!important;
@@ -2050,12 +2049,35 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       transform:none!important;
     }
     input[type="range"].eq-console-slider::-webkit-slider-thumb{
-      transform:none!important;
+      transform:translateX(-9px)!important;
       margin:0!important;
     }
     input[type="range"].eq-console-slider::-moz-range-thumb{
-      transform:none!important;
+      transform:translateX(-9px)!important;
       margin:0!important;
+    }
+    @media (orientation:landscape) and (min-width:700px){
+      .eq-console-channel{
+        width:clamp(34px,3vw,42px)!important;
+        flex:0 0 clamp(34px,3vw,42px)!important;
+        gap:3px;
+        padding:4px 1px;
+      }
+      .eq-console-channel strong{font-size:1.05rem!important}
+      .eq-console-channel span{
+        font-size:clamp(6px,.52vw,8px)!important;
+        letter-spacing:-.2px;
+      }
+      .eq-console-channel small{
+        font-size:clamp(5px,.45vw,7px)!important;
+        line-height:1.2;
+      }
+      input[type="range"].eq-console-slider::-webkit-slider-thumb{
+        transform:translateX(-7px)!important;
+      }
+      input[type="range"].eq-console-slider::-moz-range-thumb{
+        transform:translateX(-7px)!important;
+      }
     }
 </style>
 
