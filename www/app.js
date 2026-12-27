@@ -1409,7 +1409,7 @@
           setMusicStatus("กำลังเริ่มระบบจับเสียง...");
         } else if(!active){
           capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
-          $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+          setCaptureButtonState("idle");
           setMusicStatus("ระบบจับเสียงหยุดทำงาน • ลองเริ่มใหม่");
         }
       }
