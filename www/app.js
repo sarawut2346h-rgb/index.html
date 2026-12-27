@@ -811,6 +811,7 @@
     const makeRow = (channel) => {
       const row = document.createElement("div");
       row.className = "eq-console-row";
+      row.style.setProperty("--eq-band-count", String(list.length));
       const badge = document.createElement("div");
       badge.className = "eq-console-channel eq-console-channel-"+channel.toLowerCase();
       badge.innerHTML = '<strong>'+channel+'</strong><span>'+ (channel==="L"?"LEFT":"RIGHT") +'</span><small>31 BAND<br>dB</small>';
