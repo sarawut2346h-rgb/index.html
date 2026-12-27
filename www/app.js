@@ -1328,22 +1328,25 @@
       if(source.length&&spectrumResponseMode==="frequency"){
         // FREQUENCY mode uses the exact native EQ center whenever available.
         const exactIndex=frequencies.indexOf(freq);
-        const index=exactIndex>=0&&source.length===31
-          ? exactIndex
-          : Math.max(0,Math.min(source.length-1,Math.round(center)));
-        const peakHz=Array.isArray(spectrumLatestPeakFrequencies)&&spectrumLatestPeakFrequencies.length===source.length
-          ? Number(spectrumLatestPeakFrequencies[index])||0
-          : 0;
-        if(peakHz>0&&exactIndex>=0&&source.length===31){
+        const validSpectrum=source.length===31
+          && Array.isArray(spectrumLatestPeakFrequencies)
+          && spectrumLatestPeakFrequencies.length===31
+          && exactIndex>=0;
+        if(validSpectrum){
+          const peakHz=Number(spectrumLatestPeakFrequencies[exactIndex])||0;
           const lower=exactIndex===0
             ? frequencies[0]*frequencies[0]/Math.sqrt(frequencies[0]*frequencies[1])
             : Math.sqrt(frequencies[exactIndex-1]*frequencies[exactIndex]);
           const upper=exactIndex===frequencies.length-1
             ? frequencies[exactIndex]*frequencies[exactIndex]/Math.sqrt(frequencies[exactIndex-1]*frequencies[exactIndex])
             : Math.sqrt(frequencies[exactIndex]*frequencies[exactIndex+1]);
-          energy=peakHz>=lower&&peakHz<upper?Math.max(0,Number(source[index])||0):0;
+          // Fail closed: never light a band unless native FFT reports a peak
+          // inside that band's geometric frequency interval.
+          energy=Number.isFinite(peakHz)&&peakHz>=lower&&peakHz<upper
+            ? Math.max(0,Number(source[exactIndex])||0)
+            : 0;
         }else{
-          energy=Math.max(0,Number(source[index])||0);
+          energy=0;
         }
         total=1;
       }else if(source.length){
