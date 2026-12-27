@@ -823,7 +823,7 @@
       responseToggle.textContent=spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL";
       responseToggle.setAttribute("aria-pressed",String(spectrumResponseMode==="frequency"));
       responseToggle.title=spectrumResponseMode==="frequency"
-        ?"FREQUENCY: ใช้ FFT band ที่ใกล้ความถี่ของแท่ง EQ แต่ละแท่งมากที่สุด"
+        ?"FREQUENCY: แยกข้อมูล FFT ตามความถี่กลางของ EQ ทั้ง 31 แบนด์"
         :"NORMAL: แสดงมิเตอร์แบบเดิมที่เกลี่ยพลังงานจาก FFT band ข้างเคียง";
       updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     });
@@ -1198,6 +1198,7 @@
   let spectrumSensitivity = 1.8;
   let spectrumMeterMode = "all";
   let spectrumResponseMode = "normal";
+  try{const savedResponse=localStorage.getItem("thanadon-spectrum-response-mode");if(savedResponse==="frequency")spectrumResponseMode="frequency";}catch(_){}
   let spectrumVisible = true;
   function setSpectrumMeterMode(mode){
     spectrumMeterMode=mode==="bass"?"bass":"all";
@@ -1263,13 +1264,16 @@
       const center=source.length?position*(source.length-1):0;
       let energy=0,total=0;
       if(source.length&&spectrumResponseMode==="frequency"){
-        // Frequency mode uses only the nearest native FFT band. It avoids
-        // spreading one transient into the neighboring EQ columns.
-        const index=Math.max(0,Math.min(source.length-1,Math.round(center)));
+        // Native returns one value for each exact 31-band EQ center.
+        // For 15/10-band layouts, use the matching center index, not a remapped 24-bin estimate.
+        const exactIndex=frequencies.indexOf(freq);
+        const index=exactIndex>=0&&source.length===31
+          ? exactIndex
+          : Math.max(0,Math.min(source.length-1,Math.round(center)));
         energy=Math.max(0,Number(source[index])||0);
         total=1;
       }else if(source.length){
-        // NORMAL keeps the existing smoother, wider three-bin response.
+        // NORMAL preserves the smoother, wider response using neighboring bins.
         const nearest=Math.round(center);
         for(let offset=-1;offset<=1;offset++){
           const index=Math.max(0,Math.min(source.length-1,nearest+offset));
