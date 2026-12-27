@@ -34,6 +34,7 @@
   };
 
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
+  let fullEqMode = false;
   // Ten independently editable parametric filters. Their combined RBJ response
   // is evaluated at the 31 native DSP EQ centers for Android's DynamicsProcessing.
   const DEFAULT_PEQ_BANDS = [
@@ -783,6 +784,7 @@
     const list = modes[bandCount];
     const consoleRoot = document.createElement("div");
     consoleRoot.className = "eq-console";
+    consoleRoot.classList.toggle("is-full", fullEqMode);
     const toolbar = document.createElement("div");
     toolbar.className = "eq-console-toolbar";
     const title = document.createElement("div");
@@ -792,7 +794,18 @@
     linked.className = "eq-console-link";
     linked.textContent = "● LINK L/R";
     linked.title = "แชนเนลซ้ายและขวาใช้ค่า EQ ชุดเดียวกัน";
-    toolbar.append(title, linked);
+    const viewToggle = document.createElement("button");
+    viewToggle.type = "button";
+    viewToggle.className = "eq-console-mode-toggle";
+    viewToggle.textContent = fullEqMode ? "NORMAL" : "FULL EQ";
+    viewToggle.setAttribute("aria-pressed", String(fullEqMode));
+    viewToggle.title = "สลับโหมดแสดง EQ ทุกย่านพร้อมกัน";
+    viewToggle.addEventListener("click", () => {
+      fullEqMode = !fullEqMode;
+      persist();
+      renderBands();
+    });
+    toolbar.append(title, linked, viewToggle);
     const scroll = document.createElement("div");
     scroll.className = "eq-console-scroll";
     const makeRow = (channel) => {
@@ -963,7 +976,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,instrumentEqEnabled,instrumentEqSelected,instrumentEqProfiles,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,fullEqMode,customPreset:presets["กำหนดเอง"]||null,peqBands,peqBandCount,instrumentEqEnabled,instrumentEqSelected,instrumentEqProfiles,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -974,6 +987,7 @@
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(modes[s.bandCount])bandCount=s.bandCount;
+      if(s.fullEqMode!==undefined)fullEqMode=!!s.fullEqMode;
       if(s.peqBandCount!==undefined)peqBandCount=Math.max(1,Math.min(10,Math.round(Number(s.peqBandCount)||10)));
       if(Array.isArray(s.peqBands)&&s.peqBands.length){
         // Migrate older four-band saves without losing their existing settings;
