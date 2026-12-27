@@ -1110,7 +1110,7 @@ jobs:
           package com.no12.equalizer;
           import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
           public class No12PlaybackCaptureService extends Service {
-            private static volatile int[] bins=new int[24]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
+            private static volatile int[] bins=new int[31]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
             public static int[] spectrum(){return bins.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","Thanadon Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
@@ -1134,16 +1134,17 @@ jobs:
               recorder=new AudioRecord.Builder().setAudioFormat(fmt).setAudioPlaybackCaptureConfig(config).setBufferSizeInBytes(Math.max(8192,min*2)).build();
               if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Internal audio recorder unavailable");recorder.startRecording();running=true;active=true;captureStatus="capturing";AudioRecord r=recorder;new Thread(()->read(r,rate),"No12InternalAudio").start();
             }
-            // 24 logarithmically spaced spectrum bands for a smooth mixer-style display.
-            // Each bar integrates FFT energy across its own frequency range.
+            // 31 frequency bands aligned to the app's actual graphic-EQ centers.
+            // An 8192-sample Hann window gives finer low-frequency resolution than the
+            // previous 4096-point / 24-band analyzer while retaining a ~186 ms frame.
             private void read(AudioRecord r,int rate){
-              final int size=4096;
-              final int bandCount=24;
-              final double minHz=20.0,maxHz=20000.0;
+              final int size=8192;
+              final int bandCount=31;
+              final double[] centers={20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000};
               final double[] low=new double[bandCount],high=new double[bandCount];
               for(int b=0;b<bandCount;b++){
-                low[b]=minHz*Math.pow(maxHz/minHz,(double)b/bandCount);
-                high[b]=minHz*Math.pow(maxHz/minHz,(double)(b+1)/bandCount);
+                low[b]=b==0?centers[b]*centers[b]/Math.sqrt(centers[b]*centers[b+1]):Math.sqrt(centers[b-1]*centers[b]);
+                high[b]=b==bandCount-1?Math.min(rate*0.5,centers[b]*centers[b]/Math.sqrt(centers[b-1]*centers[b])):Math.sqrt(centers[b]*centers[b+1]);
               }
               short[] samples=new short[size];
               double[] re=new double[size],im=new double[size];
@@ -1190,7 +1191,13 @@ jobs:
                   int last=Math.min(size/2,(int)Math.floor(high[band]/binHz));
                   double power=0;
                   for(int k=first;k<=last;k++)power+=re[k]*re[k]+im[k]*im[k];
-                  double bandRms=(last>=first)?Math.sqrt(2.0*power)/windowSum:0.0;
+                  // Narrow low-frequency bands can straddle FFT-bin boundaries.
+                  // Use the nearest center bin only when the interval contains no bin.
+                  if(last<first){
+                    int nearest=Math.max(1,Math.min(size/2,(int)Math.round(centers[band]/binHz)));
+                    power=re[nearest]*re[nearest]+im[nearest]*im[nearest];
+                  }
+                  double bandRms=Math.sqrt(2.0*power)/windowSum;
                   double db=20.0*Math.log10(Math.max(1.0e-7,bandRms));
                   out[band]=(int)Math.max(0,Math.min(100,Math.round((db+90.0)*(100.0/78.0))));
                 }
@@ -1198,7 +1205,7 @@ jobs:
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1240,7 +1247,7 @@ jobs:
               private Visualizer visualizer;
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
-              private static volatile int[] outputMixBins = new int[24];
+              private static volatile int[] outputMixBins = new int[31];
               private static volatile boolean outputMixActive = false;
               private static volatile String outputMixStatus = "idle", outputMixError = "";
               private static volatile int outputMixReadCount = 0;
@@ -1417,7 +1424,7 @@ jobs:
                       outputMixError = "";
                       outputMixReadCount = 0;
                       outputMixRms = 0.0;
-                      outputMixBins = new int[24];
+                      outputMixBins = new int[31];
 
                       final Visualizer v = new Visualizer(0); // 0 = device output mix
                       int[] range = Visualizer.getCaptureSizeRange();
@@ -1438,30 +1445,35 @@ jobs:
 
                           @Override public void onFftDataCapture(Visualizer effect, byte[] fft, int samplingRate) {
                               try {
-                                  final int count = 24;
-                                  final double minHz = 20.0, maxHz = 20000.0;
+                                  final int count = 31;
+                                  final double[] centers = {20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000};
                                   final double sampleHz = Math.max(8000.0, samplingRate / 1000.0);
                                   final double binHz = sampleHz / Math.max(2, fft.length);
-                                  final double ratio = Math.pow(maxHz / minHz, 1.0 / count);
                                   int[] next = new int[count];
                                   double sumPower = 0.0;
                                   int measured = 0;
 
                                   for (int band = 0; band < count; band++) {
-                                      double low = minHz * Math.pow(ratio, band);
-                                      double high = minHz * Math.pow(ratio, band + 1);
+                                      double low = band == 0 ? centers[band] * centers[band] / Math.sqrt(centers[band] * centers[band + 1]) : Math.sqrt(centers[band - 1] * centers[band]);
+                                      double high = band == count - 1 ? Math.min(sampleHz * 0.5, centers[band] * centers[band] / Math.sqrt(centers[band - 1] * centers[band])) : Math.sqrt(centers[band] * centers[band + 1]);
                                       int first = Math.max(1, (int)Math.ceil(low / binHz));
                                       int last = Math.min(fft.length / 2 - 1, (int)Math.floor(high / binHz));
-                                      double peak = 0.0;
+                                      double power = 0.0;
                                       for (int k = first; k <= last; k++) {
                                           int re = fft[2 * k];
                                           int im = fft[2 * k + 1];
                                           double magnitude = Math.sqrt(re * re + im * im);
-                                          if (magnitude > peak) peak = magnitude;
+                                          power += magnitude * magnitude;
                                           sumPower += magnitude * magnitude;
                                           measured++;
                                       }
-                                      double db = 20.0 * Math.log10(Math.max(1.0e-5, peak / 128.0));
+                                      if (last < first) {
+                                          int nearest = Math.max(1, Math.min(fft.length / 2 - 1, (int)Math.round(centers[band] / binHz)));
+                                          int re = fft[2 * nearest], im = fft[2 * nearest + 1];
+                                          power = re * re + im * im;
+                                      }
+                                      double rms = Math.sqrt(power);
+                                      double db = 20.0 * Math.log10(Math.max(1.0e-5, rms / 128.0));
                                       next[band] = (int)Math.max(0, Math.min(100, Math.round((db + 60.0) * (100.0 / 60.0))));
                                   }
 
@@ -1658,7 +1670,7 @@ jobs:
                   visualizerSessionId = -1;
                   spectrum = new int[7];
                   outputMixActive = false;
-                  outputMixBins = new int[24];
+                  outputMixBins = new int[31];
                   outputMixRms = 0.0;
               }
 
