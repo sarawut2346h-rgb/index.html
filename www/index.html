@@ -1930,12 +1930,10 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
 
 
-    /* Graphic EQ: keep each vertical fader mathematically centered in its band.
-       The spectrum LEDs are overlaid beside the rail, never included in flex centering. */
+    /* Graphic EQ layout correction only: preserve the existing .v-slider skin. */
     .eq-console-track{
       position:relative;
       display:block;
-      flex:1 1 auto;
       width:100%;
       min-width:0;
       min-height:90px;
@@ -1945,82 +1943,26 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     .eq-console-spectrum-meter{
       position:absolute;
       z-index:0;
-      left:calc(50% - 12px);
+      left:calc(50% - 16px);
       top:50%;
-      width:4px;
-      height:calc(100% - 8px);
-      flex:none;
       transform:translateY(-50%);
       pointer-events:none;
     }
-    .eq-console-spectrum-segment{width:4px;flex:1 1 0}
     input[type="range"].eq-console-slider{
       position:absolute;
       z-index:2;
       left:50%;
       top:50%;
-      display:block;
-      box-sizing:border-box;
-      width:28px !important;
-      min-width:28px;
-      max-width:28px;
-      height:102px !important;
-      min-height:0;
-      max-height:none;
-      flex:none;
       margin:0;
-      padding:0;
       transform:translate(-50%,-50%);
-      -webkit-appearance:slider-vertical;
-      appearance:slider-vertical;
-      writing-mode:vertical-lr;
-      direction:rtl;
-      background:transparent;
       touch-action:pan-x;
-    }
-    input[type="range"].eq-console-slider::-webkit-slider-runnable-track{
-      width:5px;
-      background:linear-gradient(90deg,#101923,#273642,#101923);
-      border:1px solid rgba(150,175,190,.28);
-      border-radius:4px;
-    }
-    input[type="range"].eq-console-slider::-webkit-slider-thumb{
-      -webkit-appearance:none;
-      appearance:none;
-      width:18px;
-      height:11px;
-      margin:0;
-      transform:none;
-      border-radius:3px;
-      background:linear-gradient(180deg,#f1f5f6,#778995 48%,#263642);
-      border:1px solid #9eb1bb;
-      box-shadow:0 1px 4px #000;
-    }
-    input[type="range"].eq-console-slider::-moz-range-track{
-      width:5px;
-      background:linear-gradient(90deg,#101923,#273642,#101923);
-      border:1px solid rgba(150,175,190,.28);
-      border-radius:4px;
-    }
-    input[type="range"].eq-console-slider::-moz-range-thumb{
-      width:18px;
-      height:11px;
-      margin:0;
-      transform:none;
-      border-radius:3px;
-      background:linear-gradient(180deg,#f1f5f6,#778995 48%,#263642);
-      border:1px solid #9eb1bb;
-      box-shadow:0 1px 4px #000;
     }
     @media(min-width:1000px){
       .eq-console-track{height:142px}
-      input[type="range"].eq-console-slider{height:136px !important}
     }
     @media(max-width:520px){
       .eq-console-track{height:108px}
-      input[type="range"].eq-console-slider{height:102px !important}
     }
-
   </style>
 
 
