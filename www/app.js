@@ -1474,6 +1474,7 @@
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
       const result=await plugin.getVisualizerData({frequencyMode:spectrumResponseMode==="frequency"});
+      // Frequency mode stays on high-resolution MediaProjection; coarse Output Mix is normal-mode fallback only.
       // Playback capture can be pre-device-volume; read Android's actual output
       // level periodically so the visualizer follows hardware volume keys too.
       if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
