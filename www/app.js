@@ -811,6 +811,19 @@
       persist();
       renderBands();
     });
+    const peaksToggle=document.createElement("button");
+    peaksToggle.type="button";
+    peaksToggle.className="eq-console-mode-toggle";
+    peaksToggle.textContent="PEAKS: "+(spectrumPeaksVisible?"ON":"OFF");
+    peaksToggle.setAttribute("aria-pressed",String(spectrumPeaksVisible));
+    peaksToggle.title="เปิดหรือซ่อนตัวเลขความถี่ PEAKS ที่เปลี่ยนตามเสียงแบบเรียลไทม์";
+    peaksToggle.addEventListener("click",()=>{
+      spectrumPeaksVisible=!spectrumPeaksVisible;
+      try{localStorage.setItem("thanadon-spectrum-peaks-visible",spectrumPeaksVisible?"1":"0");}catch(_){}
+      peaksToggle.textContent="PEAKS: "+(spectrumPeaksVisible?"ON":"OFF");
+      peaksToggle.setAttribute("aria-pressed",String(spectrumPeaksVisible));
+      updateEqModeStatus(spectrumLatestSignal);
+    });
     const responseToggle=document.createElement("button");
     responseToggle.type="button";
     responseToggle.className="eq-console-mode-toggle";
@@ -828,7 +841,7 @@
       updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
       updateEqModeStatus(spectrumLatestSignal);
     });
-    toolbar.append(title, linked, responseToggle, viewToggle);
+    toolbar.append(title, linked, responseToggle, peaksToggle, viewToggle);
     const modeStatus=document.createElement("div");
     modeStatus.className="eq-console-status";
     modeStatus.id="eqModeStatus";
@@ -1209,7 +1222,9 @@
   let spectrumSensitivity = 1.8;
   let spectrumMeterMode = "all";
   let spectrumResponseMode = "normal";
+  let spectrumPeaksVisible = true;
   try{const savedResponse=localStorage.getItem("thanadon-spectrum-response-mode");if(savedResponse==="frequency")spectrumResponseMode="frequency";}catch(_){}
+  try{spectrumPeaksVisible=localStorage.getItem("thanadon-spectrum-peaks-visible")!=="0";}catch(_){spectrumPeaksVisible=true;}
   let spectrumVisible = true;
   function setSpectrumMeterMode(mode){
     spectrumMeterMode=mode==="bass"?"bass":"all";
@@ -1277,10 +1292,13 @@
     if(view)view.textContent="VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ");
     if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
     if(peaks){
-      const strongest=spectrumLatestPeakFrequencies.map((hz,i)=>({hz:Number(hz)||0,level:Number(spectrumLatestFrequencyValues[i])||0}))
-        .filter(item=>item.hz>=17.8&&item.level>0).sort((a,b)=>b.level-a.level).slice(0,3);
-      const formatHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?1:2)+" kHz":hz.toFixed(1)+" Hz";
-      peaks.textContent=(spectrumResponseMode==="frequency"?"ACTIVE BANDS: ":"PEAKS: ")+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—");
+      peaks.hidden=!spectrumPeaksVisible;
+      if(spectrumPeaksVisible){
+        const strongest=spectrumLatestPeakFrequencies.map((hz,i)=>({hz:Number(hz)||0,level:Number(spectrumLatestFrequencyValues[i])||0}))
+          .filter(item=>item.hz>=17.8&&item.level>0).sort((a,b)=>b.level-a.level).slice(0,3);
+        const formatHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?1:2)+" kHz":hz.toFixed(1)+" Hz";
+        peaks.textContent=(spectrumResponseMode==="frequency"?"ACTIVE BANDS: ":"PEAKS: ")+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—");
+      }
     }
   }
   // The EQ meter is intentionally instantaneous, like a hardware amplifier meter.
