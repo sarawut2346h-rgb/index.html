@@ -2039,6 +2039,24 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         letter-spacing:-.25px;
       }
     }
+
+    /* Center Graphic EQ fader thumbs on their actual rails.
+       The shared .v-slider thumb had a -14px X translation, which
+       displaced these narrow mixer faders from the rail center. */
+    input[type="range"].eq-console-slider{
+      box-sizing:border-box;
+      margin-left:0!important;
+      margin-right:0!important;
+      transform:none!important;
+    }
+    input[type="range"].eq-console-slider::-webkit-slider-thumb{
+      transform:none!important;
+      margin:0!important;
+    }
+    input[type="range"].eq-console-slider::-moz-range-thumb{
+      transform:none!important;
+      margin:0!important;
+    }
 </style>
 
 
