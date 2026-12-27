@@ -1115,7 +1115,7 @@ jobs:
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","Thanadon Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
-              captureStatus="starting";captureError="";readCount=0;inputRms=0;
+              captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];
               int result=i.getIntExtra("resultCode",0); Intent data=i.getParcelableExtra("projectionData");
               Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12internal"):new Notification.Builder(this);
               Notification n=b.setContentTitle("Thanadon Eq Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
@@ -1239,7 +1239,7 @@ jobs:
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];frequencyBins=new int[31];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1738,6 +1738,7 @@ jobs:
                   spectrum = new int[7];
                   outputMixActive = false;
                   outputMixBins = new int[31];
+                  outputMixFrequencyBins = new int[31];
                   outputMixRms = 0.0;
               }
 
