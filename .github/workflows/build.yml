@@ -1226,7 +1226,8 @@ jobs:
                   double delta=Math.abs(denominator)<1.0e-12?0.0:0.5*(left-right)/denominator;
                   delta=Math.max(-0.5,Math.min(0.5,delta));
                   double peakHz=(k+delta)*binHz;
-                  if(peakHz<20.0||peakHz>Math.min(20000.0,rate*0.5))continue;
+                  // Keep the geometric catchment area of the lowest 20 Hz EQ band.
+                  if(peakHz<17.8||peakHz>Math.min(20000.0,rate*0.5))continue;
                   int nearest=0;
                   for(int band=1;band<bandCount;band++){
                     if(Math.abs(Math.log(centers[band]/peakHz))<Math.abs(Math.log(centers[nearest]/peakHz)))nearest=band;
