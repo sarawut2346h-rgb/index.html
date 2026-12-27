@@ -644,7 +644,7 @@
     .eq-console-capture .music-actions button,.eq-console-capture #spectrumVisibilityBtn{font-size:.58rem;padding:5px 7px;min-height:25px}
     /* Restore compact horizontal mixer layout for the EQ banks */
     .eq-console{display:flex;flex-direction:column;gap:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:8px;border:1px solid rgba(120,155,175,.22);border-radius:14px;background:linear-gradient(180deg,#111b26,#0b121b)}
-    .eq-console-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+    .eq-console-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:7px;min-width:0;width:100%;box-sizing:border-box}.eq-console-toolbar .eq-console-title{flex:1 1 100%;min-width:0}.eq-console-toolbar .eq-console-mode-toggle{flex:0 0 auto;max-width:100%;touch-action:manipulation}
     .eq-console-title{display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:800;white-space:nowrap}
     .eq-console-live{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#36e4bb;box-shadow:0 0 8px #36e4bb}
     .eq-console-link{font-size:.65rem;color:#54d9c1;white-space:nowrap}
@@ -680,7 +680,7 @@
     .eq-console-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:11px;border-radius:3px;background:linear-gradient(180deg,#f1f5f6,#778995 48%,#263642);border:1px solid #9eb1bb;box-shadow:0 1px 4px #000}
     .eq-console-freq{min-height:14px;color:#b6c6d0;font-size:.58rem;font-weight:750;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
     @media(min-width:1000px){.eq-console-bank{gap:4px}.eq-console-band{padding:5px 2px}.eq-console-track{height:142px}input[type="range"].eq-console-slider{height:136px}.eq-console-channel{width:74px;flex-basis:74px}}
-    @media(max-width:520px){.eq-console{padding:6px}.eq-console-channel{width:48px;flex-basis:48px}.eq-console-row{gap:4px;padding:4px}.eq-console-band{min-width:26px}.eq-console-track{height:108px}input[type="range"].eq-console-slider{height:102px}.eq-console-title{font-size:.68rem}}
+    @media(max-width:520px){.eq-console{padding:6px}.eq-console-toolbar{gap:6px}.eq-console-toolbar .eq-console-mode-toggle{font-size:.6rem;padding:6px 8px}.eq-console-channel{width:48px;flex-basis:48px}.eq-console-row{gap:4px;padding:4px}.eq-console-band{min-width:26px}.eq-console-track{height:108px}input[type="range"].eq-console-slider{height:102px}.eq-console-title{font-size:.68rem}}
     body[data-mode="light"] .eq-console{background:linear-gradient(180deg,#e9f0f4,#dce5eb);border-color:#9aaeb9}
     body[data-mode="light"] .eq-console-row{background:rgba(255,255,255,.55)}
     body[data-mode="light"] .eq-console-band{background:rgba(255,255,255,.72);border-color:rgba(55,75,90,.18)}
