@@ -1964,33 +1964,56 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       .eq-console-track{height:108px}
     }
   
-    /* FULL EQ: fit every selected band in the available width without horizontal scrolling. */
+    /* FULL EQ: reuse the NORMAL mixer cells and compress them proportionally.
+       One CSS grid track per selected band guarantees a single horizontal row. */
     .eq-console-mode-toggle{flex:0 0 auto;border:1px solid rgba(91,211,190,.48);border-radius:8px;background:rgba(22,55,65,.72);color:#8be8d6;font-size:.62rem;font-weight:800;padding:6px 9px;min-height:28px;white-space:nowrap}
-    .eq-console.is-full .eq-console-scroll{overflow-x:hidden;overflow-y:visible}
-    .eq-console.is-full .eq-console-row{width:100%;min-width:0;box-sizing:border-box;gap:4px}
-    .eq-console.is-full .eq-console-channel{flex:0 0 clamp(32px,5vw,54px);min-width:0}
-    .eq-console.is-full .eq-console-channel strong{font-size:clamp(.8rem,1.5vw,1.2rem)}
-    .eq-console.is-full .eq-console-channel span{font-size:clamp(.42rem,.75vw,.62rem)}
-    .eq-console.is-full .eq-console-channel small{font-size:clamp(.38rem,.65vw,.52rem)}
-    .eq-console.is-full .eq-console-bank{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));grid-auto-rows:minmax(72px,auto);gap:3px;flex:1 1 0;width:0;min-width:0}
-    .eq-console.is-full .eq-console-band{min-width:0;width:100%;box-sizing:border-box;padding:3px 1px;gap:2px}
-    .eq-console.is-full .eq-console-value{font-size:clamp(.36rem,.72vw,.58rem);min-height:10px;letter-spacing:-.04em}
-    .eq-console.is-full .eq-console-track{height:clamp(48px,8vw,88px);min-height:48px;gap:0}
-    .eq-console.is-full .eq-console-spectrum-meter{display:none}
-    .eq-console.is-full input[type="range"].eq-console-slider{width:100%;height:100%;min-width:0;max-width:20px}
-    .eq-console.is-full .eq-console-slider::-webkit-slider-thumb{width:clamp(9px,1.2vw,15px);height:9px}
+    .eq-console.is-full .eq-console-scroll{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain}
+    .eq-console.is-full .eq-console-row{
+      width:100%;min-width:calc(var(--eq-band-count,31)*28px + 52px);
+      box-sizing:border-box;gap:4px;align-items:stretch
+    }
+    .eq-console.is-full .eq-console-channel{flex:0 0 34px;min-width:34px;min-height:0}
+    .eq-console.is-full .eq-console-channel strong{font-size:clamp(.72rem,1.15vw,1rem)}
+    .eq-console.is-full .eq-console-channel span{font-size:clamp(.38rem,.58vw,.56rem)}
+    .eq-console.is-full .eq-console-channel small{font-size:clamp(.34rem,.48vw,.48rem)}
+    .eq-console.is-full .eq-console-bank{
+      display:grid;grid-template-columns:repeat(var(--eq-band-count,31),minmax(0,1fr));
+      grid-auto-flow:column;grid-auto-rows:1fr;gap:2px;flex:1 0 auto;
+      width:0;min-width:calc(var(--eq-band-count,31)*28px)
+    }
+    .eq-console.is-full .eq-console-band{
+      display:flex;flex:initial;width:auto;min-width:0;box-sizing:border-box;
+      padding:3px 1px;gap:2px;overflow:visible
+    }
+    .eq-console.is-full .eq-console-value{
+      font-size:clamp(5px,.58vw,8px);min-height:10px;letter-spacing:-.055em;
+      overflow:visible
+    }
+    .eq-console.is-full .eq-console-track{
+      height:clamp(48px,7.5vw,88px);min-height:44px;gap:0;overflow:visible
+    }
+    /* Keep the original live spectrum LEDs and the original silver slider skin. */
+    .eq-console.is-full .eq-console-spectrum-meter{
+      display:flex;width:clamp(2px,.22vw,4px);height:100%;max-height:100%;gap:1px
+    }
+    .eq-console.is-full .eq-console-spectrum-segment{width:100%;min-height:1px}
+    .eq-console.is-full input[type="range"].eq-console-slider{
+      width:100%;height:100%;min-width:0;max-width:18px
+    }
     .eq-console.is-full .eq-console-zero{width:100%}
-    .eq-console.is-full .eq-console-freq{font-size:clamp(.36rem,.68vw,.55rem);min-height:10px;letter-spacing:-.05em}
+    .eq-console.is-full .eq-console-freq{
+      font-size:clamp(5px,.56vw,8px);min-height:10px;letter-spacing:-.055em
+    }
     @media (orientation:landscape) and (max-height:600px){
-      .eq-console.is-full .eq-console-bank{grid-auto-rows:minmax(58px,auto)}
-      .eq-console.is-full .eq-console-track{height:clamp(38px,9vh,64px);min-height:38px}
+      .eq-console.is-full .eq-console-track{height:clamp(38px,8vh,64px);min-height:36px}
+      .eq-console.is-full .eq-console-band{padding:2px 1px}
     }
     @media (max-width:520px) and (orientation:portrait){
-      .eq-console.is-full .eq-console-row{padding:3px;gap:3px}
-      .eq-console.is-full .eq-console-channel{flex-basis:30px}
-      .eq-console.is-full .eq-console-bank{grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
-      .eq-console.is-full .eq-console-value{font-size:clamp(5px,1.45vw,7px)}
-      .eq-console.is-full .eq-console-freq{font-size:clamp(5px,1.35vw,7px)}
+      .eq-console.is-full .eq-console-row{gap:3px;padding:3px}
+      .eq-console.is-full .eq-console-channel{flex-basis:30px;min-width:30px}
+      .eq-console.is-full .eq-console-bank{min-width:calc(var(--eq-band-count,31)*28px);gap:2px}
+      .eq-console.is-full .eq-console-value{font-size:6px}
+      .eq-console.is-full .eq-console-freq{font-size:6px}
     }
 
 </style>
