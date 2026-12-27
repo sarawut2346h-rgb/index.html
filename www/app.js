@@ -1473,7 +1473,7 @@
     const plugin=getPlugin();
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
-      const result=await plugin.getVisualizerData();
+      const result=await plugin.getVisualizerData({frequencyMode:spectrumResponseMode==="frequency"});
       // Playback capture can be pre-device-volume; read Android's actual output
       // level periodically so the visualizer follows hardware volume keys too.
       if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
@@ -1498,7 +1498,7 @@
       const captureMode=String(result?.captureMode||"media_projection");
       // If playback capture is alive but returns silence, try Android Output Mix Visualizer once.
       // This remains subject to Android's normal audio-visualizer permission and device support.
-      if(captureMode==="media_projection"&&active&&Number(result?.readCount)>0&&!signal&&spectrumDeviceVolumePercent>0&&!captureFallbackAttempted&&Date.now()-captureStartedAt>3500){
+      if(spectrumResponseMode!=="frequency"&&captureMode==="media_projection"&&active&&Number(result?.readCount)>0&&!signal&&spectrumDeviceVolumePercent>0&&!captureFallbackAttempted&&Date.now()-captureStartedAt>3500){
         captureFallbackAttempted=true;
         if(plugin?.startOutputMixCapture){
           try{await plugin.startOutputMixCapture();captureFallbackError="";setMusicStatus("กำลังสลับไปใช้ระบบจับเสียงสำรอง...");}
