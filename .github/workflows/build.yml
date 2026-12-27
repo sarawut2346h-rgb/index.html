@@ -1732,7 +1732,10 @@ jobs:
                   org.json.JSONArray peakFrequencyValues = new org.json.JSONArray();
                   String projectionStatus = No12PlaybackCaptureService.captureStatus();
                   boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
-                  boolean outputMixSelected = outputMixActive && "capturing".equals(outputMixStatus);
+                  boolean frequencyMode = call.getBoolean("frequencyMode", false);
+                  // FREQUENCY analysis requires the 16,384-sample capture path.
+                  // The short Android Output Mix FFT cannot resolve the narrow bass bands reliably.
+                  boolean outputMixSelected = !frequencyMode && outputMixActive && "capturing".equals(outputMixStatus);
                   if (projectionWasRequested && !outputMixSelected) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
                       for (int value : No12PlaybackCaptureService.frequencySpectrum()) frequencyValues.put(value);
