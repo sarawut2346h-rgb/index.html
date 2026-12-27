@@ -1294,7 +1294,7 @@ jobs:
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
               private static volatile int[] outputMixBins = new int[31], outputMixFrequencyBins = new int[31];
-                      outputMixPeakFrequenciesHz = new double[31]; private static volatile double[] outputMixPeakFrequenciesHz = new double[31];
+              private static volatile double[] outputMixPeakFrequenciesHz = new double[31];
               private static volatile boolean outputMixActive = false;
               private static volatile String outputMixStatus = "idle", outputMixError = "";
               private static volatile int outputMixReadCount = 0;
@@ -1473,6 +1473,7 @@ jobs:
                       outputMixRms = 0.0;
                       outputMixBins = new int[31];
                       outputMixFrequencyBins = new int[31];
+                      outputMixPeakFrequenciesHz = new double[31];
 
                       final Visualizer v = new Visualizer(0); // 0 = device output mix
                       int[] range = Visualizer.getCaptureSizeRange();
