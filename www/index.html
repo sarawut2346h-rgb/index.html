@@ -2092,6 +2092,250 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     .eq-console.is-full .eq-console-spectrum-meter{width:clamp(2px,.22vw,4px)!important}
     .eq-console .eq-console-spectrum-meter.is-active{filter:drop-shadow(0 0 3px rgba(68,220,205,.5))}
     .eq-console .eq-console-spectrum-meter .eq-console-spectrum-segment{display:none!important}
+
+
+/* Thanadon Eq Pro — visual refresh: Instrument EQ + EQ Light only */
+.instrument-eq-card{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:18px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 34%,var(--border-subtle));
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent-primary) 15%,transparent),transparent 43%),
+    radial-gradient(ellipse at 0% 100%,rgba(34,211,238,.07),transparent 42%),
+    linear-gradient(145deg,color-mix(in srgb,var(--bg-elevated) 94%,var(--accent-primary) 6%),var(--bg-card));
+  box-shadow:0 16px 38px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.instrument-eq-card:before{
+  content:"";
+  position:absolute;z-index:-1;top:0;left:18px;right:18px;height:2px;
+  border-radius:0 0 99px 99px;
+  background:linear-gradient(90deg,transparent,var(--accent-primary),var(--accent-secondary),transparent);
+  opacity:.9;
+}
+.instrument-eq-card .section-head{align-items:flex-start;margin-bottom:16px}
+.instrument-eq-card .section-title{
+  font-size:.94rem;letter-spacing:.075em;font-weight:900;
+  background:linear-gradient(90deg,var(--text-primary),color-mix(in srgb,var(--accent-highlight) 75%,var(--text-primary)));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.instrument-eq-card .section-note{max-width:34em;line-height:1.55;margin-top:5px}
+.instrument-eq-card .peq-active{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 11px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 42%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--accent-primary) 10%,transparent);
+  color:var(--text-primary);font-size:.72rem;font-weight:800;white-space:nowrap;
+}
+.instrument-eq-card .peq-active input{accent-color:var(--accent-primary);width:16px;height:16px;margin:0}
+.instrument-mode-tools{
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;gap:9px 12px;margin:0 0 13px;padding:12px;
+  border:1px solid var(--border-subtle);border-radius:15px;
+  background:color-mix(in srgb,var(--bg-base) 48%,transparent);
+}
+.instrument-mode-tools label{font-size:.76rem;letter-spacing:.02em}
+.instrument-mode-tools select{
+  grid-column:2;min-height:43px;padding:0 38px 0 12px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 35%,var(--border-subtle));
+  border-radius:11px;background:var(--bg-elevated);color:var(--text-primary);
+  font:700 .84rem inherit;outline:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+.instrument-mode-tools select:focus{
+  border-color:var(--accent-primary);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-primary) 15%,transparent);
+}
+.instrument-reset-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.instrument-reset-actions .mini-btn{
+  min-height:36px;padding:7px 11px;border-radius:10px;
+  font-size:.7rem;font-weight:800;letter-spacing:.01em;
+}
+.instrument-reset-actions .mini-btn.accent{
+  background:linear-gradient(120deg,var(--accent-primary),var(--accent-secondary));
+  border-color:transparent;color:#10131a;
+}
+.instrument-eq-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.instrument-filter{
+  position:relative;overflow:hidden;padding:14px 14px 13px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 25%,var(--border-subtle));
+  border-radius:15px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary) 8%,var(--bg-elevated)),color-mix(in srgb,var(--bg-base) 88%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055);
+}
+.instrument-filter:before{
+  content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;
+  border-radius:0 6px 6px 0;background:linear-gradient(180deg,var(--accent-primary),var(--accent-secondary));
+  opacity:.9;
+}
+.instrument-filter-head{padding-left:5px}
+.instrument-filter-head strong{font-size:.92rem;font-weight:850;letter-spacing:.01em}
+.instrument-filter-head output{
+  min-width:72px;padding:6px 9px;border-radius:9px;text-align:center;
+  background:color-mix(in srgb,var(--accent-primary) 13%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent-primary) 25%,transparent);
+  color:var(--accent-highlight);font-size:.8rem;font-weight:900;
+}
+.instrument-profile-description{margin:0 0 2px 5px;color:var(--text-secondary);font-size:.75rem;line-height:1.55}
+.instrument-control{gap:8px;padding:10px 11px 8px;margin-top:2px;border-radius:11px;background:rgba(255,255,255,.035)}
+.instrument-control-line{font-size:.75rem;font-weight:750}
+.instrument-control output{font-size:.82rem}
+.instrument-control input[type="range"]{accent-color:var(--accent-primary);height:24px;cursor:pointer}
+.instrument-eq-card .peq-footnote{
+  margin-top:10px;padding:8px 10px;border-radius:10px;
+  background:rgba(255,255,255,.025);line-height:1.55;
+}
+.instrument-eq-card #instrumentEqStatus{
+  border:1px solid color-mix(in srgb,var(--accent-primary) 24%,transparent);
+  color:var(--accent-highlight);font-weight:750;
+}
+body[data-mode="light"] .instrument-eq-card{
+  background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent-primary) 12%,transparent),transparent 44%),linear-gradient(145deg,#fff,#f3f7fb);
+  box-shadow:0 12px 30px rgba(25,45,70,.09),inset 0 1px 0 #fff;
+}
+body[data-mode="light"] .instrument-mode-tools{background:rgba(15,23,42,.035)}
+body[data-mode="light"] .instrument-filter{background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary) 7%,white),#f8fafc)}
+body[data-mode="light"] .instrument-control{background:rgba(15,23,42,.035)}
+body[data-mode="light"] .instrument-eq-card .peq-footnote{background:rgba(15,23,42,.035)}
+
+/* EQ Light: polished visualizer surface and premium mixer-console finish */
+#musicVisualizerCard{
+  position:relative;overflow:hidden;
+  border-color:color-mix(in srgb,var(--accent-highlight) 25%,var(--border-subtle));
+  background:
+    radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 10%,transparent),transparent 62%),
+    var(--bg-card);
+}
+#musicVisualizerCard .section-title{font-weight:850;letter-spacing:.015em}
+#musicVisualizerCard .music-spectrum-box{
+  position:relative;overflow:hidden;min-height:150px;
+  border:1px solid color-mix(in srgb,var(--accent-highlight) 24%,var(--border-subtle));
+  border-radius:16px;
+  background:
+    radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 19%,transparent),transparent 68%),
+    linear-gradient(180deg,#080e18,#101b2a 100%);
+  box-shadow:inset 0 0 32px rgba(0,0,0,.3),0 10px 25px rgba(0,0,0,.12);
+}
+#musicVisualizerCard .music-spectrum-box:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 23px,rgba(150,190,215,.055) 24px);
+}
+#musicVisualizerCard .music-spectrum-labels{
+  padding:7px 5px 0;color:var(--text-secondary);font-size:.64rem;font-weight:700;
+  letter-spacing:.015em;
+}
+#musicVisualizerCard .spectrum-tools-clean{
+  gap:10px;margin-top:13px;padding:12px;
+  border:1px solid var(--border-subtle);border-radius:15px;
+  background:color-mix(in srgb,var(--bg-base) 42%,transparent);
+}
+#musicVisualizerCard .spectrum-meter-mode-control{
+  gap:8px;font-size:.75rem;font-weight:800;color:var(--text-primary);
+}
+#musicVisualizerCard .spectrum-meter-mode-control select{
+  min-height:39px;max-width:none;padding:7px 34px 7px 11px;
+  border-radius:11px;border-color:color-mix(in srgb,var(--accent-primary) 35%,var(--border-subtle));
+  background:var(--bg-elevated);font-size:.76rem;font-weight:750;
+}
+#musicVisualizerCard #spectrumVisibilityBtn{
+  min-height:38px;border-radius:10px;padding:8px 12px;font-size:.72rem;font-weight:800;
+}
+#musicVisualizerCard .spectrum-sensitivity-control{
+  padding:10px 12px;border-radius:12px;
+  border:1px solid var(--border-subtle);
+  background:rgba(255,255,255,.035);
+}
+#musicVisualizerCard .spectrum-sensitivity-heading{font-size:.74rem;font-weight:750}
+#musicVisualizerCard .spectrum-sensitivity-heading strong{font-size:.9rem}
+#musicVisualizerCard .spectrum-horizontal-slider::-webkit-slider-runnable-track{
+  box-shadow:0 0 12px color-mix(in srgb,var(--accent-primary) 22%,transparent);
+}
+#musicVisualizerCard .music-actions button{
+  min-height:36px;border-radius:10px;font-weight:800;font-size:.7rem;
+}
+.eq-console{
+  position:relative;gap:10px;padding:10px;
+  border:1px solid rgba(105,175,195,.26);
+  border-radius:17px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(53,151,174,.12),transparent 55%),
+    linear-gradient(155deg,#111e2b,#09111b 75%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 12px 28px rgba(0,0,0,.2);
+}
+.eq-console-toolbar{padding:2px 2px 7px;border-bottom:1px solid rgba(135,180,200,.13)}
+.eq-console-title{font-size:.74rem;letter-spacing:.065em;font-weight:900;color:#e7f5fa}
+.eq-console-live{width:8px;height:8px;box-shadow:0 0 10px #36e4bb,0 0 18px rgba(54,228,187,.32)}
+.eq-console-link{padding:5px 8px;border-radius:999px;border:1px solid rgba(75,218,190,.24);background:rgba(44,190,160,.09);font-size:.59rem;font-weight:850;letter-spacing:.04em}
+.eq-console-mode-toggle{
+  min-height:31px;padding:6px 11px;border-radius:9px;
+  border:1px solid rgba(85,215,190,.42);
+  background:linear-gradient(135deg,rgba(30,103,104,.52),rgba(28,48,68,.75));
+  color:#a0f2df;font-size:.64rem;font-weight:900;letter-spacing:.04em;
+}
+.eq-console-row{
+  padding:6px;gap:5px;border-radius:12px;
+  border-color:rgba(135,180,200,.17);
+  background:linear-gradient(180deg,rgba(24,41,56,.84),rgba(11,22,33,.9));
+}
+.eq-console-channel{
+  border-radius:10px;border-color:rgba(115,190,195,.25);
+  background:linear-gradient(160deg,#294556,#142634 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.eq-console-channel strong{color:#70ead4;text-shadow:0 0 12px rgba(75,225,195,.22)}
+.eq-console-channel-right strong{color:#ffc08d;text-shadow:0 0 12px rgba(255,160,105,.18)}
+.eq-console-band{
+  border-radius:8px;border-color:rgba(130,180,200,.15);
+  background:linear-gradient(180deg,rgba(36,57,72,.92),rgba(12,23,34,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+}
+.eq-console-value{color:#9cebdc;font-weight:900}
+.eq-console-freq{color:#c6d8e2;font-weight:800}
+.eq-console-zero{background:linear-gradient(90deg,transparent,rgba(255,210,120,.75),transparent);height:1px}
+.eq-console-slider::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#fff,#b6d0d9 48%,#536d7c);
+  border-color:#d3e6ec;box-shadow:0 1px 5px rgba(0,0,0,.65),0 0 7px rgba(102,222,206,.12);
+}
+body[data-mode="light"] #musicVisualizerCard{
+  background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 8%,transparent),transparent 65%),linear-gradient(145deg,#fff,#f2f6fa);
+}
+body[data-mode="light"] #musicVisualizerCard .music-spectrum-box{
+  background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 13%,transparent),transparent 68%),linear-gradient(180deg,#f8fbff,#e6eef6);
+  border-color:rgba(65,105,130,.2);box-shadow:inset 0 0 24px rgba(35,65,90,.07),0 8px 20px rgba(35,65,90,.07);
+}
+body[data-mode="light"] #musicVisualizerCard .spectrum-tools-clean{background:rgba(15,23,42,.035)}
+body[data-mode="light"] #musicVisualizerCard .spectrum-sensitivity-control{background:rgba(255,255,255,.72)}
+body[data-mode="light"] .eq-console{
+  background:radial-gradient(ellipse at 50% 0%,rgba(65,155,165,.09),transparent 58%),linear-gradient(155deg,#f8fbfd,#e7eef4);
+  border-color:rgba(65,105,130,.24);box-shadow:0 10px 24px rgba(35,65,90,.09),inset 0 1px 0 #fff;
+}
+body[data-mode="light"] .eq-console-title{color:#20394a}
+body[data-mode="light"] .eq-console-row{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(235,243,248,.95));border-color:rgba(65,105,130,.17)}
+body[data-mode="light"] .eq-console-channel{background:linear-gradient(160deg,#e4f0f4,#cbdde6);color:#233d4c}
+body[data-mode="light"] .eq-console-band{background:linear-gradient(180deg,#fff,#eaf1f6);border-color:rgba(65,105,130,.18)}
+body[data-mode="light"] .eq-console-value{color:#167c70}
+body[data-mode="light"] .eq-console-freq{color:#40596a}
+@media(min-width:560px){
+  .instrument-eq-grid{grid-template-columns:minmax(0,1fr)}
+  .instrument-filter{padding:16px 18px}
+}
+@media(max-width:520px){
+  .instrument-eq-card{padding:14px}
+  .instrument-eq-card .section-head{gap:10px}
+  .instrument-mode-tools{grid-template-columns:1fr;gap:7px;padding:10px}
+  .instrument-mode-tools select{grid-column:1;grid-row:auto}
+  .instrument-reset-actions{grid-column:1;display:grid;grid-template-columns:1fr 1fr}
+  .instrument-reset-actions .mini-btn{padding:7px 6px;font-size:.64rem}
+  #musicVisualizerCard .spectrum-tools-clean{padding:10px}
+  #musicVisualizerCard .spectrum-meter-mode-control{width:100%;justify-content:space-between}
+  #musicVisualizerCard .spectrum-meter-mode-control select{flex:1;min-width:0}
+  #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
+  .eq-console{padding:7px;border-radius:14px}
+  .eq-console-toolbar{gap:5px}
+  .eq-console-title{font-size:.64rem}
+  .eq-console-link{font-size:.54rem;padding:4px 6px}
+}
+
 </style>
 
 
