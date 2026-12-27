@@ -776,10 +776,16 @@
     const host = $("bandsContainer");
     if (!host) return;
     const visualizerCard = $("musicVisualizerCard");
-    const captureStatus = $("musicStatusText")?.closest(".music-status");
-    const captureTools = visualizerCard?.querySelector(".spectrum-tools");
+    // renderBands() can run repeatedly (FULL/NORMAL, presets, band-count changes).
+    // Reuse controls already docked in the EQ before clearing the previous console.
+    const existingCaptureDock = host.querySelector(".eq-console-capture");
+    const captureStatus = existingCaptureDock?.querySelector(".music-status")
+      || $("musicStatusText")?.closest(".music-status");
+    const captureTools = existingCaptureDock?.querySelector(".spectrum-tools")
+      || visualizerCard?.querySelector(".spectrum-tools");
+    const captureActions = existingCaptureDock?.querySelector(".action-row")
+      || visualizerCard?.querySelector(".action-row");
     captureTools?.querySelector("#spectrumVisibilityBtn")?.remove();
-    const captureActions = visualizerCard?.querySelector(".action-row");
     host.innerHTML = "";
     const list = modes[bandCount];
     const consoleRoot = document.createElement("div");
@@ -1231,15 +1237,6 @@
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=Array.isArray(values)?values:[];
     const active=!!hasSignal&&source.length>0;
-    let bassOnlyLevel=0;
-    if(active&&spectrumMeterMode==="bass"){
-      let bassSum=0,bassCount=0;
-      for(let i=0;i<source.length;i++){
-        const hz=source.length<=1?20:20*Math.pow(20000/20,i/(source.length-1));
-        if(hz<=160){bassSum+=Math.max(0,Number(source[i])||0);bassCount++;}
-      }
-      bassOnlyLevel=bassCount?bassSum/bassCount:0;
-    }
     const bands=document.querySelectorAll(".eq-console-band");
     for(let b=0;b<bands.length;b++){
       const cell=bands[b],meter=cell.querySelector(".eq-console-spectrum-meter");
@@ -1253,7 +1250,12 @@
         const weight=offset===0?2:1;
         energy+=(Number(source[index])||0)*weight;total+=weight;
       }
-      const meterEnergy=spectrumMeterMode==="bass"?bassOnlyLevel:(total?energy/total:0);
+      // In bass-only mode, illuminate only EQ bands within the bass range.
+      // Keep each low band frequency-specific instead of copying one bass average
+      // across every column.
+      const meterEnergy=spectrumMeterMode==="bass"
+        ? (freq<=160?(total?energy/total:0):0)
+        : (total?energy/total:0);
       const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
       if(meter.dataset.level!==String(level)){
