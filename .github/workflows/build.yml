@@ -1197,22 +1197,22 @@ jobs:
                 }
                 int[] out=new int[bandCount];
                 double binHz=(double)rate/size;
-                for(int band=0;band<bandCount;band++){
+                double[] bandCenterHz=new double[bandCount];
+               for(int band=0;band<bandCount;band++){
                   int first=Math.max(1,(int)Math.ceil(low[band]/binHz));
                   int last=Math.min(size/2,(int)Math.floor(high[band]/binHz));
-                  double power=0;
-                  for(int k=first;k<=last;k++)power+=re[k]*re[k]+im[k]*im[k];
-                  // Narrow low-frequency bands can straddle FFT-bin boundaries.
-                  // Use the nearest center bin only when the interval contains no bin.
-                  if(last<first){
-                    int nearest=Math.max(1,Math.min(size/2,(int)Math.round(centers[band]/binHz)));
-                    power=re[nearest]*re[nearest]+im[nearest]*im[nearest];
+                  double power=0,weightedHz=0;
+                  for(int k=first;k<=last;k++){
+                    double binPower=re[k]*re[k]+im[k]*im[k];
+                    power+=binPower;
+                    weightedHz+=binPower*(k*binHz);
                   }
                   double bandRms=Math.sqrt(2.0*power)/windowSum;
                   double db=20.0*Math.log10(Math.max(1.0e-7,bandRms));
                   out[band]=(int)Math.max(0,Math.min(100,Math.round((db+90.0)*(100.0/78.0))));
+                  bandCenterHz[band]=power>1.0e-18?weightedHz/power:0.0;
                 }
-                // FREQUENCY mode detects distinct spectral peaks instead of summing broad bands.
+               // FREQUENCY mode detects distinct spectral peaks instead of summing broad bands.
                 int[] peakOut=new int[bandCount]; double[] peakHzOut=new double[bandCount];
                 double[] magnitude=new double[size/2+1],dbSpectrum=new double[size/2+1];
                 for(int k=1;k<=size/2;k++){
@@ -1249,8 +1249,9 @@ jobs:
                   if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
                 bins=out;
-                frequencyBins=peakOut;
-                peakFrequenciesHz=peakHzOut;
+                // FREQUENCY mode follows energy measured inside each exact EQ band.
+                frequencyBins=out.clone();
+                peakFrequenciesHz=bandCenterHz;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
