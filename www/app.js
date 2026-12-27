@@ -1395,7 +1395,7 @@
       startSpectrumRender();
       if(nativeFailed){
         capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
-        $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+        setCaptureButtonState("idle");
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
       } else if(captureMode==="output_mix_visualizer"&&Number(result?.readCount)>0&&!signal){
         setMusicStatus("ระบบจับเสียงสำรองทำงาน • ยังไม่พบสัญญาณเสียง");
@@ -1419,24 +1419,36 @@
     }
     if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
   }
+  function setCaptureButtonState(state) {
+    const startButtons=[$("startMusicCaptureBtn"),$("beatLightCaptureBtn")].filter(Boolean);
+    const stopButtons=[$("stopMusicCaptureBtn"),$("beatLightStopCaptureBtn")].filter(Boolean);
+    const labels={idle:"อนุญาตจับเสียง",requesting:"กำลังขออนุญาต...",active:"อนุญาตแล้ว • กำลังจับเสียง"};
+    startButtons.forEach(button=>{
+      button.textContent=labels[state]||labels.idle;
+      button.disabled=state!=="idle";
+      button.setAttribute("aria-label",labels[state]||labels.idle);
+      button.title=state==="idle"?"กดเพื่อเปิดหน้าต่างอนุญาตจับเสียงของ Android":labels[state]||labels.idle;
+    });
+    stopButtons.forEach(button=>{button.disabled=state!=="active";});
+  }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
-    captureStarting=true;captureFallbackAttempted=false;captureFallbackError="";$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
+    captureStarting=true;captureFallbackAttempted=false;captureFallbackError="";setCaptureButtonState("requesting");setMusicStatus("กำลังตรวจสอบสิทธิ์จับเสียง...");
     const plugin=getPlugin();
-    if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
-    setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
+    if(!plugin?.startPlaybackCapture){captureStarting=false;setCaptureButtonState("idle");setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
+    setMusicStatus("กรุณากดอนุญาตในหน้าต่าง Android ที่แสดงขึ้นมา...");
     try {
       await plugin.startPlaybackCapture();
-      captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      captureStartedAt=Date.now();capturePolling=true;setCaptureButtonState("active");
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
-      $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
+      $("musicCaptureHint").textContent="อนุญาตแล้ว • Android อาจจำกัดบางแอปต้นทาง • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
       pollPlaybackCapture();
     } catch(err) {
-      $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+      setCaptureButtonState("idle");
       const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
-      setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
-      notify("จับเสียงภายในไม่สำเร็จ: "+detail);
+      setMusicStatus("ยังไม่ได้อนุญาตจับเสียง: "+detail);
+      notify("อนุญาตจับเสียงไม่สำเร็จ: "+detail);
       console.error("[No12] startPlaybackCapture failed",err);
     } finally {captureStarting=false;}
   }
@@ -1446,7 +1458,7 @@
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
-    $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+    setCaptureButtonState("idle");
   }
 
   let nowPlayingTimer = null, nowPlayingBusy = false;
