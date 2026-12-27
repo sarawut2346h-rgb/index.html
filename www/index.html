@@ -2007,12 +2007,12 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     .eq-console.is-full .eq-console-slider::-webkit-slider-runnable-track{
       width:3px;height:100%
     }
-    /* Fine horizontal centering for the native vertical range thumb in FULL EQ. */
+    /* Center the 12px thumb by its own half-width (12 / 2 = 6px). */
     .eq-console.is-full input[type="range"].eq-console-slider::-webkit-slider-thumb{
-      width:12px;height:8px;margin-left:0;transform:translateX(-8px)
+      width:12px;height:8px;margin-left:0;transform:translateX(-6px)
     }
     .eq-console.is-full input[type="range"].eq-console-slider::-moz-range-thumb{
-      width:12px;height:8px;transform:translateX(-8px)
+      width:12px;height:8px;transform:translateX(-6px)
     }
     .eq-console.is-full .eq-console-zero{width:100%}
     .eq-console.is-full .eq-console-freq{
