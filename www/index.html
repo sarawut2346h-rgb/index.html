@@ -2007,8 +2007,12 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     .eq-console.is-full .eq-console-slider::-webkit-slider-runnable-track{
       width:3px;height:100%
     }
-    .eq-console.is-full .eq-console-slider::-webkit-slider-thumb{
-      width:12px;height:8px
+    /* v-slider globally offsets its thumb by -14px; cancel that only in FULL EQ. */
+    .eq-console.is-full input[type="range"].eq-console-slider::-webkit-slider-thumb{
+      width:12px;height:8px;margin-left:0;transform:none
+    }
+    .eq-console.is-full input[type="range"].eq-console-slider::-moz-range-thumb{
+      width:12px;height:8px;transform:none
     }
     .eq-console.is-full .eq-console-zero{width:100%}
     .eq-console.is-full .eq-console-freq{
