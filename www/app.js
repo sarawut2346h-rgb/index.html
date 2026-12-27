@@ -1331,7 +1331,20 @@
         const index=exactIndex>=0&&source.length===31
           ? exactIndex
           : Math.max(0,Math.min(source.length-1,Math.round(center)));
-        energy=Math.max(0,Number(source[index])||0);
+        const peakHz=Array.isArray(spectrumLatestPeakFrequencies)&&spectrumLatestPeakFrequencies.length===source.length
+          ? Number(spectrumLatestPeakFrequencies[index])||0
+          : 0;
+        if(peakHz>0&&exactIndex>=0&&source.length===31){
+          const lower=exactIndex===0
+            ? frequencies[0]*frequencies[0]/Math.sqrt(frequencies[0]*frequencies[1])
+            : Math.sqrt(frequencies[exactIndex-1]*frequencies[exactIndex]);
+          const upper=exactIndex===frequencies.length-1
+            ? frequencies[exactIndex]*frequencies[exactIndex]/Math.sqrt(frequencies[exactIndex-1]*frequencies[exactIndex])
+            : Math.sqrt(frequencies[exactIndex]*frequencies[exactIndex+1]);
+          energy=peakHz>=lower&&peakHz<upper?Math.max(0,Number(source[index])||0):0;
+        }else{
+          energy=Math.max(0,Number(source[index])||0);
+        }
         total=1;
       }else if(source.length){
         // NORMAL mode keeps its existing neighboring-bin blend.

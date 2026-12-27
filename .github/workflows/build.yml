@@ -1135,10 +1135,11 @@ jobs:
               if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Internal audio recorder unavailable");recorder.startRecording();running=true;active=true;captureStatus="capturing";AudioRecord r=recorder;new Thread(()->read(r,rate),"No12InternalAudio").start();
             }
             // 31 frequency bands aligned to the app's actual graphic-EQ centers.
-            // An 8192-sample Hann window gives finer low-frequency resolution than the
-            // previous 4096-point / 24-band analyzer while retaining a ~186 ms frame.
+            // A 16384-sample Hann window improves low-frequency bin spacing to ~2.69 Hz
+            // at 44.1 kHz, helping separate nearby bass bands. The rolling buffer
+            // still refreshes analysis as new capture chunks arrive.
             private void read(AudioRecord r,int rate){
-              final int size=8192;
+              final int size=16384;
               final int bandCount=31;
               final double[] centers={20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000};
               final double[] low=new double[bandCount],high=new double[bandCount];
