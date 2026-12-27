@@ -826,8 +826,13 @@
         ?"FREQUENCY: แยกข้อมูล FFT ตามความถี่กลางของ EQ ทั้ง 31 แบนด์"
         :"NORMAL: แสดงมิเตอร์แบบเดิมที่เกลี่ยพลังงานจาก FFT band ข้างเคียง";
       updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
+      updateEqModeStatus(spectrumLatestSignal);
     });
     toolbar.append(title, linked, responseToggle, viewToggle);
+    const modeStatus=document.createElement("div");
+    modeStatus.className="eq-console-status";
+    modeStatus.id="eqModeStatus";
+    modeStatus.innerHTML='<span data-status-response></span><span data-status-range></span><span data-status-view></span><span data-status-signal></span>';
     const scroll = document.createElement("div");
     scroll.className = "eq-console-scroll";
     const makeRow = (channel) => {
@@ -907,8 +912,9 @@
     if (captureTools) captureDock.appendChild(captureTools);
     if (captureActions) captureDock.appendChild(captureActions);
     if (visualizerCard) visualizerCard.remove();
-    consoleRoot.append(toolbar,captureDock,scroll);
+    consoleRoot.append(toolbar,modeStatus,captureDock,scroll);
     host.appendChild(consoleRoot);
+    updateEqModeStatus(spectrumLatestSignal);
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
   }
@@ -1205,6 +1211,7 @@
     const select=$("spectrumMeterMode");
     if(select)select.value=spectrumMeterMode;
     try{localStorage.setItem("thanadon-spectrum-meter-mode",spectrumMeterMode);}catch(_){}
+    updateEqModeStatus(spectrumLatestSignal);
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
   }
   function setSpectrumVisible(visible){
@@ -1252,8 +1259,21 @@
     const a=hex(stops[i]),b=hex(stops[i+1]);
     return "rgb("+a.map((v,n)=>Math.round(v+(b[n]-v)*t)).join(",")+")";
   }
+  function updateEqModeStatus(hasSignal=spectrumLatestSignal) {
+    const status=$("eqModeStatus");
+    if(!status)return;
+    const response=status.querySelector("[data-status-response]");
+    const range=status.querySelector("[data-status-range]");
+    const view=status.querySelector("[data-status-view]");
+    const signal=status.querySelector("[data-status-signal]");
+    if(response)response.textContent="RESPONSE: "+(spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL");
+    if(range)range.textContent=spectrumMeterMode==="bass"?"RANGE: BASS ONLY • 20–160 Hz":"RANGE: FULL SPECTRUM • 20 Hz–20 kHz";
+    if(view)view.textContent="VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ");
+    if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
+  }
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=Array.isArray(values)?values:[];
+    updateEqModeStatus(!!hasSignal&&source.length>0);
     const active=!!hasSignal&&source.length>0;
     const bands=document.querySelectorAll(".eq-console-band");
     for(let b=0;b<bands.length;b++){
