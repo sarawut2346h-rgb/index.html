@@ -1272,6 +1272,43 @@
     if(view)view.textContent="VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ");
     if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
   }
+  let spectrumMeterAnimationFrame=0;
+  let spectrumMeterLastFrameAt=0;
+  function startSpectrumMeterAnimation(){
+    if(!spectrumMeterAnimationFrame&&!document.hidden){
+      spectrumMeterLastFrameAt=0;
+      spectrumMeterAnimationFrame=requestAnimationFrame(animateSpectrumMeters);
+    }
+  }
+  function animateSpectrumMeters(timestamp){
+    spectrumMeterAnimationFrame=0;
+    const dt=spectrumMeterLastFrameAt?Math.min(50,timestamp-spectrumMeterLastFrameAt):16;
+    spectrumMeterLastFrameAt=timestamp;
+    let moving=false;
+    document.querySelectorAll(".eq-console-spectrum-meter").forEach(meter=>{
+      const target=Math.max(0,Math.min(14,Number(meter.dataset.targetLevel)||0));
+      let current=Number(meter.dataset.levelFloat);
+      if(!Number.isFinite(current))current=0;
+      const tau=target>current?28:105;
+      current+=(target-current)*(1-Math.exp(-dt/tau));
+      if(Math.abs(target-current)<0.035)current=target;
+      meter.dataset.levelFloat=String(current);
+      const shown=Math.max(0,Math.min(14,Math.ceil(current)));
+      if(meter.dataset.level!==String(shown)){
+        meter.dataset.level=String(shown);
+        const segments=meter.children;
+        for(let i=0;i<segments.length;i++)segments[i].classList.toggle("is-lit",i<shown);
+      }
+      if(Math.abs(target-current)>=0.035)moving=true;
+    });
+    if(moving)spectrumMeterAnimationFrame=requestAnimationFrame(animateSpectrumMeters);
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden&&spectrumMeterAnimationFrame){
+      cancelAnimationFrame(spectrumMeterAnimationFrame);
+      spectrumMeterAnimationFrame=0;
+    }else if(!document.hidden)startSpectrumMeterAnimation();
+  });
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
       ? spectrumLatestFrequencyValues
@@ -1310,16 +1347,13 @@
         : (total?energy/total:0);
       const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
-      if(meter.dataset.level!==String(level)){
-        meter.dataset.level=String(level);
-        const segments=meter.children;
-        for(let i=0;i<segments.length;i++)segments[i].classList.toggle("is-lit",i<level);
-      }
+      meter.dataset.targetLevel=String(level);
       const isOn=active&&level>0;
       if(meter.dataset.active!==String(isOn)){
         meter.dataset.active=String(isOn);
         meter.classList.toggle("is-active",isOn);
       }
+      startSpectrumMeterAnimation();
     }
     const consoleRoot=document.querySelector(".eq-console");
     if(consoleRoot&&consoleRoot.dataset.signal!==String(active)){
@@ -1472,7 +1506,7 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,60);
   }
   function setCaptureButtonState(state) {
     const startButtons=[$("startMusicCaptureBtn"),$("beatLightCaptureBtn")].filter(Boolean);
