@@ -863,11 +863,7 @@
         const meter = document.createElement("span");
         meter.className = "eq-console-spectrum-meter";
         meter.setAttribute("aria-hidden","true");
-        for(let segmentIndex=0;segmentIndex<14;segmentIndex++){
-          const segment=document.createElement("i");
-          segment.className="eq-console-spectrum-segment";
-          meter.appendChild(segment);
-        }
+        // One continuous gradient meter per EQ band; no stacked LED blocks.
         const zero = document.createElement("span");
         zero.className = "eq-console-zero";
         const slider = document.createElement("input");
@@ -1177,6 +1173,9 @@
   let spectrumLatestValues = [];
   let spectrumLatestFrequencyValues = [];
   let spectrumLatestSignal = false;
+  // EQ-only signal hysteresis: brief FFT dips must not blank the meter.
+  let spectrumEqSignalActive = false;
+  let spectrumEqSignalHoldUntil = 0;
   let spectrumDeviceVolumeScale = 1;
   let spectrumDeviceVolumePercent = 100;
   let spectrumVolumeLastReadAt = 0;
@@ -1272,49 +1271,40 @@
     if(view)view.textContent="VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ");
     if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
   }
-  let spectrumMeterAnimationFrame=0;
-  let spectrumMeterLastFrameAt=0;
-  function startSpectrumMeterAnimation(){
-    if(!spectrumMeterAnimationFrame&&!document.hidden){
-      spectrumMeterLastFrameAt=0;
-      spectrumMeterAnimationFrame=requestAnimationFrame(animateSpectrumMeters);
+  // The EQ meter is intentionally instantaneous, like a hardware amplifier meter.
+  // A short signal hold is handled separately so brief capture dips do not blank all bands.
+  function updateEqSignalGate(captureActive, volumePercent, inputRms, peak, average) {
+    const now=Date.now();
+    if(!captureActive||volumePercent<=0){
+      spectrumEqSignalActive=false;
+      spectrumEqSignalHoldUntil=0;
+      return false;
     }
-  }
-  function animateSpectrumMeters(timestamp){
-    spectrumMeterAnimationFrame=0;
-    const dt=spectrumMeterLastFrameAt?Math.min(50,timestamp-spectrumMeterLastFrameAt):16;
-    spectrumMeterLastFrameAt=timestamp;
-    let moving=false;
-    document.querySelectorAll(".eq-console-spectrum-meter").forEach(meter=>{
-      const target=Math.max(0,Math.min(14,Number(meter.dataset.targetLevel)||0));
-      let current=Number(meter.dataset.levelFloat);
-      if(!Number.isFinite(current))current=0;
-      const tau=target>current?28:105;
-      current+=(target-current)*(1-Math.exp(-dt/tau));
-      if(Math.abs(target-current)<0.035)current=target;
-      meter.dataset.levelFloat=String(current);
-      const shown=Math.max(0,Math.min(14,Math.ceil(current)));
-      if(meter.dataset.level!==String(shown)){
-        meter.dataset.level=String(shown);
-        const segments=meter.children;
-        for(let i=0;i<segments.length;i++)segments[i].classList.toggle("is-lit",i<shown);
+    const strongSignal=inputRms>0.00012||(peak>=3&&average>=0.8);
+    const quietSignal=inputRms<0.00007&&(peak<2||average<0.45);
+    if(!spectrumEqSignalActive){
+      if(strongSignal){
+        spectrumEqSignalActive=true;
+        spectrumEqSignalHoldUntil=now+220;
       }
-      if(Math.abs(target-current)>=0.035)moving=true;
-    });
-    if(moving)spectrumMeterAnimationFrame=requestAnimationFrame(animateSpectrumMeters);
+      return spectrumEqSignalActive;
+    }
+    if(strongSignal){
+      spectrumEqSignalHoldUntil=now+220;
+      return true;
+    }
+    if(!quietSignal||now<spectrumEqSignalHoldUntil)return true;
+    spectrumEqSignalActive=false;
+    spectrumEqSignalHoldUntil=0;
+    return false;
   }
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden&&spectrumMeterAnimationFrame){
-      cancelAnimationFrame(spectrumMeterAnimationFrame);
-      spectrumMeterAnimationFrame=0;
-    }else if(!document.hidden)startSpectrumMeterAnimation();
-  });
+
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
       ? spectrumLatestFrequencyValues
       : (Array.isArray(values)?values:[]);
-    updateEqModeStatus(!!hasSignal&&source.length>0);
     const active=!!hasSignal&&source.length>0;
+    updateEqModeStatus(active);
     const bands=document.querySelectorAll(".eq-console-band");
     for(let b=0;b<bands.length;b++){
       const cell=bands[b],meter=cell.querySelector(".eq-console-spectrum-meter");
@@ -1324,8 +1314,7 @@
       const center=source.length?position*(source.length-1):0;
       let energy=0,total=0;
       if(source.length&&spectrumResponseMode==="frequency"){
-        // Native returns one value for each exact 31-band EQ center.
-        // For 15/10-band layouts, use the matching center index, not a remapped 24-bin estimate.
+        // FREQUENCY mode uses the exact native EQ center whenever available.
         const exactIndex=frequencies.indexOf(freq);
         const index=exactIndex>=0&&source.length===31
           ? exactIndex
@@ -1333,7 +1322,7 @@
         energy=Math.max(0,Number(source[index])||0);
         total=1;
       }else if(source.length){
-        // NORMAL preserves the smoother, wider response using neighboring bins.
+        // NORMAL mode keeps its existing neighboring-bin blend.
         const nearest=Math.round(center);
         for(let offset=-1;offset<=1;offset++){
           const index=Math.max(0,Math.min(source.length-1,nearest+offset));
@@ -1341,19 +1330,16 @@
           energy+=(Number(source[index])||0)*weight;total+=weight;
         }
       }
-      // Bass-only remains an independent frequency-range filter.
       const meterEnergy=spectrumMeterMode==="bass"
         ? (freq<=160?(total?energy/total:0):0)
         : (total?energy/total:0);
       const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
-      meter.dataset.targetLevel=String(level);
-      const isOn=active&&level>0;
-      if(meter.dataset.active!==String(isOn)){
-        meter.dataset.active=String(isOn);
-        meter.classList.toggle("is-active",isOn);
-      }
-      startSpectrumMeterAnimation();
+      // One continuous gradient bar; clip its height directly with no frame animation.
+      meter.dataset.level=String(level);
+      meter.style.clipPath="inset("+((1-level/14)*100)+"% 0 0 0)";
+      meter.style.webkitClipPath=meter.style.clipPath;
+      meter.classList.toggle("is-active",level>0);
     }
     const consoleRoot=document.querySelector(".eq-console");
     if(consoleRoot&&consoleRoot.dataset.signal!==String(active)){
@@ -1461,6 +1447,7 @@
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
       // Ignore capture noise and hide bars at zero device volume without stopping capture.
       const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
+      const eqSignal=updateEqSignalGate(active,spectrumDeviceVolumePercent,inputRms,peak,average);
       const captureMode=String(result?.captureMode||"media_projection");
       // If playback capture is alive but returns silence, try Android Output Mix Visualizer once.
       // This remains subject to Android's normal audio-visualizer permission and device support.
@@ -1476,8 +1463,8 @@
       spectrumLatestValues = values;
       spectrumLatestFrequencyValues = Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
       spectrumLatestSignal = signal;
-      updateEqSpectrumMeters(values,signal);
-      document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
+      updateEqSpectrumMeters(values,eqSignal);
+      document.querySelector(".eq-console")?.classList.toggle("has-signal",eqSignal);
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}

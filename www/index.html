@@ -2062,7 +2062,37 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       /* Keep the live beat-reactive spectrum visible in portrait FULL EQ. */
     }
 
-    </style>
+    
+    /* Hardware-style EQ meter: a single uninterrupted vertical gradient bar. */
+    .eq-console .eq-console-spectrum-meter,
+    .eq-console.is-full .eq-console-spectrum-meter{
+      display:block!important;
+      position:absolute;
+      z-index:1;
+      left:50%;top:50%;
+      width:5px!important;
+      height:calc(100% - 8px)!important;
+      max-height:none!important;
+      min-height:0!important;
+      flex:none!important;
+      gap:0!important;
+      overflow:hidden;
+      transform:translate(-50%,-50%);
+      transform-origin:center;
+      pointer-events:none;
+      background:linear-gradient(to top,
+        #347bff 0%,#19bfff 18%,#20e2cf 36%,#65e66d 54%,
+        #d5ed4b 70%,#ffd044 84%,#ff853c 93%,#ff4d70 100%);
+      border:0;
+      border-radius:2px;
+      clip-path:inset(100% 0 0 0);
+      -webkit-clip-path:inset(100% 0 0 0);
+      box-shadow:none;
+    }
+    .eq-console.is-full .eq-console-spectrum-meter{width:clamp(2px,.22vw,4px)!important}
+    .eq-console .eq-console-spectrum-meter.is-active{filter:drop-shadow(0 0 3px rgba(68,220,205,.5))}
+    .eq-console .eq-console-spectrum-meter .eq-console-spectrum-segment{display:none!important}
+</style>
 
 
 
