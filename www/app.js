@@ -832,7 +832,7 @@
     const modeStatus=document.createElement("div");
     modeStatus.className="eq-console-status";
     modeStatus.id="eqModeStatus";
-    modeStatus.innerHTML='<span data-status-response></span><span data-status-range></span><span data-status-view></span><span data-status-signal></span>';
+    modeStatus.innerHTML='<span data-status-response></span><span data-status-range></span><span data-status-view></span><span data-status-signal></span><span data-status-peaks></span>';
     const scroll = document.createElement("div");
     scroll.className = "eq-console-scroll";
     const makeRow = (channel) => {
@@ -1176,6 +1176,7 @@
   const spectrumCurve = new Array(48).fill(0);
   let spectrumLatestValues = [];
   let spectrumLatestFrequencyValues = [];
+  let spectrumLatestPeakFrequencies = [];
   let spectrumLatestSignal = false;
   // EQ-only signal hysteresis: brief FFT dips must not blank the meter.
   let spectrumEqSignalActive = false;
@@ -1270,10 +1271,17 @@
     const range=status.querySelector("[data-status-range]");
     const view=status.querySelector("[data-status-view]");
     const signal=status.querySelector("[data-status-signal]");
+    const peaks=status.querySelector("[data-status-peaks]");
     if(response)response.textContent="RESPONSE: "+(spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL");
     if(range)range.textContent=spectrumMeterMode==="bass"?"RANGE: BASS ONLY • 20–160 Hz":"RANGE: FULL SPECTRUM • 20 Hz–20 kHz";
     if(view)view.textContent="VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ");
     if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
+    if(peaks){
+      const strongest=spectrumLatestPeakFrequencies.map((hz,i)=>({hz:Number(hz)||0,level:Number(spectrumLatestFrequencyValues[i])||0}))
+        .filter(item=>item.hz>=17.8&&item.level>0).sort((a,b)=>b.level-a.level).slice(0,3);
+      const formatHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?1:2)+" kHz":hz.toFixed(1)+" Hz";
+      peaks.textContent="PEAKS: "+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—");
+    }
   }
   // The EQ meter is intentionally instantaneous, like a hardware amplifier meter.
   // A short signal hold is handled separately so brief capture dips do not blank all bands.
@@ -1466,6 +1474,7 @@
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestFrequencyValues = Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
+      spectrumLatestPeakFrequencies = Array.isArray(result?.peakFrequenciesHz)?result.peakFrequenciesHz:[];
       spectrumLatestSignal = signal;
       updateEqSpectrumMeters(values,eqSignal);
       document.querySelector(".eq-console")?.classList.toggle("has-signal",eqSignal);

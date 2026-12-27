@@ -1110,8 +1110,8 @@ jobs:
           package com.no12.equalizer;
           import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
           public class No12PlaybackCaptureService extends Service {
-            private static volatile int[] bins=new int[31], frequencyBins=new int[31]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
-            public static int[] spectrum(){return bins.clone();} public static int[] frequencySpectrum(){return frequencyBins.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
+            private static volatile int[] bins=new int[31], frequencyBins=new int[31]; private static volatile double[] peakFrequenciesHz=new double[31]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
+            public static int[] spectrum(){return bins.clone();} public static int[] frequencySpectrum(){return frequencyBins.clone();} public static double[] peakFrequenciesHz(){return peakFrequenciesHz.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","Thanadon Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
@@ -1168,7 +1168,7 @@ jobs:
                 double rms=0;
                 for(int i=0;i<size;i++){double v=samples[(writePosition+i)%size]/32768.0;rms+=v*v;}
                 rms=Math.sqrt(rms/size);inputRms=rms;
-                if(rms<0.00005){bins=new int[bandCount];frequencyBins=new int[bandCount];continue;}
+                if(rms<0.00005){bins=new int[bandCount];frequencyBins=new int[bandCount];peakFrequenciesHz=new double[bandCount];continue;}
                 java.util.Arrays.fill(re,0);java.util.Arrays.fill(im,0);
                 for(int i=0;i<size;i++){
                   double v=samples[(writePosition+i)%size]/32768.0;
@@ -1212,7 +1212,7 @@ jobs:
                   out[band]=(int)Math.max(0,Math.min(100,Math.round((db+90.0)*(100.0/78.0))));
                 }
                 // FREQUENCY mode detects distinct spectral peaks instead of summing broad bands.
-                int[] peakOut=new int[bandCount];
+                int[] peakOut=new int[bandCount]; double[] peakHzOut=new double[bandCount];
                 double[] magnitude=new double[size/2+1],dbSpectrum=new double[size/2+1];
                 for(int k=1;k<=size/2;k++){
                   magnitude[k]=Math.sqrt(re[k]*re[k]+im[k]*im[k])*Math.sqrt(2.0)/windowSum;
@@ -1243,14 +1243,15 @@ jobs:
                     if(Math.abs(Math.log(centers[band]/peakHz))<Math.abs(Math.log(centers[nearest]/peakHz)))nearest=band;
                   }
                   int level=(int)Math.max(0,Math.min(100,Math.round((peakDb+90.0)*(100.0/78.0))));
-                  if(level>peakOut[nearest])peakOut[nearest]=level;
+                  if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
                 bins=out;
                 frequencyBins=peakOut;
+                peakFrequenciesHz=peakHzOut;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];frequencyBins=new int[31];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1293,6 +1294,7 @@ jobs:
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
               private static volatile int[] outputMixBins = new int[31], outputMixFrequencyBins = new int[31];
+                      outputMixPeakFrequenciesHz = new double[31]; private static volatile double[] outputMixPeakFrequenciesHz = new double[31];
               private static volatile boolean outputMixActive = false;
               private static volatile String outputMixStatus = "idle", outputMixError = "";
               private static volatile int outputMixReadCount = 0;
@@ -1497,6 +1499,7 @@ jobs:
                                   final double binHz = sampleHz / Math.max(2, fft.length);
                                   int[] next = new int[count];
                                   int[] peakNext = new int[count];
+                                  double[] peakHzNext = new double[count];
                                   double[] fftMagnitude = new double[fft.length / 2];
                                   for(int k=1;k<fft.length/2;k++){
                                       int re=fft[2*k],im=fft[2*k+1];
@@ -1548,7 +1551,7 @@ jobs:
                                           if(Math.abs(Math.log(centers[band]/peakHz))<Math.abs(Math.log(centers[nearest]/peakHz)))nearest=band;
                                       }
                                       int level=(int)Math.max(0,Math.min(100,Math.round((peakDb+60.0)*(100.0/60.0))));
-                                      if(level>peakNext[nearest])peakNext[nearest]=level;
+                                      if(level>peakNext[nearest]){peakNext[nearest]=level;peakHzNext[nearest]=peakHz;}
                                   }
                                   int[] previous = outputMixBins;
                                   for (int i = 0; i < count; i++) {
@@ -1560,6 +1563,7 @@ jobs:
                                   }
                                   outputMixBins = next;
                                   outputMixFrequencyBins = peakNext;
+                                   outputMixPeakFrequenciesHz = peakHzNext;
                                   outputMixRms = measured > 0 ? Math.sqrt(sumPower / measured) / 128.0 : 0.0;
                                   outputMixReadCount++;
                                   outputMixActive = true;
@@ -1709,12 +1713,14 @@ jobs:
                   JSObject ret = new JSObject();
                   org.json.JSONArray values = new org.json.JSONArray();
                   org.json.JSONArray frequencyValues = new org.json.JSONArray();
+                  org.json.JSONArray peakFrequencyValues = new org.json.JSONArray();
                   String projectionStatus = No12PlaybackCaptureService.captureStatus();
                   boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
                   boolean outputMixSelected = outputMixActive && "capturing".equals(outputMixStatus);
                   if (projectionWasRequested && !outputMixSelected) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
                       for (int value : No12PlaybackCaptureService.frequencySpectrum()) frequencyValues.put(value);
+                      for (double value : No12PlaybackCaptureService.peakFrequenciesHz()) peakFrequencyValues.put(value);
                       ret.put("active", No12PlaybackCaptureService.isActive());
                       ret.put("captureStatus", projectionStatus);
                       ret.put("captureError", No12PlaybackCaptureService.captureError());
@@ -1724,6 +1730,7 @@ jobs:
                   } else {
                       for (int value : outputMixBins) values.put(value);
                       for (int value : outputMixFrequencyBins) frequencyValues.put(value);
+                      for (double value : outputMixPeakFrequenciesHz) peakFrequencyValues.put(value);
                       ret.put("active", outputMixActive);
                       ret.put("captureStatus", outputMixStatus);
                       ret.put("captureError", outputMixError);
@@ -1733,6 +1740,7 @@ jobs:
                   }
                   ret.put("spectrum", values);
                   ret.put("frequencySpectrum", frequencyValues);
+                  ret.put("peakFrequenciesHz", peakFrequencyValues);
                   call.resolve(ret);
               }
 
