@@ -891,7 +891,11 @@
           scheduleSmoothPersist();
         });
         slider.addEventListener("change", flushSmoothChanges);
-        track.append(meter,zero,slider);
+        const tube = document.createElement("span");
+        tube.className = "eq-console-spectrum-tube";
+        tube.setAttribute("aria-hidden","true");
+        // Permanent rounded glass housing; the live meter remains a separate inner layer.
+        track.append(tube,meter,zero,slider);
         const label = document.createElement("div");
         label.className = "eq-console-freq";
         label.textContent = freq >= 1000 ? (freq/1000).toFixed(freq%1000 ? 1 : 0)+"k" : String(freq);
