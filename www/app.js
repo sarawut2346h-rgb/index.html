@@ -1175,6 +1175,7 @@
   // Spectrum display controls: visibility and visual gain are saved locally.
   const spectrumCurve = new Array(48).fill(0);
   let spectrumLatestValues = [];
+  let spectrumLatestFrequencyValues = [];
   let spectrumLatestSignal = false;
   let spectrumDeviceVolumeScale = 1;
   let spectrumDeviceVolumePercent = 100;
@@ -1272,7 +1273,9 @@
     if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
   }
   function updateEqSpectrumMeters(values,hasSignal) {
-    const source=Array.isArray(values)?values:[];
+    const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
+      ? spectrumLatestFrequencyValues
+      : (Array.isArray(values)?values:[]);
     updateEqModeStatus(!!hasSignal&&source.length>0);
     const active=!!hasSignal&&source.length>0;
     const bands=document.querySelectorAll(".eq-console-band");
@@ -1437,6 +1440,7 @@
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
+      spectrumLatestFrequencyValues = Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
       spectrumLatestSignal = signal;
       updateEqSpectrumMeters(values,signal);
       document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
