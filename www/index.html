@@ -1972,6 +1972,13 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       transform:translate(-50%,-50%);
       touch-action:pan-x;
     }
+    /* Let the LED segments form the rail itself; keep only the draggable thumb visible. */
+    input[type="range"].eq-console-slider::-webkit-slider-runnable-track{
+      background:transparent!important;border-color:transparent!important
+    }
+    input[type="range"].eq-console-slider::-moz-range-track{
+      background:transparent!important;border-color:transparent!important
+    }
     @media(min-width:1000px){
       .eq-console-track{height:142px}
     }
