@@ -1280,7 +1280,7 @@
       const strongest=spectrumLatestPeakFrequencies.map((hz,i)=>({hz:Number(hz)||0,level:Number(spectrumLatestFrequencyValues[i])||0}))
         .filter(item=>item.hz>=17.8&&item.level>0).sort((a,b)=>b.level-a.level).slice(0,3);
       const formatHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?1:2)+" kHz":hz.toFixed(1)+" Hz";
-      peaks.textContent="PEAKS: "+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—");
+      peaks.textContent=(spectrumResponseMode==="frequency"?"ACTIVE BANDS: ":"PEAKS: ")+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—");
     }
   }
   // The EQ meter is intentionally instantaneous, like a hardware amplifier meter.
