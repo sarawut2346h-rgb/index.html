@@ -1208,7 +1208,7 @@ jobs:
                   magnitude[k]=Math.sqrt(re[k]*re[k]+im[k]*im[k])*Math.sqrt(2.0)/windowSum;
                   dbSpectrum[k]=20.0*Math.log10(Math.max(1.0e-9,magnitude[k]));
                 }
-                for(int k=Math.max(2,(int)Math.ceil(20.0/binHz));k<size/2-1;k++){
+                for(int k=Math.max(2,(int)Math.floor(20.0/binHz)-1);k<size/2-1;k++){
                   double peakDb=dbSpectrum[k];
                   if(peakDb<-72.0||peakDb<dbSpectrum[k-1]||peakDb<dbSpectrum[k+1])continue;
                   double floorPower=0.0;int floorCount=0;
