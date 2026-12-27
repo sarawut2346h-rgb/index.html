@@ -1342,7 +1342,13 @@
       if(!meter)continue;
       const freq=Number(cell.dataset.eqFrequency)||20;
       const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
-      const center=source.length?position*(source.length-1):0;
+      // Native capture arrays are aligned to the app's 31 actual EQ center frequencies.
+      // Use that exact band index in NORMAL mode too; a uniformly spaced logarithmic
+      // estimate shifts several mid/high bands and can make NORMAL/FREQUENCY look identical.
+      const exactBandIndex=frequencies.indexOf(freq);
+      const center=source.length
+        ? (source.length===31&&exactBandIndex>=0?exactBandIndex:position*(source.length-1))
+        : 0;
       let energy=0,total=0;
       if(source.length&&spectrumResponseMode==="frequency"){
         // FREQUENCY mode uses the exact native EQ center whenever available.
