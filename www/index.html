@@ -2793,6 +2793,76 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       min-height:104px!important;
     }
 
+
+    /* FULL EQ mobile readability: give every band a real touch/label width.
+       NORMAL view and the glass tube/handle geometry remain untouched. */
+    .eq-console.is-full .eq-console-scroll{
+      overflow-x:auto!important;
+      overflow-y:hidden!important;
+      align-items:flex-start!important;
+      gap:8px!important;
+      -webkit-overflow-scrolling:touch!important;
+    }
+    .eq-console.is-full .eq-console-row{
+      flex:0 0 auto!important;
+      width:max-content!important;
+      min-width:100%!important;
+      max-width:none!important;
+      gap:4px!important;
+      padding:4px!important;
+    }
+    .eq-console.is-full .eq-console-channel{
+      flex:0 0 34px!important;
+      width:34px!important;
+    }
+    .eq-console.is-full .eq-console-bank{
+      flex:0 0 auto!important;
+      width:max-content!important;
+      min-width:0!important;
+      max-width:none!important;
+      display:grid!important;
+      grid-template-columns:repeat(var(--eq-band-count,31),22px)!important;
+      gap:3px!important;
+    }
+    .eq-console.is-full .eq-console-band{
+      width:22px!important;
+      min-width:22px!important;
+      max-width:22px!important;
+      padding:4px 1px!important;
+      gap:4px!important;
+      overflow:visible!important;
+    }
+    .eq-console.is-full .eq-console-value{
+      min-height:12px!important;
+      font-size:7px!important;
+      line-height:1.1!important;
+      letter-spacing:0!important;
+      white-space:nowrap!important;
+      overflow:visible!important;
+      text-align:center!important;
+    }
+    .eq-console.is-full .eq-console-freq{
+      min-height:14px!important;
+      font-size:7px!important;
+      line-height:1.1!important;
+      letter-spacing:-.15px!important;
+      white-space:nowrap!important;
+      overflow:visible!important;
+      text-align:center!important;
+    }
+    .eq-console.is-full .eq-console-track{
+      height:clamp(72px,10vh,104px)!important;
+      min-height:68px!important;
+    }
+    @media(max-width:520px) and (orientation:portrait){
+      .eq-console.is-full .eq-console-row{gap:4px!important;padding:4px!important}
+      .eq-console.is-full .eq-console-channel{flex-basis:34px!important;width:34px!important}
+      .eq-console.is-full .eq-console-bank{gap:3px!important}
+      .eq-console.is-full .eq-console-band{min-width:22px!important;width:22px!important}
+      .eq-console.is-full .eq-console-value,
+      .eq-console.is-full .eq-console-freq{font-size:7px!important;letter-spacing:0!important}
+    }
+
 </style>
 
 
