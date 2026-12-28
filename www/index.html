@@ -2288,6 +2288,18 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
 .peq-band-btn.active{border-color:var(--accent-primary)!important;color:var(--accent-secondary)!important;background:var(--glow-1)!important;box-shadow:0 0 14px var(--glow-1)!important}
 .peq-control output,.peq-active{color:var(--accent-secondary)!important}
 .peq-control input[type="range"]{accent-color:var(--accent-primary)!important}
+
+    /* Theme-colored outer frames for the three main EQ panels. */
+    .app-page[data-page="0"] > section:nth-child(1),
+    .app-page[data-page="0"] > section:nth-child(2),
+    .app-page[data-page="0"] > #parametricEqCard {
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 72%, var(--accent-secondary)) !important;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-primary) 13%, transparent),
+                  0 0 18px color-mix(in srgb, var(--accent-primary) 16%, transparent),
+                  var(--shadow-glow) !important;
+      transition: border-color .28s ease, box-shadow .28s ease !important;
+    }
+
 </style>
 
 
