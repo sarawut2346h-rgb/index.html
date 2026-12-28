@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFF5FAFF" android:pathData="M12,19h84v13h-35v56h-14v-56h-35z"/>
-    <path android:fillColor="#FF16D9FF" android:pathData="M21,68h8v18h-8z M32,59h8v27h-8z M43,47h8v39h-8z M54,58h8v28h-8z M65,65h8v21h-8z"/>
-    <path android:fillColor="#FFD52CFF" android:pathData="M76,53h8v33h-8z M87,63h8v23h-8z"/>
-    <path android:fillColor="#FF16D9FF" android:pathData="M8,92h92v2h-92z"/>
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/t_eq_pro_launcher"
+    android:gravity="center" />
