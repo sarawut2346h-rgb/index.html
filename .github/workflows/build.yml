@@ -602,9 +602,11 @@ jobs:
           [ -d "android" ] || npx cap add android
           npx cap sync android
           # Apply repository launcher artwork after Capacitor creates/syncs Android resources.
-          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/mipmap-xxxhdpi
           cp -f res/drawable/*.xml android/app/src/main/res/drawable/
+          cp -f res/drawable-nodpi/*.jpg android/app/src/main/res/drawable-nodpi/
           cp -f res/mipmap-anydpi-v26/*.xml android/app/src/main/res/mipmap-anydpi-v26/
+          cp -f res/mipmap-xxxhdpi/*.jpg android/app/src/main/res/mipmap-xxxhdpi/
 
       - name: Setup native audio plugin
         run: |
