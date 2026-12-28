@@ -270,6 +270,44 @@
     body[data-surface="liquid"] .preset-chip,
     body[data-surface="liquid"] .theme-btn { transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
 
+    /* Five selectable UI skins — visual-only; audio controls and DSP remain untouched */
+    .ui-style-heading{display:flex;flex-direction:column;gap:4px;margin:18px 0 10px}
+    .ui-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .ui-style-btn{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--bg-elevated);color:var(--text-primary);text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+    .ui-style-btn:active{transform:scale(.985)}
+    .ui-style-btn.active{border-color:var(--accent-primary);box-shadow:0 0 0 1px var(--accent-primary),var(--shadow-glow)}
+    .ui-style-preview{width:42px;height:42px;flex:0 0 42px;border-radius:11px;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 5px rgba(255,255,255,.16)}
+    .neon-preview{background:linear-gradient(145deg,#030711,#071d36 55%,#15102e);box-shadow:inset 0 0 12px #00cfff88,0 0 9px #00cfff55}
+    .glass-preview{background:linear-gradient(135deg,#a6dfff99,#bca8f799 48%,#69e3d899);backdrop-filter:blur(8px)}
+    .blue-preview{background:linear-gradient(145deg,#07172e,#0d3970 60%,#071329)}
+    .rgb-preview{background:linear-gradient(135deg,#00d9ff,#7b3cff 38%,#ff2e9f 70%,#ffb52e)}
+    .minimal-preview{background:linear-gradient(145deg,#f1f5f9,#94a3b8 48%,#263548)}
+    .ui-style-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+    .ui-style-copy strong{font-size:.82rem;line-height:1.2}
+    .ui-style-copy small{font-size:.68rem;line-height:1.3;color:var(--text-secondary)}
+    body[data-ui-style="neon"]{background:radial-gradient(ellipse at 10% 0%,#00cfff20,transparent 38%),radial-gradient(ellipse at 90% 12%,#8b3dff20,transparent 38%),#030711}
+    body[data-ui-style="neon"] .glass-card{background:linear-gradient(145deg,#071321,#050b17 72%);border-color:#087fae88;box-shadow:0 0 0 1px #00cfff18,0 10px 28px #0009,0 0 18px #007dba20}
+    body[data-ui-style="neon"] .page-nav{border-color:#00cfff88;box-shadow:0 0 18px #00cfff22}
+    body[data-ui-style="neon"] .seg-btn.active,body[data-ui-style="neon"] .mini-btn.accent{box-shadow:0 0 14px color-mix(in srgb,var(--accent-primary) 42%,transparent)}
+    body[data-ui-style="glass"]{background:radial-gradient(ellipse at 15% 0%,#8bdcff35,transparent 42%),radial-gradient(ellipse at 90% 8%,#c6a2ff30,transparent 40%),linear-gradient(145deg,#101827,#172238 55%,#101827);background-attachment:fixed}
+    body[data-ui-style="glass"] .glass-card,body[data-ui-style="glass"] .page-nav{background:linear-gradient(135deg,#ffffff18,#ffffff08 55%,#ffffff12);border-color:#ffffff38;box-shadow:0 14px 38px #0003,inset 0 1px #ffffff38;-webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%)}
+    body[data-ui-style="glass"] .ctrl-item,body[data-ui-style="glass"] .band-col,body[data-ui-style="glass"] .now-playing-row{background:#ffffff0c;border-color:#ffffff30}
+    body[data-ui-style="blue"]{background:radial-gradient(ellipse at 50% 0%,#1557a333,transparent 46%),linear-gradient(160deg,#061326,#071a32 60%,#040d1d)}
+    body[data-ui-style="blue"] .glass-card{background:linear-gradient(150deg,#0b1d35,#08172b);border-color:#24558a88;box-shadow:0 10px 26px #0006,inset 0 1px #6abaff12;border-radius:16px}
+    body[data-ui-style="blue"] .page-nav{background:#091a30;border-color:#2b68a8}
+    body[data-ui-style="blue"] .seg-group,body[data-ui-style="blue"] .ctrl-item,body[data-ui-style="blue"] .band-col{background:#102744;border-color:#28517a}
+    body[data-ui-style="rgb"]{background:radial-gradient(ellipse at 8% 0%,#00cfff20,transparent 36%),radial-gradient(ellipse at 92% 10%,#ff2e9f1c,transparent 36%),#080914}
+    body[data-ui-style="rgb"] .glass-card{background:linear-gradient(145deg,#101225,#090b18);border-color:transparent;box-shadow:inset 0 0 0 1px #ffffff18,0 0 0 1px #713bff55,0 12px 30px #0008}
+    body[data-ui-style="rgb"] .page-nav{border-color:#8b45ff99;box-shadow:0 0 18px #7c3aed25}
+    body[data-ui-style="rgb"] .seg-btn.active,body[data-ui-style="rgb"] .mini-btn.accent{background:linear-gradient(100deg,#087de8,#7b35d8 55%,#d52d91);border-color:transparent;color:#fff}
+    body[data-ui-style="minimal"]{background:linear-gradient(160deg,#101923,#0b121b 65%,#080e15)}
+    body[data-ui-style="minimal"] .glass-card{background:#121e2a;border-color:#293847;box-shadow:0 5px 18px #0004;border-radius:13px}
+    body[data-ui-style="minimal"] .page-nav{background:#111d29;border-color:#314252;box-shadow:none}
+    body[data-ui-style="minimal"] .ctrl-item,body[data-ui-style="minimal"] .band-col{background:#172533;border-color:#2b3d4d;box-shadow:none}
+    body[data-ui-style="minimal"] .glass-card,body[data-ui-style="minimal"] .mini-btn,body[data-ui-style="minimal"] .preset-chip{backdrop-filter:none;-webkit-backdrop-filter:none}
+    @media(max-width:420px){.ui-style-grid{grid-template-columns:1fr}.ui-style-btn{padding:9px 10px}}
+    @media(prefers-reduced-motion:reduce){.ui-style-btn{transition:none}}
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -2412,6 +2450,17 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         </div>
       </div>
       <div class="theme-strip" id="themeStrip" hidden></div>
+      <div class="ui-style-heading">
+        <div class="section-title">เลือกรูปแบบหน้าตา UI</div>
+        <div class="section-note">เปลี่ยนรูปลักษณ์ได้โดยไม่เปลี่ยนการทำงานของระบบเสียง</div>
+      </div>
+      <div class="ui-style-grid" id="uiStyleGrid" role="group" aria-label="เลือกรูปแบบหน้าตาแอป">
+        <button class="ui-style-btn active" type="button" data-ui-style="neon"><span class="ui-style-preview neon-preview"></span><span class="ui-style-copy"><strong>1. Neon Tech</strong><small>นีออน Carbon / ขอบเรืองแสง</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="glass"><span class="ui-style-preview glass-preview"></span><span class="ui-style-copy"><strong>2. Glassmorphism</strong><small>กระจกใส โปร่งแสง</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="blue"><span class="ui-style-preview blue-preview"></span><span class="ui-style-copy"><strong>3. Dark Blue</strong><small>น้ำเงินเข้ม สไตล์สตูดิโอ</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="rgb"><span class="ui-style-preview rgb-preview"></span><span class="ui-style-copy"><strong>4. RGB Wave</strong><small>สีไล่เฉด สดใส มีพลัง</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="minimal"><span class="ui-style-preview minimal-preview"></span><span class="ui-style-copy"><strong>5. Minimal Pro</strong><small>เรียบหรู สะอาดตา</small></span></button>
+      </div>
     </section>
 
 
