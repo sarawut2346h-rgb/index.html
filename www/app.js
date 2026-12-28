@@ -1072,7 +1072,7 @@
         : "DSP มีข้อผิดพลาด • "+String(detail.status||"ไม่ทราบสาเหตุ").slice(0,90);
       status.classList.toggle("off",!detail.success);
     }
-    if(!detail.success)console.error("[Thanadon Eq Pro] DSP status:",detail.status);
+    if(!detail.success)console.error("[T Equalizer Pro] DSP status:",detail.status);
   });
   function updatePower() {
     const b=$("powerToggleBtn");b.classList.toggle("off",!enabled);b.textContent=enabled?"ปิดใช้งาน EQ":"เปิดใช้งาน EQ";
