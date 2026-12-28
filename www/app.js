@@ -800,11 +800,6 @@
         const meter = document.createElement("span");
         meter.className = "eq-console-spectrum-meter";
         meter.setAttribute("aria-hidden","true");
-        for(let segmentIndex=0;segmentIndex<14;segmentIndex++){
-          const segment=document.createElement("i");
-          segment.className="eq-console-spectrum-segment";
-          meter.appendChild(segment);
-        }
         const zero = document.createElement("span");
         zero.className = "eq-console-zero";
         const slider = document.createElement("input");
@@ -1247,10 +1242,10 @@
       const meterEnergy=spectrumMeterMode==="bass"?(freq<=160?(total?energy/total:0):0):(total?energy/total:0);
       const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
+      const percent=(level/14*100).toFixed(1)+"%";
       if(meter.dataset.level!==String(level)){
         meter.dataset.level=String(level);
-        const segments=meter.children;
-        for(let i=0;i<segments.length;i++)segments[i].classList.toggle("is-lit",i<level);
+        meter.style.setProperty("--meter-level",percent);
       }
       const isOn=active&&level>0;
       if(meter.dataset.active!==String(isOn)){
