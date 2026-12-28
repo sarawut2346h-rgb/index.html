@@ -1180,12 +1180,12 @@ jobs:
           package com.no12.equalizer;
           import android.app.*; import android.content.*; import android.media.*; import android.media.projection.*; import android.os.*; import android.util.Log;
           public class No12PlaybackCaptureService extends Service {
-            private static volatile int[] bins=new int[24]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
-            public static int[] spectrum(){return bins.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
+            private static volatile int[] bins=new int[31], frequencyBins=new int[31]; private static volatile double[] peakFrequenciesHz=new double[31]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
+            public static int[] spectrum(){return bins.clone();} public static int[] frequencySpectrum(){return frequencyBins.clone();} public static double[] peakFrequenciesHz(){return peakFrequenciesHz.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","T Equalizer Pro Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
-              captureStatus="starting";captureError="";readCount=0;inputRms=0;
+              captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];
               int result=i.getIntExtra("resultCode",0); Intent data=i.getParcelableExtra("projectionData");
               Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12internal"):new Notification.Builder(this);
               Notification n=b.setContentTitle("T Equalizer Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
@@ -1204,33 +1204,45 @@ jobs:
               recorder=new AudioRecord.Builder().setAudioFormat(fmt).setAudioPlaybackCaptureConfig(config).setBufferSizeInBytes(Math.max(8192,min*2)).build();
               if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Internal audio recorder unavailable");recorder.startRecording();running=true;active=true;captureStatus="capturing";AudioRecord r=recorder;new Thread(()->read(r,rate),"No12InternalAudio").start();
             }
-            // 24 logarithmically spaced spectrum bands for a smooth mixer-style display.
-            // Each bar integrates FFT energy across its own frequency range.
+            // 31 frequency bands aligned to the app's actual graphic-EQ centers.
+            // A 16384-sample Hann window improves low-frequency bin spacing to ~2.69 Hz
+            // at 44.1 kHz, helping separate nearby bass bands. The rolling buffer
+            // still refreshes analysis as new capture chunks arrive.
             private void read(AudioRecord r,int rate){
-              final int size=4096;
-              final int bandCount=24;
-              final double minHz=20.0,maxHz=20000.0;
+              final int size=16384;
+              final int bandCount=31;
+              final double[] centers={20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000};
               final double[] low=new double[bandCount],high=new double[bandCount];
               for(int b=0;b<bandCount;b++){
-                low[b]=minHz*Math.pow(maxHz/minHz,(double)b/bandCount);
-                high[b]=minHz*Math.pow(maxHz/minHz,(double)(b+1)/bandCount);
+                low[b]=b==0?centers[b]*centers[b]/Math.sqrt(centers[b]*centers[b+1]):Math.sqrt(centers[b-1]*centers[b]);
+                high[b]=b==bandCount-1?Math.min(rate*0.5,centers[b]*centers[b]/Math.sqrt(centers[b-1]*centers[b])):Math.sqrt(centers[b]*centers[b+1]);
               }
               short[] samples=new short[size];
+              short[] readChunk=new short[1024];
+              int writePosition=0;
+              long samplesCollected=0;
               double[] re=new double[size],im=new double[size];
               double windowSum=0;
               for(int i=0;i<size;i++)windowSum+=0.5-0.5*Math.cos(2*Math.PI*i/(size-1));
               while(running&&recorder==r){
                 int n;
-                try{n=r.read(samples,0,size);}catch(Throwable t){Log.e("No12Capture","playback read failed",t);break;}
+                try{n=r.read(readChunk,0,readChunk.length);}catch(Throwable t){Log.e("No12Capture","playback read failed",t);break;}
                 if(n<0){Log.w("No12Capture","playback read error "+n);captureError="AudioRecord.read returned "+n;captureStatus="error";break;}
                 if(n==0)continue;
-                readCount++;double rms=0;
-                for(int i=0;i<n;i++){double v=samples[i]/32768.0;rms+=v*v;}
-                rms=Math.sqrt(rms/n);inputRms=rms;
-                if(rms<0.00005){bins=new int[bandCount];continue;}
+                readCount++;
+                for(int i=0;i<n;i++){
+                  samples[writePosition]=readChunk[i];
+                  writePosition=(writePosition+1)%size;
+                }
+                samplesCollected+=n;
+                if(samplesCollected<size)continue;
+                double rms=0;
+                for(int i=0;i<size;i++){double v=samples[(writePosition+i)%size]/32768.0;rms+=v*v;}
+                rms=Math.sqrt(rms/size);inputRms=rms;
+                if(rms<0.00005){bins=new int[bandCount];frequencyBins=new int[bandCount];peakFrequenciesHz=new double[bandCount];continue;}
                 java.util.Arrays.fill(re,0);java.util.Arrays.fill(im,0);
                 for(int i=0;i<size;i++){
-                  double v=(i<n?samples[i]/32768.0:0.0);
+                  double v=samples[(writePosition+i)%size]/32768.0;
                   double hann=0.5-0.5*Math.cos(2*Math.PI*i/(size-1));
                   re[i]=v*hann;
                 }
@@ -1255,20 +1267,65 @@ jobs:
                 }
                 int[] out=new int[bandCount];
                 double binHz=(double)rate/size;
-                for(int band=0;band<bandCount;band++){
+                double[] bandCenterHz=new double[bandCount];
+               for(int band=0;band<bandCount;band++){
                   int first=Math.max(1,(int)Math.ceil(low[band]/binHz));
                   int last=Math.min(size/2,(int)Math.floor(high[band]/binHz));
-                  double power=0;
-                  for(int k=first;k<=last;k++)power+=re[k]*re[k]+im[k]*im[k];
-                  double bandRms=(last>=first)?Math.sqrt(2.0*power)/windowSum:0.0;
+                  double power=0,weightedHz=0;
+                  for(int k=first;k<=last;k++){
+                    double binPower=re[k]*re[k]+im[k]*im[k];
+                    power+=binPower;
+                    weightedHz+=binPower*(k*binHz);
+                  }
+                  double bandRms=Math.sqrt(2.0*power)/windowSum;
                   double db=20.0*Math.log10(Math.max(1.0e-7,bandRms));
                   out[band]=(int)Math.max(0,Math.min(100,Math.round((db+90.0)*(100.0/78.0))));
+                  bandCenterHz[band]=power>1.0e-18?weightedHz/power:0.0;
+                }
+               // FREQUENCY mode detects distinct spectral peaks instead of summing broad bands.
+                int[] peakOut=new int[bandCount]; double[] peakHzOut=new double[bandCount];
+                double[] magnitude=new double[size/2+1],dbSpectrum=new double[size/2+1];
+                for(int k=1;k<=size/2;k++){
+                  magnitude[k]=Math.sqrt(re[k]*re[k]+im[k]*im[k])*Math.sqrt(2.0)/windowSum;
+                  dbSpectrum[k]=20.0*Math.log10(Math.max(1.0e-9,magnitude[k]));
+                }
+                for(int k=Math.max(2,(int)Math.floor(20.0/binHz)-1);k<size/2-1;k++){
+                  double peakDb=dbSpectrum[k];
+                  if(peakDb<-72.0||peakDb<dbSpectrum[k-1]||peakDb<dbSpectrum[k+1])continue;
+                  double floorPower=0.0;int floorCount=0;
+                  for(int offset=2;offset<=4;offset++){
+                    if(k-offset>0){floorPower+=magnitude[k-offset]*magnitude[k-offset];floorCount++;}
+                    if(k+offset<=size/2){floorPower+=magnitude[k+offset]*magnitude[k+offset];floorCount++;}
+                  }
+                  if(floorCount==0)continue;
+                  double floorDb=10.0*Math.log10(Math.max(1.0e-18,floorPower/floorCount));
+                  if(peakDb-floorDb<7.0)continue;
+                  double left=Math.log(Math.max(1.0e-12,magnitude[k-1]));
+                  double middle=Math.log(Math.max(1.0e-12,magnitude[k]));
+                  double right=Math.log(Math.max(1.0e-12,magnitude[k+1]));
+                  double denominator=left-2.0*middle+right;
+                  double delta=Math.abs(denominator)<1.0e-12?0.0:0.5*(left-right)/denominator;
+                  delta=Math.max(-0.5,Math.min(0.5,delta));
+                  double peakHz=(k+delta)*binHz;
+                  // Keep the geometric catchment area of the lowest 20 Hz EQ band.
+                  if(peakHz<17.8||peakHz>Math.min(20000.0,rate*0.5))continue;
+                  int nearest=0;
+                  for(int band=1;band<bandCount;band++){
+                    if(Math.abs(Math.log(centers[band]/peakHz))<Math.abs(Math.log(centers[nearest]/peakHz)))nearest=band;
+                  }
+                  // Do not report a band when the FFT resolution is wider than that band's interval.
+                  if(binHz>(high[nearest]-low[nearest]))continue;
+                  int level=(int)Math.max(0,Math.min(100,Math.round((peakDb+90.0)*(100.0/78.0))));
+                  if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
                 bins=out;
+                // FREQUENCY mode follows energy measured inside each exact EQ band.
+                frequencyBins=out.clone();
+                peakFrequenciesHz=bandCenterHz;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[24];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1311,6 +1368,8 @@ jobs:
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
               private static volatile int[] outputMixBins = new int[24];
+              private static volatile int[] outputMixFrequencyBins = new int[0];
+              private static volatile double[] outputMixPeakFrequenciesHz = new double[0];
               private static volatile boolean outputMixActive = false;
               private static volatile String outputMixStatus = "idle", outputMixError = "";
               private static volatile int outputMixReadCount = 0;
@@ -1685,10 +1744,18 @@ jobs:
               public void getVisualizerData(PluginCall call) {
                   JSObject ret = new JSObject();
                   org.json.JSONArray values = new org.json.JSONArray();
+                  org.json.JSONArray frequencyValues = new org.json.JSONArray();
+                  org.json.JSONArray peakFrequencyValues = new org.json.JSONArray();
                   String projectionStatus = No12PlaybackCaptureService.captureStatus();
-                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus);
-                  if (projectionWasRequested) {
+                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
+                  boolean frequencyMode = call.getBoolean("frequencyMode", false);
+                  // FREQUENCY analysis requires the 16,384-sample capture path.
+                  // The short Android Output Mix FFT cannot resolve the narrow bass bands reliably.
+                  boolean outputMixSelected = !frequencyMode && outputMixActive && "capturing".equals(outputMixStatus);
+                  if (projectionWasRequested && !outputMixSelected) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
+                      for (int value : No12PlaybackCaptureService.frequencySpectrum()) frequencyValues.put(value);
+                      for (double value : No12PlaybackCaptureService.peakFrequenciesHz()) peakFrequencyValues.put((Object) Double.valueOf(value));
                       ret.put("active", No12PlaybackCaptureService.isActive());
                       ret.put("captureStatus", projectionStatus);
                       ret.put("captureError", No12PlaybackCaptureService.captureError());
@@ -1697,6 +1764,8 @@ jobs:
                       ret.put("captureMode", "media_projection");
                   } else {
                       for (int value : outputMixBins) values.put(value);
+                      for (int value : outputMixFrequencyBins) frequencyValues.put(value);
+                      for (double value : outputMixPeakFrequenciesHz) peakFrequencyValues.put((Object) Double.valueOf(value));
                       ret.put("active", outputMixActive);
                       ret.put("captureStatus", outputMixStatus);
                       ret.put("captureError", outputMixError);
@@ -1705,6 +1774,8 @@ jobs:
                       ret.put("captureMode", "output_mix_visualizer");
                   }
                   ret.put("spectrum", values);
+                  ret.put("frequencySpectrum", frequencyValues);
+                  ret.put("peakFrequenciesHz", peakFrequencyValues);
                   call.resolve(ret);
               }
 
@@ -1721,6 +1792,8 @@ jobs:
                   spectrum = new int[7];
                   outputMixActive = false;
                   outputMixBins = new int[24];
+                  outputMixFrequencyBins = new int[0];
+                  outputMixPeakFrequenciesHz = new double[0];
                   outputMixRms = 0.0;
               }
 
