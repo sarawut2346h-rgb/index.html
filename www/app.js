@@ -395,30 +395,60 @@
     const drawRoundRect=()=>beatLightRoundRectPath(ctx,x,y,pw,ph,r);
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="tube"){
-      // Glass Tube: transparent outer glass, luminous inner core and a fine reflection.
-      const tubeLayers=[
-        {inset:0,colorAt:0.08,alpha:.92},
-        {inset:9*sizeScale,colorAt:.50,alpha:.78},
-        {inset:18*sizeScale,colorAt:.92,alpha:.64}
-      ];
-      tubeLayers.forEach((layer,index)=>{
-        const tx=x+layer.inset,ty=y+layer.inset,tw=Math.max(8,pw-layer.inset*2),th=Math.max(8,ph-layer.inset*2);
-        const tr=Math.max(5,r-layer.inset*.55),color=beatLightColor(layer.colorAt+beatLightPhase*.18);
-        beatLightRoundRectPath(ctx,tx,ty,tw,th,tr);
-        ctx.strokeStyle="rgba(205,238,255,"+(.20+beatLightBass*.08)+")";
-        ctx.lineWidth=10*sizeScale;ctx.globalAlpha=layer.alpha;ctx.shadowColor=color;ctx.shadowBlur=8*sizeScale;ctx.stroke();
-        beatLightRoundRectPath(ctx,tx,ty,tw,th,tr);
-        ctx.strokeStyle=color;ctx.lineWidth=(3.2+beatLightBass*2.2)*sizeScale;
-        ctx.globalAlpha=Math.min(1,.62+beatLightBass*.38)*strobe;
-        ctx.shadowColor=color;ctx.shadowBlur=(15+beatLightBass*30)*sizeScale;
-        ctx.setLineDash([Math.max(34,w*.20),Math.max(70,(w+h)*.72)]);
-        ctx.lineDashOffset=-beatLightPhase*(w+h)*(5+index*1.5);ctx.stroke();
-        ctx.setLineDash([]);
-        beatLightRoundRectPath(ctx,tx,ty,tw,th,tr);
-        ctx.strokeStyle="rgba(255,255,255,.78)";ctx.lineWidth=1.1*sizeScale;
-        ctx.globalAlpha=.28+beatLightBass*.34;ctx.shadowBlur=4*sizeScale;ctx.stroke();
-      });
-      ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.setLineDash([]);
+      // Crystal Glass EQ: individual vertical glass columns with audio level glowing inside.
+      const bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=Math.max(14,Math.min(28,Math.round(w/17)));
+      const gap=Math.max(3,w*.012);
+      const margin=Math.max(12,w*.035);
+      const usableW=w-margin*2;
+      const colW=Math.max(5,(usableW-gap*(count-1))/count);
+      const tubeH=Math.min(h*.70,Math.max(90,h*.58));
+      const top=(h-tubeH)*.50;
+      const radius=Math.min(colW*.48,9);
+      const round=(rx,ry,rw,rh,rr)=>{
+        ctx.beginPath();
+        if(typeof ctx.roundRect==="function")ctx.roundRect(rx,ry,rw,rh,rr);
+        else{
+          const cr=Math.min(rr,rw/2,rh/2);
+          ctx.moveTo(rx+cr,ry);ctx.arcTo(rx+rw,ry,rx+rw,ry+rh,cr);
+          ctx.arcTo(rx+rw,ry+rh,rx,ry+rh,cr);ctx.arcTo(rx,ry+rh,rx,ry,cr);
+          ctx.arcTo(rx,ry,rx+rw,ry,cr);ctx.closePath();
+        }
+      };
+      for(let i=0;i<count;i++){
+        const xPos=margin+i*(colW+gap);
+        const index=bins.length?Math.min(bins.length-1,Math.floor(i/count*bins.length)):0;
+        const raw=bins.length?Number(bins[index])||0:0;
+        const level=Math.max(0,Math.min(1,raw/100));
+        const color=beatLightColor(count>1?i/(count-1):.5);
+        const shellX=xPos,shellY=top,shellW=colW,shellH=tubeH;
+        // Frosted outer glass shell.
+        round(shellX,shellY,shellW,shellH,radius);
+        const shell=ctx.createLinearGradient(shellX,0,shellX+shellW,0);
+        shell.addColorStop(0,"rgba(210,245,255,.06)");
+        shell.addColorStop(.28,"rgba(255,255,255,.19)");
+        shell.addColorStop(.58,"rgba(120,190,255,.07)");
+        shell.addColorStop(1,"rgba(255,255,255,.16)");
+        ctx.fillStyle=shell;ctx.fill();
+        ctx.strokeStyle="rgba(220,245,255,.58)";ctx.lineWidth=1;ctx.shadowColor=color;ctx.shadowBlur=5*sizeScale;ctx.stroke();
+        // Audio level glows upward from the bottom inside each glass column.
+        const innerPad=Math.max(2,colW*.17);
+        const innerX=shellX+innerPad,innerW=Math.max(2,shellW-innerPad*2);
+        const innerH=Math.max(3,(shellH-6)*Math.max(.025,level));
+        const innerY=shellY+shellH-3-innerH;
+        const glow=ctx.createLinearGradient(0,innerY+innerH,0,innerY);
+        glow.addColorStop(0,color);glow.addColorStop(.62,color);glow.addColorStop(1,"rgba(255,255,255,.96)");
+        round(innerX,innerY,innerW,innerH,Math.min(innerW/2,5));
+        ctx.fillStyle=glow;ctx.globalAlpha=Math.min(1,.30+level*.85);ctx.shadowColor=color;
+        ctx.shadowBlur=(7+level*22)*sizeScale;ctx.fill();
+        // Thin white reflection on the glass edge.
+        ctx.globalAlpha=.38;ctx.shadowBlur=0;ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=Math.max(.6,colW*.07);
+        ctx.beginPath();ctx.moveTo(shellX+shellW*.25,shellY+7);ctx.lineTo(shellX+shellW*.25,shellY+shellH-7);ctx.stroke();
+        // Small illuminated cap follows the instantaneous level.
+        ctx.globalAlpha=Math.min(1,.35+level*.65);ctx.fillStyle="#ffffff";ctx.shadowColor=color;ctx.shadowBlur=10*sizeScale;
+        ctx.beginPath();ctx.arc(shellX+shellW/2,innerY,Math.max(1.1,innerW*.48),0,Math.PI*2);ctx.fill();
+      }
+      ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="pulse"){
       drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=(3+beatLightBass*7)*sizeScale;
       ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=(12+beatLightBass*34)*sizeScale;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
