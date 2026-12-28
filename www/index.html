@@ -2891,10 +2891,20 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       grid-template-rows:minmax(0,1fr)!important;gap:1px!important;
     }
     .eq-console.is-full .eq-console-band{
-      display:flex!important;flex:initial!important;width:auto!important;min-width:0!important;
-      max-width:100%!important;height:100%!important;min-height:0!important;
+      display:flex!important;flex:initial!important;flex-direction:column!important;
+      justify-content:flex-start!important;align-items:center!important;
+      width:auto!important;min-width:0!important;max-width:100%!important;
+      height:100%!important;min-height:0!important;
       box-sizing:border-box!important;padding:0!important;gap:0!important;
       overflow:hidden!important;border-radius:4px!important;
+    }
+    .eq-console.is-full .eq-console-value,
+    .eq-console.is-full .eq-console-freq{
+      flex:0 0 9px!important;margin:0!important;padding:0!important;
+    }
+    .eq-console.is-full .eq-console-track{
+      flex:0 0 clamp(64px,10vh,84px)!important;
+      margin:0!important;
     }
     .eq-console.is-full .eq-console-value{
       display:block!important;width:100%!important;min-height:9px!important;
