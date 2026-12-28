@@ -2719,12 +2719,12 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
     .eq-console.is-full input[type="range"].eq-console-slider::-webkit-slider-thumb{
       width:var(--eq-handle-width)!important;
       margin-left:0!important;
-      transform:translateX(-50%)!important;
+      transform:translateX(calc(-50% + 1px))!important;
     }
     .eq-console input[type="range"].eq-console-slider::-moz-range-thumb,
     .eq-console.is-full input[type="range"].eq-console-slider::-moz-range-thumb{
       width:var(--eq-handle-width)!important;
-      transform:translateX(-50%)!important;
+      transform:translateX(calc(-50% + 1px))!important;
     }
     @media(max-width:520px){
       .eq-console{padding:6px!important}
