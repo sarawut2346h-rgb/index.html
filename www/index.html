@@ -2230,6 +2230,53 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       /* Keep the live beat-reactive spectrum visible in portrait FULL EQ. */
     }
 
+  
+    /* Theme color synchronization: keep functional controls bound to the selected theme. */
+    :root, body {
+      accent-color: var(--accent-primary);
+    }
+    .power-btn:not(.off),
+    .seg-btn.active,
+    .mini-btn.accent,
+    .page-tab.active,
+    .theme-btn.active {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)) !important;
+      border-color: var(--accent-primary) !important;
+      color: #07111f !important;
+      box-shadow: 0 0 16px var(--glow-1), 0 0 28px var(--glow-2) !important;
+    }
+    .preset-chip.active {
+      background: color-mix(in srgb, var(--accent-primary) 17%, var(--bg-card)) !important;
+      border-color: var(--accent-primary) !important;
+      color: var(--accent-secondary) !important;
+      box-shadow: 0 0 12px var(--glow-1) !important;
+    }
+    .power-btn.off {
+      border-color: var(--border-subtle) !important;
+      background: var(--bg-card) !important;
+      color: var(--text-secondary) !important;
+      box-shadow: none !important;
+    }
+    .power-btn:not(.off):focus-visible,
+    .seg-btn:focus-visible,
+    .mini-btn:focus-visible,
+    .page-tab:focus-visible,
+    .theme-btn:focus-visible,
+    .preset-chip:focus-visible {
+      outline: 2px solid var(--accent-highlight) !important;
+      outline-offset: 3px;
+    }
+    input[type="range"], input[type="checkbox"], input[type="radio"] {
+      accent-color: var(--accent-primary);
+    }
+    .brand-mark {
+      border-color: color-mix(in srgb, var(--accent-primary) 52%, var(--border-strong)) !important;
+      box-shadow: 0 0 18px var(--glow-1), var(--shadow-glow) !important;
+    }
+    .pill-badge, .now-playing-state {
+      border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--border-subtle));
+    }
+
   </style>
 
 
