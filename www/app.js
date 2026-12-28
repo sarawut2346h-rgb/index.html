@@ -272,6 +272,7 @@
 
   function notify(message) { const el = $("statusToast"); if (el) el.textContent = message; }
   function dbText(v) { return (v > 0 ? "+" : "") + Number(v).toFixed(1) + " dB"; }
+  function eqBandValueText(v) { return fullEqMode ? ((v > 0 ? "+" : "") + Number(v).toFixed(1)) : dbText(v); }
   // Coalesce high-frequency control input so the UI stays responsive.
   let smoothNativeTimer = 0, smoothPersistTimer = 0, peqGraphFrame = 0;
   function scheduleSmoothNativeSync() {
@@ -870,7 +871,7 @@
         cell.dataset.eqFrequency = String(freq);
         const val = document.createElement("div");
         val.className = "eq-console-value";
-        val.textContent = dbText(value);
+        val.textContent = eqBandValueText(value);
         const track = document.createElement("div");
         track.className = "eq-console-track";
         const meter = document.createElement("span");
@@ -894,7 +895,7 @@
           document.querySelectorAll('.eq-console-slider[data-eq-index="'+index+'"]').forEach(peer => {
             peer.value = String(v);
             const peerValue = peer.closest(".eq-console-band")?.querySelector(".eq-console-value");
-            if (peerValue) peerValue.textContent = dbText(v);
+            if (peerValue) peerValue.textContent = eqBandValueText(v);
           });
           activePreset = "กำหนดเอง";
           const presetLabel = $("activePresetLabel");
