@@ -2034,6 +2034,59 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(4){align-self:stretch}
     }
 
+
+    /* Ten selectable UI editions — presentation only; audio logic untouched. */
+    .ui-style-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .silver-preview{background:linear-gradient(145deg,#05070b,#8d98a8 48%,#e9edf2)}
+    .cyber-preview{background:linear-gradient(135deg,#06151d,#00e5ff 42%,#7928ca)}
+    .retro-preview{background:linear-gradient(145deg,#20160d,#c18b42 52%,#40301c)}
+    .beast-preview{background:linear-gradient(145deg,#080808,#681414 55%,#e12b2b)}
+    .titanium-preview{background:linear-gradient(145deg,#07182b,#3978ad 48%,#d4e2ef)}
+    body[data-ui-style="silver"]{background:radial-gradient(ellipse at 50% -8%,#cbd5e133,transparent 48%),linear-gradient(155deg,#080b11,#171c25 60%,#05070b)}
+    body[data-ui-style="silver"] .glass-card{background:linear-gradient(145deg,#252b35,#0c1017);border:1px solid #aab4c466;box-shadow:0 12px 28px #0009,inset 0 1px #ffffff18;border-radius:13px}
+    body[data-ui-style="silver"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    body[data-ui-style="silver"] .app-page[data-page="0"]>section:nth-child(1),body[data-ui-style="silver"] .app-page[data-page="0"]>section:nth-child(2){grid-column:1/-1}
+    body[data-ui-style="silver"] #nowPlayingCard{border-color:#b8c4d477;background:linear-gradient(120deg,#303844,#10151d)}
+    body[data-ui-style="silver"] .brand-mark{background:linear-gradient(145deg,#f8fafc,#64748b);box-shadow:0 0 18px #cbd5e155}
+    body[data-ui-style="silver"] .seg-btn.active,body[data-ui-style="silver"] .mini-btn.accent{background:linear-gradient(135deg,#e2e8f0,#64748b);color:#10151d;border-color:#e2e8f0}
+    body[data-ui-style="cyber"]{background:radial-gradient(ellipse at 15% 0%,#00f0ff25,transparent 38%),radial-gradient(ellipse at 90% 20%,#a855f725,transparent 42%),#030a11}
+    body[data-ui-style="cyber"] .glass-card{background:linear-gradient(135deg,#071b25,#101127);border:1px solid #00e5ff55;box-shadow:0 0 20px #00e5ff18,inset 0 0 22px #7c3aed0c;border-radius:8px}
+    body[data-ui-style="cyber"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(2){grid-column:1/-1;order:1}
+    body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(1){order:2}
+    body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(4){grid-column:1/-1;order:3}
+    body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(3){order:4}
+    body[data-ui-style="cyber"] .page-nav{border-color:#00e5ff77;box-shadow:0 0 20px #00e5ff22}
+    body[data-ui-style="retro"]{background:radial-gradient(ellipse at 50% 0%,#a1620730,transparent 48%),linear-gradient(160deg,#21180f,#100d09 70%,#090806)}
+    body[data-ui-style="retro"] .glass-card{background:linear-gradient(145deg,#302316,#17110b);border:1px solid #b8874d66;border-radius:9px;box-shadow:0 7px 18px #0009}
+    body[data-ui-style="retro"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:15px}
+    body[data-ui-style="retro"] #nowPlayingCard{border:2px solid #b8874d;background:linear-gradient(110deg,#3c2b18,#17110b)}
+    body[data-ui-style="retro"] .now-playing-row{background:#080806;border:1px solid #8f6738}
+    body[data-ui-style="retro"] .seg-btn.active,body[data-ui-style="retro"] .mini-btn.accent{background:linear-gradient(135deg,#d4a15d,#7c4a20);color:#160e07;border-color:#e0b879}
+    body[data-ui-style="beast"]{background:radial-gradient(ellipse at 50% 0%,#991b1b35,transparent 45%),#080808}
+    body[data-ui-style="beast"] .glass-card{background:linear-gradient(145deg,#191919,#0a0a0a);border:1px solid #9f242455;border-left:3px solid #b91c1c;border-radius:10px;box-shadow:0 10px 25px #000b}
+    body[data-ui-style="beast"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    body[data-ui-style="beast"] .app-page[data-page="0"]>section:nth-child(1),body[data-ui-style="beast"] .app-page[data-page="0"]>section:nth-child(4){grid-column:1/-1}
+    body[data-ui-style="beast"] .seg-btn.active,body[data-ui-style="beast"] .mini-btn.accent{background:linear-gradient(135deg,#991b1b,#ef4444);border-color:#ef4444;color:white}
+    body[data-ui-style="titanium"]{background:radial-gradient(ellipse at 50% 0%,#38bdf833,transparent 48%),linear-gradient(155deg,#071321,#0b2037 58%,#050b13)}
+    body[data-ui-style="titanium"] .glass-card{background:linear-gradient(145deg,#172b40,#0a1727);border:1px solid #78a9d477;border-radius:17px;box-shadow:0 12px 28px #0008,inset 0 1px #d8efff20}
+    body[data-ui-style="titanium"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    body[data-ui-style="titanium"] .app-page[data-page="0"]>section:nth-child(1),body[data-ui-style="titanium"] .app-page[data-page="0"]>section:nth-child(4){grid-column:1/-1}
+    body[data-ui-style="titanium"] .brand-mark{background:linear-gradient(145deg,#e0f2fe,#64748b);box-shadow:0 0 18px #38bdf855}
+    body[data-ui-style="titanium"] .seg-btn.active,body[data-ui-style="titanium"] .mini-btn.accent{background:linear-gradient(135deg,#60a5fa,#cbd5e1);color:#071321;border-color:#bfdbfe}
+    /* Stronger composition differences for the first five editions too. */
+    body[data-ui-style="neon"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:13px}
+    body[data-ui-style="glass"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(1),body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(4){grid-column:1/-1}
+    body[data-ui-style="blue"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1.05fr .95fr;gap:12px}
+    body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(1),body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(2){grid-column:1/-1}
+    body[data-ui-style="rgb"] .app-page[data-page="0"].active{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(2),body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(4){grid-column:1/-1}
+    /* Mobile fallback keeps controls full-width and touch-friendly. */
+    @media(max-width:700px){
+      body[data-ui-style="silver"] .app-page[data-page="0"].active,body[data-ui-style="cyber"] .app-page[data-page="0"].active,body[data-ui-style="beast"] .app-page[data-page="0"].active,body[data-ui-style="titanium"] .app-page[data-page="0"].active,body[data-ui-style="glass"] .app-page[data-page="0"].active,body[data-ui-style="blue"] .app-page[data-page="0"].active,body[data-ui-style="rgb"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:11px}
+    }
+
   </style>
 
 
@@ -2544,11 +2597,16 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         <div class="section-note">เปลี่ยนการจัดวางหน้าจอและหน้าตาแอป โดยคงระบบเสียงและฟังก์ชันเดิม</div>
       </div>
       <div class="ui-style-grid" id="uiStyleGrid" role="group" aria-label="เลือกรูปแบบหน้าตาแอป">
-        <button class="ui-style-btn active" type="button" data-ui-style="neon"><span class="ui-style-preview neon-preview"></span><span class="ui-style-copy"><strong>1. Neon DJ</strong><small>แดชบอร์ดนีออนเต็มหน้าจอ</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="glass"><span class="ui-style-preview glass-preview"></span><span class="ui-style-copy"><strong>2. Glass Music</strong><small>เครื่องเล่นเพลงเด่น การ์ดกระจกสองคอลัมน์</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="blue"><span class="ui-style-preview blue-preview"></span><span class="ui-style-copy"><strong>3. Pro Studio</strong><small>คอนโซลสตูดิโอ แผงควบคุมสองคอลัมน์</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="rgb"><span class="ui-style-preview rgb-preview"></span><span class="ui-style-copy"><strong>4. RGB Wave</strong><small>คลื่นเสียงเด่น EQ อยู่ด้านหน้า</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="minimal"><span class="ui-style-preview minimal-preview"></span><span class="ui-style-copy"><strong>5. Minimal Pro</strong><small>มินิมอล กระชับ อ่านง่าย</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="neon"><span class="ui-style-preview neon-preview"></span><span class="ui-style-copy"><strong>1. Neon DJ</strong><small>แดชบอร์ดนีออนสไตล์ DJ</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="glass"><span class="ui-style-preview glass-preview"></span><span class="ui-style-copy"><strong>2. Crystal Glass</strong><small>กระจกใสและเลเยอร์โปร่งแสง</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="blue"><span class="ui-style-preview blue-preview"></span><span class="ui-style-copy"><strong>3. Studio Master</strong><small>คอนโซลสตูดิโอมืออาชีพ</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="rgb"><span class="ui-style-preview rgb-preview"></span><span class="ui-style-copy"><strong>4. RGB Spectrum</strong><small>สเปกตรัมสีสดเต็มพลัง</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="minimal"><span class="ui-style-preview minimal-preview"></span><span class="ui-style-copy"><strong>5. Minimal Clean</strong><small>เรียบง่าย เน้นการอ่านและใช้งาน</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="silver"><span class="ui-style-preview silver-preview"></span><span class="ui-style-copy"><strong>6. Luxury Silver</strong><small>ดำเงินหรูหราและพรีเมียม</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="cyber"><span class="ui-style-preview cyber-preview"></span><span class="ui-style-copy"><strong>7. Cyber Future</strong><small>ไซเบอร์ฟิวเจอร์ล้ำสมัย</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="retro"><span class="ui-style-preview retro-preview"></span><span class="ui-style-copy"><strong>8. Retro Hi-Fi</strong><small>เครื่องเสียงวินเทจคลาสสิก</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="beast"><span class="ui-style-preview beast-preview"></span><span class="ui-style-copy"><strong>9. Dark Beast</strong><small>ดำแดงเข้ม ดุดัน</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="titanium"><span class="ui-style-preview titanium-preview"></span><span class="ui-style-copy"><strong>10. Titanium Pro</strong><small>ไทเทเนียมน้ำเงินและเงินเมทัลลิก</small></span></button>
       </div>
     </section>
 
