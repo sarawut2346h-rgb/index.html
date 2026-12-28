@@ -2,7 +2,7 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls", "fix/spotify-outputmix-fallback", "feature/full-eq-mode-stereo-link" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/spotify-outputmix-fallback", "feature/full-eq-mode-stereo-link", "work/t-equalizer-pro-build546" ]
   workflow_dispatch:
 
 permissions:
@@ -1182,7 +1182,7 @@ jobs:
           public class No12PlaybackCaptureService extends Service {
             private static volatile int[] bins=new int[31], frequencyBins=new int[31]; private static volatile double[] peakFrequenciesHz=new double[31]; private static volatile boolean active=false; private static volatile String captureStatus="idle", captureError=""; private static volatile int readCount=0; private static volatile double inputRms=0; private volatile boolean running=false; private AudioRecord recorder; private MediaProjection projection;
             public static int[] spectrum(){return bins.clone();} public static int[] frequencySpectrum(){return frequencyBins.clone();} public static double[] peakFrequenciesHz(){return peakFrequenciesHz.clone();} public static boolean isActive(){return active;} public static String captureStatus(){return captureStatus;} public static String captureError(){return captureError;} public static int readCount(){return readCount;} public static double inputRms(){return inputRms;}
-            @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","Thanadon Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
+            @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","T Equalizer Pro Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
               captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];
