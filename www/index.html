@@ -2164,7 +2164,89 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       body[data-ui-style="titanium"] .peq-graph-wrap{min-height:210px}
     }
 
-  </style>
+  
+
+/* FINAL UI COMPOSITION OVERRIDES — real layout templates for all ten editions */
+/* The home page has four stable direct sections:
+   1 presets, 2 graphic EQ, 3 parametric EQ, 4 live spectrum.
+   Grid areas change their actual placement; audio controls/IDs remain untouched. */
+@media (max-width: 700px) {
+  body[data-ui-style] .app-page[data-page="0"].active {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+    grid-auto-flow:row;
+    align-items:start;
+    gap:10px !important;
+  }
+  body[data-ui-style] .app-page[data-page="0"].active > section {
+    display:block;
+    width:auto;
+    min-width:0;
+    margin:0;
+  }
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(1){grid-area:preset}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(2){grid-area:eq}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(3){grid-area:peq}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(4){grid-area:visual}
+  body[data-ui-style="neon"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "eq eq" "preset preset" "peq peq" !important}
+  body[data-ui-style="glass"] .app-page[data-page="0"].active{grid-template-areas:"visual preset" "eq eq" "peq peq" !important}
+  body[data-ui-style="blue"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "peq visual" "eq eq" !important}
+  body[data-ui-style="rgb"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "preset eq" "peq peq" !important}
+  body[data-ui-style="minimal"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "eq eq" "peq visual" !important}
+  body[data-ui-style="silver"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "preset visual" "eq eq" !important}
+  body[data-ui-style="cyber"] .app-page[data-page="0"].active{grid-template-areas:"visual eq" "visual preset" "peq peq" !important}
+  body[data-ui-style="retro"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "visual visual" "eq eq" "peq peq" !important}
+  body[data-ui-style="beast"] .app-page[data-page="0"].active{grid-template-areas:"eq eq" "visual visual" "peq peq" "preset preset" !important}
+  body[data-ui-style="titanium"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "eq eq" "visual preset" !important}
+
+  /* Different inner compositions, not just card order. */
+  body[data-ui-style="neon"] #musicVisualizerCard .music-spectrum-box{height:190px !important}
+  body[data-ui-style="glass"] #musicVisualizerCard .music-spectrum-box{height:125px !important}
+  body[data-ui-style="glass"] #musicVisualizerCard .section-head{display:block}
+  body[data-ui-style="blue"] #parametricEqCard .peq-layout{display:flex;flex-direction:column-reverse;gap:8px}
+  body[data-ui-style="blue"] #parametricEqCard .peq-graph-wrap{height:135px}
+  body[data-ui-style="rgb"] #musicVisualizerCard .music-spectrum-box{height:220px !important}
+  body[data-ui-style="rgb"] #musicVisualizerCard .spectrum-tools{display:grid;grid-template-columns:1fr 1fr}
+  body[data-ui-style="minimal"] #musicVisualizerCard .music-spectrum-box{height:105px !important}
+  body[data-ui-style="minimal"] #musicVisualizerCard .spectrum-tools{display:none}
+  body[data-ui-style="silver"] #parametricEqCard .peq-layout{display:flex;flex-direction:column;gap:7px}
+  body[data-ui-style="silver"] #parametricEqCard .peq-graph-wrap{height:115px}
+  body[data-ui-style="cyber"] #musicVisualizerCard .music-spectrum-box{height:100% !important;min-height:235px}
+  body[data-ui-style="cyber"] #musicVisualizerCard .section-head{display:flex;flex-direction:column;align-items:flex-start}
+  body[data-ui-style="retro"] #musicVisualizerCard .music-spectrum-box{height:145px !important}
+  body[data-ui-style="retro"] .app-page[data-page="0"] .preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-ui-style="beast"] #bandsContainer{min-height:180px}
+  body[data-ui-style="beast"] #musicVisualizerCard .music-spectrum-box{height:155px !important}
+  body[data-ui-style="titanium"] #parametricEqCard .peq-layout{display:grid;grid-template-columns:1fr;gap:10px}
+  body[data-ui-style="titanium"] #parametricEqCard .peq-graph-wrap{height:165px}
+  body[data-ui-style="titanium"] #musicVisualizerCard .music-spectrum-box{height:120px !important}
+
+  /* Prevent half-width cards from clipping their controls. */
+  body[data-ui-style] .app-page[data-page="0"] .peq-layout,
+  body[data-ui-style] .app-page[data-page="0"] .peq-side,
+  body[data-ui-style] .app-page[data-page="0"] .bands-scroll{min-width:0;max-width:100%}
+  body[data-ui-style] .app-page[data-page="0"] .peq-layout{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:701px) {
+  body[data-ui-style] .app-page[data-page="0"].active{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:14px !important;align-items:start}
+  body[data-ui-style] .app-page[data-page="0"].active > section{min-width:0}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(1){grid-area:preset}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(2){grid-area:eq}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(3){grid-area:peq}
+  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(4){grid-area:visual}
+  body[data-ui-style="neon"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "eq eq" "preset peq" !important}
+  body[data-ui-style="glass"] .app-page[data-page="0"].active{grid-template-areas:"visual preset" "peq eq" !important}
+  body[data-ui-style="blue"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "peq visual" "eq eq" !important}
+  body[data-ui-style="rgb"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "preset eq" "peq peq" !important}
+  body[data-ui-style="minimal"] .app-page[data-page="0"].active{grid-template-areas:"preset visual" "eq eq" "peq peq" !important}
+  body[data-ui-style="silver"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "preset visual" "eq eq" !important}
+  body[data-ui-style="cyber"] .app-page[data-page="0"].active{grid-template-areas:"visual eq" "visual preset" "peq peq" !important}
+  body[data-ui-style="retro"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "visual visual" "eq eq" "peq peq" !important}
+  body[data-ui-style="beast"] .app-page[data-page="0"].active{grid-template-areas:"eq eq" "visual visual" "peq preset" !important}
+  body[data-ui-style="titanium"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "eq eq" "visual preset" !important}
+}
+
+</style>
 
 
 
