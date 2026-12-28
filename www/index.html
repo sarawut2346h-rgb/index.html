@@ -2087,6 +2087,83 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       body[data-ui-style="silver"] .app-page[data-page="0"].active,body[data-ui-style="cyber"] .app-page[data-page="0"].active,body[data-ui-style="beast"] .app-page[data-page="0"].active,body[data-ui-style="titanium"] .app-page[data-page="0"].active,body[data-ui-style="glass"] .app-page[data-page="0"].active,body[data-ui-style="blue"] .app-page[data-page="0"].active,body[data-ui-style="rgb"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:11px}
     }
 
+
+    /* Real mobile layout compositions: each edition changes section order and internal arrangement. */
+    @media(max-width:700px){
+      body[data-ui-style] .app-page[data-page="0"].active{display:flex!important;flex-direction:column;gap:12px}
+      body[data-ui-style] .app-page[data-page="0"]>section{width:100%;min-width:0}
+      body[data-ui-style] #nowPlayingCard{display:flex;flex-direction:column}
+      body[data-ui-style] #nowPlayingCard .now-playing-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}
+      body[data-ui-style] #musicVisualizerCard #musicSpectrumVisual{order:2}
+      body[data-ui-style] #musicVisualizerCard .spectrum-tools{order:3;display:grid;grid-template-columns:1fr 1fr}
+      body[data-ui-style] #musicVisualizerCard .action-row{order:4}
+      body[data-ui-style] .app-page[data-page="0"]>section:nth-child(1){order:1}
+      body[data-ui-style] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style] .app-page[data-page="0"]>section:nth-child(3){order:3}
+      body[data-ui-style] .app-page[data-page="0"]>section:nth-child(4){order:4}
+      /* Neon DJ: visualizer first, then performance EQ, presets last. */
+      body[data-ui-style="neon"] #musicVisualizerCard{order:1!important}
+      body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(1){order:3}
+      body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(3){order:4}
+      body[data-ui-style="neon"] #musicSpectrumVisual{min-height:190px}
+      /* Crystal Glass: player and spectrum form a media-first opening. */
+      body[data-ui-style="glass"] #nowPlayingCard{padding:18px;border-radius:26px}
+      body[data-ui-style="glass"] #musicVisualizerCard{order:1!important;border-radius:26px}
+      body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(3){order:2}
+      body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(2){order:3}
+      body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(1){order:4}
+      /* Studio Master: controls-first console, PEQ graph, then playback. */
+      body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(1){order:1}
+      body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(3){order:2}
+      body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(2){order:3}
+      body[data-ui-style="blue"] #musicVisualizerCard{order:4!important}
+      body[data-ui-style="blue"] .peq-layout{display:flex;flex-direction:column}
+      /* RGB Spectrum: huge spectrum display is the centerpiece. */
+      body[data-ui-style="rgb"] #musicVisualizerCard{order:1!important}
+      body[data-ui-style="rgb"] #musicSpectrumVisual{min-height:230px}
+      body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(1){order:3}
+      body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(3){order:4}
+      /* Minimal Clean: compact settings first and uncluttered vertical EQ. */
+      body[data-ui-style="minimal"] #nowPlayingCard{padding:12px;border-radius:12px}
+      body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(1){order:1}
+      body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(3){order:3}
+      body[data-ui-style="minimal"] #musicVisualizerCard{order:4!important}
+      /* Luxury Silver: player header, balanced EQ panels, then spectrum. */
+      body[data-ui-style="silver"] #nowPlayingCard{padding:20px;border-radius:14px}
+      body[data-ui-style="silver"] .app-page[data-page="0"]>section:nth-child(3){order:1}
+      body[data-ui-style="silver"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="silver"] .app-page[data-page="0"]>section:nth-child(1){order:3}
+      body[data-ui-style="silver"] #musicVisualizerCard{order:4!important}
+      /* Cyber Future: spectrum then parametric control deck then graphic EQ. */
+      body[data-ui-style="cyber"] #musicVisualizerCard{order:1!important}
+      body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(3){order:2}
+      body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(1){order:3}
+      body[data-ui-style="cyber"] .app-page[data-page="0"]>section:nth-child(2){order:4}
+      body[data-ui-style="cyber"] .peq-band-buttons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+      /* Retro Hi-Fi: preset deck, EQ controls, classic spectrum at the end. */
+      body[data-ui-style="retro"] #nowPlayingCard{border-width:2px;border-radius:8px}
+      body[data-ui-style="retro"] .app-page[data-page="0"]>section:nth-child(1){order:1}
+      body[data-ui-style="retro"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="retro"] .app-page[data-page="0"]>section:nth-child(3){order:3}
+      body[data-ui-style="retro"] #musicVisualizerCard{order:4!important}
+      body[data-ui-style="retro"] .preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      /* Dark Beast: spectrum, high-impact graphic EQ, compact preset deck. */
+      body[data-ui-style="beast"] #musicVisualizerCard{order:1!important}
+      body[data-ui-style="beast"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="beast"] .app-page[data-page="0"]>section:nth-child(3){order:3}
+      body[data-ui-style="beast"] .app-page[data-page="0"]>section:nth-child(1){order:4}
+      body[data-ui-style="beast"] .bands-scroll{min-height:250px}
+      /* Titanium Pro: parametric graph as hero, graphic EQ, then preset dock. */
+      body[data-ui-style="titanium"] .app-page[data-page="0"]>section:nth-child(3){order:1}
+      body[data-ui-style="titanium"] .app-page[data-page="0"]>section:nth-child(2){order:2}
+      body[data-ui-style="titanium"] .app-page[data-page="0"]>section:nth-child(1){order:3}
+      body[data-ui-style="titanium"] #musicVisualizerCard{order:4!important}
+      body[data-ui-style="titanium"] .peq-graph-wrap{min-height:210px}
+    }
+
   </style>
 
 
