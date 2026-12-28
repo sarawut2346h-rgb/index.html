@@ -2903,20 +2903,25 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       overflow:hidden!important;
     }
     .eq-console.is-full .eq-console-track{
-      position:relative!important;display:flex!important;flex:1 1 auto!important;
-      width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
+      position:relative!important;display:flex!important;flex:0 1 auto!important;
+      width:100%!important;min-width:0!important;height:clamp(78px,14vh,104px)!important;
+      max-height:104px!important;min-height:78px!important;align-self:center!important;
       overflow:visible!important;gap:0!important;
     }
-    .eq-console.is-full .eq-console-spectrum-tube{width:4px!important}
+    /* Fuller glass rails and wider silver handles to match the supplied reference. */
+    .eq-console.is-full .eq-console-spectrum-tube{
+      width:8px!important;max-width:8px!important;
+      height:calc(100% - 8px)!important;
+    }
     .eq-console.is-full input[type="range"].eq-console-slider{
-      width:100%!important;max-width:8px!important;min-width:0!important;
+      width:100%!important;max-width:14px!important;min-width:0!important;
       height:100%!important;min-height:0!important;
     }
     .eq-console.is-full input[type="range"].eq-console-slider::-webkit-slider-thumb{
-      width:7px!important;height:6px!important;
+      width:13px!important;height:8px!important;
     }
     .eq-console.is-full input[type="range"].eq-console-slider::-moz-range-thumb{
-      width:7px!important;height:6px!important;
+      width:13px!important;height:8px!important;
     }
     .eq-console.is-full .eq-console-freq{
       display:block!important;width:100%!important;min-width:0!important;min-height:9px!important;height:9px!important;
