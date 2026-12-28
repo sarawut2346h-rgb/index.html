@@ -2762,6 +2762,37 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       .eq-console-row{max-width:none!important}
       .eq-console.is-full .eq-console-row{width:100%!important;max-width:100%!important}
     }
+
+    /* FULL EQ only: add breathing room without changing NORMAL or the glass controls. */
+    .eq-console.is-full .eq-console-row{
+      min-height:188px!important;
+      gap:4px!important;
+      padding:5px 4px!important;
+    }
+    .eq-console.is-full .eq-console-channel{
+      min-height:176px!important;
+      flex-basis:42px!important;
+    }
+    .eq-console.is-full .eq-console-band{
+      padding:5px 1px!important;
+      gap:4px!important;
+    }
+    .eq-console.is-full .eq-console-value{
+      font-size:.48rem!important;
+      letter-spacing:-.2px!important;
+      min-height:12px!important;
+    }
+    .eq-console.is-full .eq-console-freq{
+      font-size:.46rem!important;
+      letter-spacing:-.25px!important;
+      min-height:12px!important;
+      line-height:1.05!important;
+    }
+    .eq-console.is-full .eq-console-track{
+      height:116px!important;
+      min-height:104px!important;
+    }
+
 </style>
 
 
