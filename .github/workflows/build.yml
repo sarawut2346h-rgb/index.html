@@ -637,14 +637,14 @@ jobs:
           foreground.alpha_composite(fitted, ((432 - 310) // 2, (432 - 310) // 2))
           nodpi = res / "drawable-nodpi"
           nodpi.mkdir(parents=True, exist_ok=True)
-          foreground.save(nodpi / "ic_launcher_foreground.png", optimize=True)
+          foreground.save(nodpi / "thanadon_launcher_foreground.png", optimize=True)
 
           adaptive = res / "mipmap-anydpi-v26"
           adaptive.mkdir(parents=True, exist_ok=True)
           xml = '''<?xml version="1.0" encoding="utf-8"?>
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
               <background android:drawable="@color/ic_launcher_background" />
-              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+              <foreground android:drawable="@drawable/thanadon_launcher_foreground" />
           </adaptive-icon>
           '''
           (adaptive / "ic_launcher.xml").write_text(xml, encoding="utf-8")
