@@ -601,6 +601,10 @@ jobs:
           printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "Thanadon Eq Pro",\n  "webDir": "www"\n}\n' > capacitor.config.json
           [ -d "android" ] || npx cap add android
           npx cap sync android
+          # Apply repository launcher artwork after Capacitor creates/syncs Android resources.
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
+          cp -f res/drawable/*.xml android/app/src/main/res/drawable/
+          cp -f res/mipmap-anydpi-v26/*.xml android/app/src/main/res/mipmap-anydpi-v26/
 
       - name: Setup native audio plugin
         run: |
