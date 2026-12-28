@@ -2887,7 +2887,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
     .eq-console.is-full .eq-console-channel small{font-size:5px!important;line-height:1.1!important}
     .eq-console.is-full .eq-console-bank{
       display:grid!important;flex:1 1 0!important;width:0!important;min-width:0!important;
-      max-width:100%!important;grid-template-columns:repeat(31,minmax(0,1fr))!important;
+      max-width:100%!important;grid-template-columns:repeat(var(--eq-band-count,31),minmax(0,1fr))!important;
       grid-template-rows:minmax(0,1fr)!important;gap:1px!important;
     }
     .eq-console.is-full .eq-console-band{
@@ -2945,7 +2945,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
     @media(max-width:520px) and (orientation:portrait){
       .eq-console.is-full .eq-console-row{height:calc(clamp(64px,10vh,84px) + 24px)!important}
       .eq-console.is-full .eq-console-channel{flex-basis:20px!important;width:20px!important;min-width:20px!important}
-      .eq-console.is-full .eq-console-bank{grid-template-columns:repeat(31,minmax(0,1fr))!important;gap:1px!important}
+      .eq-console.is-full .eq-console-bank{grid-template-columns:repeat(var(--eq-band-count,31),minmax(0,1fr))!important;gap:1px!important}
       .eq-console.is-full .eq-console-band{padding:0!important}
       .eq-console.is-full .eq-console-value,
       .eq-console.is-full .eq-console-freq{
