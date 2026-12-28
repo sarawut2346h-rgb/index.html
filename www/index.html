@@ -1945,6 +1945,95 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
     #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
 
+
+    /* TRUE UI LAYOUTS: same controls and IDs, five different component arrangements */
+    body[data-ui-style="neon"] .app-shell{display:flex;flex-direction:column;gap:13px}
+    body[data-ui-style="neon"] .app-page[data-page="0"]{display:none}
+    body[data-ui-style="neon"] .app-page[data-page="0"].active{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+    body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(1){border-top:2px solid #00d9ff}
+    body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(2){border:1px solid #00d9ff88;box-shadow:0 0 22px #00d9ff18}
+    body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(3){border-left:3px solid #a855f7}
+    body[data-ui-style="neon"] .app-page[data-page="0"]>section:nth-child(4){border-bottom:2px solid #00d9ff}
+
+    /* Glass Music: player-first dashboard, two-column studio cards on wide screens */
+    body[data-ui-style="glass"] .app-shell{display:flex;flex-direction:column;gap:10px}
+    body[data-ui-style="glass"] #nowPlayingCard{order:0}
+    body[data-ui-style="glass"] .topbar{order:1}
+    body[data-ui-style="glass"] .page-nav{order:2}
+    body[data-ui-style="glass"] #pageHint{order:3}
+    body[data-ui-style="glass"] #pageViewport{order:4}
+    body[data-ui-style="glass"] .page-pagination{order:5}
+    body[data-ui-style="glass"] .app-page[data-page="0"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(1),
+    body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(2){grid-column:1/-1}
+    body[data-ui-style="glass"] #nowPlayingCard .now-playing-row{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center}
+    body[data-ui-style="glass"] #nowPlayingCard .now-playing-art{width:96px;height:96px;flex-basis:96px}
+    body[data-ui-style="glass"] #nowPlayingCard .now-playing-transport{justify-content:flex-end}
+
+    /* Pro Studio: compact console header, technical two-column control desk */
+    body[data-ui-style="blue"] .app-shell{gap:9px}
+    body[data-ui-style="blue"] .topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 15px}
+    body[data-ui-style="blue"] #nowPlayingCard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px}
+    body[data-ui-style="blue"] #nowPlayingCard .section-head{grid-column:1/-1}
+    body[data-ui-style="blue"] #nowPlayingCard .now-playing-row{margin:4px 0;padding:9px}
+    body[data-ui-style="blue"] #nowPlayingCard .now-playing-art{width:58px;height:58px;flex-basis:58px}
+    body[data-ui-style="blue"] #nowPlayingCard .now-playing-transport{margin:0;gap:5px}
+    body[data-ui-style="blue"] #nowPlayingCard .now-playing-controls{grid-column:1/-1}
+    body[data-ui-style="blue"] .app-page[data-page="0"].active{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+    body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(1),
+    body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(2){grid-column:1/-1}
+    body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(3){grid-column:1}
+    body[data-ui-style="blue"] .app-page[data-page="0"]>section:nth-child(4){grid-column:2}
+    body[data-ui-style="blue"] .app-page[data-page="1"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    body[data-ui-style="blue"] .app-page[data-page="1"] #audioOutputStatus{grid-column:1/-1}
+
+    /* RGB Wave: spectrum is the hero panel, EQ follows directly underneath */
+    body[data-ui-style="rgb"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:12px}
+    body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(4){order:-2;border:1px solid #a855f7;box-shadow:0 0 24px #8b5cf633}
+    body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(2){order:-1}
+    body[data-ui-style="rgb"] #musicVisualizerCard .music-spectrum-box{height:220px;border:1px solid #00d9ff88;box-shadow:0 0 20px #00d9ff22}
+    body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(1){order:0}
+    body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(3){order:1}
+    body[data-ui-style="rgb"] .app-page[data-page="1"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+    body[data-ui-style="rgb"] .app-page[data-page="1"] #audioOutputStatus{grid-column:1/-1}
+
+    /* Minimal Pro: clean compact player and card dashboard */
+    body[data-ui-style="minimal"] .app-shell{gap:8px}
+    body[data-ui-style="minimal"] .page-nav{position:static;box-shadow:none}
+    body[data-ui-style="minimal"] #nowPlayingCard{padding:12px 14px;border-radius:14px}
+    body[data-ui-style="minimal"] #nowPlayingCard .now-playing-row{margin:8px 0;padding:9px;border-radius:11px}
+    body[data-ui-style="minimal"] #nowPlayingCard .now-playing-art{width:54px;height:54px;flex-basis:54px;border-radius:10px}
+    body[data-ui-style="minimal"] #nowPlayingCard .now-playing-transport{margin:0 0 5px;justify-content:flex-end}
+    body[data-ui-style="minimal"] .app-page[data-page="0"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(1),
+    body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(2),
+    body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(4){grid-column:1/-1}
+    body[data-ui-style="minimal"] .app-page[data-page="0"]>section:nth-child(3){grid-column:1/-1}
+    body[data-ui-style="minimal"] .app-page[data-page="1"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    body[data-ui-style="minimal"] .app-page[data-page="1"] #audioOutputStatus{grid-column:1/-1}
+
+    /* Keep every layout readable on phones and avoid horizontal page overflow. */
+    @media(max-width:700px){
+      body[data-ui-style="glass"] .app-page[data-page="0"].active,
+      body[data-ui-style="blue"] .app-page[data-page="0"].active,
+      body[data-ui-style="blue"] .app-page[data-page="1"].active,
+      body[data-ui-style="rgb"] .app-page[data-page="1"].active,
+      body[data-ui-style="minimal"] .app-page[data-page="0"].active,
+      body[data-ui-style="minimal"] .app-page[data-page="1"].active{display:flex;flex-direction:column;gap:11px}
+      body[data-ui-style="glass"] .app-page[data-page="0"]>section,
+      body[data-ui-style="blue"] .app-page[data-page="0"]>section,
+      body[data-ui-style="minimal"] .app-page[data-page="0"]>section{width:100%;min-width:0}
+      body[data-ui-style="blue"] #nowPlayingCard{display:block}
+      body[data-ui-style="blue"] #nowPlayingCard .now-playing-transport{margin:0 0 10px}
+    }
+    @media(min-width:701px){
+      body[data-ui-style="glass"] .app-page[data-page="0"].active,
+      body[data-ui-style="blue"] .app-page[data-page="0"].active,
+      body[data-ui-style="minimal"] .app-page[data-page="0"].active{align-items:start}
+      body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(3),
+      body[data-ui-style="glass"] .app-page[data-page="0"]>section:nth-child(4){align-self:stretch}
+    }
+
   </style>
 
 
@@ -2451,15 +2540,15 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       </div>
       <div class="theme-strip" id="themeStrip" hidden></div>
       <div class="ui-style-heading">
-        <div class="section-title">เลือกรูปแบบหน้าตา UI</div>
-        <div class="section-note">เปลี่ยนรูปลักษณ์ได้โดยไม่เปลี่ยนการทำงานของระบบเสียง</div>
+        <div class="section-title">เลือกรูปแบบเลย์เอาต์แอป</div>
+        <div class="section-note">เปลี่ยนการจัดวางหน้าจอและหน้าตาแอป โดยคงระบบเสียงและฟังก์ชันเดิม</div>
       </div>
       <div class="ui-style-grid" id="uiStyleGrid" role="group" aria-label="เลือกรูปแบบหน้าตาแอป">
-        <button class="ui-style-btn active" type="button" data-ui-style="neon"><span class="ui-style-preview neon-preview"></span><span class="ui-style-copy"><strong>1. Neon Tech</strong><small>นีออน Carbon / ขอบเรืองแสง</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="glass"><span class="ui-style-preview glass-preview"></span><span class="ui-style-copy"><strong>2. Glassmorphism</strong><small>กระจกใส โปร่งแสง</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="blue"><span class="ui-style-preview blue-preview"></span><span class="ui-style-copy"><strong>3. Dark Blue</strong><small>น้ำเงินเข้ม สไตล์สตูดิโอ</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="rgb"><span class="ui-style-preview rgb-preview"></span><span class="ui-style-copy"><strong>4. RGB Wave</strong><small>สีไล่เฉด สดใส มีพลัง</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="minimal"><span class="ui-style-preview minimal-preview"></span><span class="ui-style-copy"><strong>5. Minimal Pro</strong><small>เรียบหรู สะอาดตา</small></span></button>
+        <button class="ui-style-btn active" type="button" data-ui-style="neon"><span class="ui-style-preview neon-preview"></span><span class="ui-style-copy"><strong>1. Neon DJ</strong><small>แดชบอร์ดนีออนเต็มหน้าจอ</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="glass"><span class="ui-style-preview glass-preview"></span><span class="ui-style-copy"><strong>2. Glass Music</strong><small>เครื่องเล่นเพลงเด่น การ์ดกระจกสองคอลัมน์</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="blue"><span class="ui-style-preview blue-preview"></span><span class="ui-style-copy"><strong>3. Pro Studio</strong><small>คอนโซลสตูดิโอ แผงควบคุมสองคอลัมน์</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="rgb"><span class="ui-style-preview rgb-preview"></span><span class="ui-style-copy"><strong>4. RGB Wave</strong><small>คลื่นเสียงเด่น EQ อยู่ด้านหน้า</small></span></button>
+        <button class="ui-style-btn" type="button" data-ui-style="minimal"><span class="ui-style-preview minimal-preview"></span><span class="ui-style-copy"><strong>5. Minimal Pro</strong><small>มินิมอล กระชับ อ่านง่าย</small></span></button>
       </div>
     </section>
 
