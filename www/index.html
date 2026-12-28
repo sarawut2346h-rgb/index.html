@@ -2948,7 +2948,19 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       .eq-console.is-full .eq-console-bank{grid-template-columns:repeat(31,minmax(0,1fr))!important;gap:1px!important}
       .eq-console.is-full .eq-console-band{padding:0!important}
       .eq-console.is-full .eq-console-value,
-      .eq-console.is-full .eq-console-freq{font-size:3.5px!important;letter-spacing:-.25px!important}
+      .eq-console.is-full .eq-console-freq{
+        display:block!important;
+        position:relative!important;left:50%!important;
+        width:160%!important;max-width:none!important;min-width:0!important;
+        flex:0 0 9px!important;
+        height:9px!important;min-height:9px!important;
+        font-size:3.1px!important;line-height:9px!important;
+        letter-spacing:-.2px!important;
+        text-align:center!important;white-space:nowrap!important;
+        overflow:visible!important;
+        transform:translateX(-50%) scaleX(.62)!important;
+        transform-origin:center center!important;
+      }
     }
 
 </style>
