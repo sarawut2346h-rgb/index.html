@@ -394,7 +394,32 @@
     const sizeScale=beatLightSize;
     const drawRoundRect=()=>beatLightRoundRectPath(ctx,x,y,pw,ph,r);
     ctx.lineCap="round";ctx.lineJoin="round";
-    if(beatLightMode==="pulse"){
+    if(beatLightMode==="tube"){
+      // Glass Tube: transparent outer glass, luminous inner core and a fine reflection.
+      const tubeLayers=[
+        {inset:0,colorAt:0.08,alpha:.92},
+        {inset:9*sizeScale,colorAt:.50,alpha:.78},
+        {inset:18*sizeScale,colorAt:.92,alpha:.64}
+      ];
+      tubeLayers.forEach((layer,index)=>{
+        const tx=x+layer.inset,ty=y+layer.inset,tw=Math.max(8,pw-layer.inset*2),th=Math.max(8,ph-layer.inset*2);
+        const tr=Math.max(5,r-layer.inset*.55),color=beatLightColor(layer.colorAt+beatLightPhase*.18);
+        beatLightRoundRectPath(ctx,tx,ty,tw,th,tr);
+        ctx.strokeStyle="rgba(205,238,255,"+(.20+beatLightBass*.08)+")";
+        ctx.lineWidth=10*sizeScale;ctx.globalAlpha=layer.alpha;ctx.shadowColor=color;ctx.shadowBlur=8*sizeScale;ctx.stroke();
+        beatLightRoundRectPath(ctx,tx,ty,tw,th,tr);
+        ctx.strokeStyle=color;ctx.lineWidth=(3.2+beatLightBass*2.2)*sizeScale;
+        ctx.globalAlpha=Math.min(1,.62+beatLightBass*.38)*strobe;
+        ctx.shadowColor=color;ctx.shadowBlur=(15+beatLightBass*30)*sizeScale;
+        ctx.setLineDash([Math.max(34,w*.20),Math.max(70,(w+h)*.72)]);
+        ctx.lineDashOffset=-beatLightPhase*(w+h)*(5+index*1.5);ctx.stroke();
+        ctx.setLineDash([]);
+        beatLightRoundRectPath(ctx,tx,ty,tw,th,tr);
+        ctx.strokeStyle="rgba(255,255,255,.78)";ctx.lineWidth=1.1*sizeScale;
+        ctx.globalAlpha=.28+beatLightBass*.34;ctx.shadowBlur=4*sizeScale;ctx.stroke();
+      });
+      ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.setLineDash([]);
+    }else if(beatLightMode==="pulse"){
       drawRoundRect();ctx.strokeStyle=beatLightColor(beatLightPhase);ctx.lineWidth=(3+beatLightBass*7)*sizeScale;
       ctx.shadowColor=beatLightColor(beatLightPhase);ctx.shadowBlur=(12+beatLightBass*34)*sizeScale;ctx.globalAlpha=Math.min(1,pulse*strobe*beatPop);ctx.stroke();
       ctx.globalAlpha=1;ctx.shadowBlur=0;
@@ -524,7 +549,7 @@
     });
   }
   function setSpecialMode(mode) {
-    const allowed = ["flow","pulse","equalizer","comet","strobe","chase","sparkle"];
+    const allowed = ["flow","pulse","equalizer","comet","strobe","chase","sparkle","tube"];
     const selected = allowed.includes(mode) ? mode : "off";
     beatLightMode=selected;
     if (selected === "off") {
