@@ -2288,6 +2288,78 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       transition: border-color .28s ease, box-shadow .28s ease !important;
     }
 
+    
+    /* Restore Dec 27 rounded transparent glass housing around each live EQ meter. */
+    .eq-console .eq-console-track{
+      position:relative;
+      isolation:isolate;
+    }
+    .eq-console .eq-console-spectrum-tube{
+      display:block!important;
+      position:absolute;
+      z-index:0;
+      left:50%;
+      top:50%;
+      width:9px;
+      height:calc(100% - 8px);
+      transform:translate(-50%,-50%);
+      border:1px solid rgba(170,220,244,.38);
+      border-radius:999px;
+      overflow:hidden;
+      pointer-events:none;
+      background:linear-gradient(90deg,
+        rgba(150,205,232,.16) 0%,
+        rgba(225,247,255,.055) 28%,
+        rgba(110,175,208,.075) 72%,
+        rgba(205,239,252,.13) 100%);
+      box-shadow:
+        inset 1px 0 2px rgba(220,248,255,.20),
+        inset -1px 0 2px rgba(90,160,195,.16),
+        0 0 4px rgba(105,205,235,.12);
+    }
+    .eq-console .eq-console-spectrum-tube::before{
+      content:"";
+      position:absolute;
+      left:1px;
+      top:5px;
+      bottom:5px;
+      width:1px;
+      border-radius:99px;
+      background:linear-gradient(180deg,
+        rgba(255,255,255,.56),rgba(190,235,250,.10) 45%,rgba(255,255,255,.32));
+      opacity:.72;
+    }
+    .eq-console .eq-console-spectrum-tube::after{
+      content:"";
+      position:absolute;
+      left:2px;
+      right:2px;
+      top:2px;
+      height:15%;
+      min-height:5px;
+      border-radius:99px;
+      background:linear-gradient(180deg,rgba(255,255,255,.19),transparent);
+      pointer-events:none;
+    }
+    .eq-console .eq-console-spectrum-meter,
+    .eq-console.is-full .eq-console-spectrum-meter{
+      z-index:1;
+      top:2px;
+      bottom:2px;
+      left:50%;
+      width:4px!important;
+      height:auto!important;
+      transform:translateX(-50%);
+      border-radius:999px;
+      overflow:hidden;
+      clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);
+      -webkit-clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);
+    }
+    .eq-console.is-full .eq-console-spectrum-tube{width:7px}
+    .eq-console.is-full .eq-console-spectrum-meter{width:3px!important}
+    .eq-console .eq-console-spectrum-meter.is-active{
+      filter:drop-shadow(0 0 3px rgba(68,220,235,.58));
+    }
 </style>
 
 
