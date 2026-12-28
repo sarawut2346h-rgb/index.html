@@ -2419,6 +2419,13 @@ body[data-mode="light"] .eq-console-freq{color:#40596a}
     }
     #peakDbVal, #maxPeakVal { font-size: 0.78rem !important; }
 
+
+    /* Fix actual rotary dB readouts; the previous .band-val rule did not target these values */
+    .band-col>.rotary-control .rotary-number { font-size: 0.56rem !important; }
+    .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control) .rotary-number {
+      font-size: 0.56rem !important;
+    }
+
 </style>
 
 
