@@ -633,7 +633,7 @@ jobs:
 
           # Adaptive icon foreground: keep the complete logo inside Android's safe zone.
           foreground = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
-          fitted = artwork.resize((310, 310), Image.Resampling.LANCZOS)
+          fitted = artwork.resize((270, 270), Image.Resampling.LANCZOS)
           foreground.alpha_composite(fitted, ((432 - 310) // 2, (432 - 310) // 2))
           nodpi = res / "drawable-nodpi"
           nodpi.mkdir(parents=True, exist_ok=True)
