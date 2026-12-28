@@ -2961,6 +2961,11 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
         transform:translateX(-50%) scaleX(.62)!important;
         transform-origin:center center!important;
       }
+      /* Portrait FULL: shrink only the dB readout; keep frequency labels unchanged. */
+      .eq-console.is-full .eq-console-value{
+        font-size:2.5px!important;
+        letter-spacing:-.25px!important;
+      }
     }
 
 </style>
