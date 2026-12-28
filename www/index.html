@@ -2863,6 +2863,76 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       .eq-console.is-full .eq-console-freq{font-size:7px!important;letter-spacing:0!important}
     }
 
+
+    /* FINAL FULL EQ FIT: all 31 bands visible at once on mobile.
+       NORMAL is untouched. Compact labels and controls only in FULL mode. */
+    .eq-console.is-full .eq-console-scroll{
+      display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
+      width:100%!important;max-width:100%!important;min-width:0!important;
+      overflow:hidden!important;gap:5px!important;align-items:stretch!important;
+    }
+    .eq-console.is-full .eq-console-row{
+      display:flex!important;flex:0 0 auto!important;flex-shrink:0!important;
+      width:100%!important;min-width:0!important;max-width:100%!important;
+      height:clamp(142px,24vh,184px)!important;min-height:0!important;
+      box-sizing:border-box!important;gap:2px!important;padding:3px 2px!important;
+      overflow:hidden!important;
+    }
+    .eq-console.is-full .eq-console-channel{
+      flex:0 0 22px!important;width:22px!important;min-width:22px!important;
+      min-height:0!important;gap:2px!important;padding:1px!important;
+    }
+    .eq-console.is-full .eq-console-channel strong{font-size:11px!important}
+    .eq-console.is-full .eq-console-channel span{font-size:6px!important}
+    .eq-console.is-full .eq-console-channel small{font-size:5px!important;line-height:1.1!important}
+    .eq-console.is-full .eq-console-bank{
+      display:grid!important;flex:1 1 0!important;width:0!important;min-width:0!important;
+      max-width:100%!important;grid-template-columns:repeat(31,minmax(0,1fr))!important;
+      grid-template-rows:minmax(0,1fr)!important;gap:1px!important;
+    }
+    .eq-console.is-full .eq-console-band{
+      display:flex!important;flex:initial!important;width:auto!important;min-width:0!important;
+      max-width:100%!important;height:100%!important;min-height:0!important;
+      box-sizing:border-box!important;padding:2px 0!important;gap:2px!important;
+      overflow:hidden!important;border-radius:4px!important;
+    }
+    .eq-console.is-full .eq-console-value{
+      display:block!important;width:100%!important;min-height:9px!important;
+      height:9px!important;font-size:5px!important;line-height:9px!important;
+      letter-spacing:-.25px!important;text-align:center!important;white-space:nowrap!important;
+      overflow:hidden!important;
+    }
+    .eq-console.is-full .eq-console-track{
+      position:relative!important;display:flex!important;flex:1 1 auto!important;
+      width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
+      overflow:visible!important;gap:0!important;
+    }
+    .eq-console.is-full .eq-console-spectrum-tube{width:4px!important}
+    .eq-console.is-full input[type="range"].eq-console-slider{
+      width:100%!important;max-width:8px!important;min-width:0!important;
+      height:100%!important;min-height:0!important;
+    }
+    .eq-console.is-full input[type="range"].eq-console-slider::-webkit-slider-thumb{
+      width:7px!important;height:6px!important;
+    }
+    .eq-console.is-full input[type="range"].eq-console-slider::-moz-range-thumb{
+      width:7px!important;height:6px!important;
+    }
+    .eq-console.is-full .eq-console-freq{
+      display:block!important;width:100%!important;min-height:0!important;height:25px!important;
+      font-size:5px!important;line-height:1!important;letter-spacing:-.2px!important;
+      writing-mode:vertical-rl!important;transform:rotate(180deg)!important;
+      text-align:left!important;white-space:nowrap!important;overflow:hidden!important;
+    }
+    @media(max-width:520px) and (orientation:portrait){
+      .eq-console.is-full .eq-console-row{height:clamp(138px,22vh,170px)!important}
+      .eq-console.is-full .eq-console-channel{flex-basis:20px!important;width:20px!important;min-width:20px!important}
+      .eq-console.is-full .eq-console-bank{grid-template-columns:repeat(31,minmax(0,1fr))!important;gap:1px!important}
+      .eq-console.is-full .eq-console-band{padding:2px 0!important}
+      .eq-console.is-full .eq-console-value,
+      .eq-console.is-full .eq-console-freq{font-size:5px!important;letter-spacing:-.25px!important}
+    }
+
 </style>
 
 
