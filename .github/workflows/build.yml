@@ -606,6 +606,8 @@ jobs:
           cp -f res/drawable/*.xml android/app/src/main/res/drawable/
           cp -f res/drawable-nodpi/*.jpg android/app/src/main/res/drawable-nodpi/
           cp -f res/mipmap-anydpi-v26/*.xml android/app/src/main/res/mipmap-anydpi-v26/
+          # Replace Capacitor's default PNG launcher resource; Android treats PNG and JPG with the same resource name as duplicates.
+          rm -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp -f res/mipmap-xxxhdpi/*.jpg android/app/src/main/res/mipmap-xxxhdpi/
 
       - name: Setup native audio plugin
