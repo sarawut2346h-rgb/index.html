@@ -2630,6 +2630,78 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       box-shadow:0 0 4px rgba(125,211,252,.65),0 1px 4px #000!important;
     }
     .eq-console input[type="range"].eq-console-slider:active{cursor:grabbing!important}
+
+    /* Dec 28 width correction: keep EQ inside its card on every display mode.
+       NORMAL/scroll modes keep their intentional inner horizontal scrolling;
+       FULL EQ distributes all bands inside the measured available width. */
+    .eq-console{
+      display:flex!important;
+      flex-direction:column!important;
+      width:100%!important;
+      max-width:100%!important;
+      min-width:0!important;
+      box-sizing:border-box!important;
+      overflow:hidden!important;
+    }
+    .eq-console-scroll{
+      display:flex!important;
+      flex:0 0 auto!important;
+      align-self:stretch!important;
+      width:100%!important;
+      max-width:100%!important;
+      min-width:0!important;
+      box-sizing:border-box!important;
+      overflow-x:auto!important;
+      overflow-y:hidden!important;
+      overscroll-behavior-x:contain!important;
+      -webkit-overflow-scrolling:touch!important;
+    }
+    .eq-console-row{
+      flex:0 0 auto!important;
+      width:max-content!important;
+      min-width:100%!important;
+      max-width:none!important;
+      box-sizing:border-box!important;
+    }
+    .eq-console-channel,
+    .eq-console-bank,
+    .eq-console-band{
+      box-sizing:border-box!important;
+    }
+    .eq-console.is-full .eq-console-scroll{
+      flex:0 0 auto!important;
+      width:100%!important;
+      max-width:100%!important;
+      min-width:0!important;
+      overflow-x:hidden!important;
+      overflow-y:visible!important;
+    }
+    .eq-console.is-full .eq-console-row{
+      display:flex!important;
+      flex:0 0 100%!important;
+      width:100%!important;
+      min-width:0!important;
+      max-width:100%!important;
+      box-sizing:border-box!important;
+    }
+    .eq-console.is-full .eq-console-bank{
+      flex:1 1 0!important;
+      width:0!important;
+      min-width:0!important;
+      max-width:100%!important;
+      grid-template-columns:repeat(var(--eq-band-count,31),minmax(0,1fr))!important;
+    }
+    .eq-console.is-full .eq-console-band{
+      min-width:0!important;
+      max-width:100%!important;
+      box-sizing:border-box!important;
+    }
+    @media(max-width:520px){
+      .eq-console{padding:6px!important}
+      .eq-console-scroll{max-width:100%!important}
+      .eq-console-row{max-width:none!important}
+      .eq-console.is-full .eq-console-row{width:100%!important;max-width:100%!important}
+    }
 </style>
 
 
