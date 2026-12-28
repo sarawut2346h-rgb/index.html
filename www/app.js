@@ -701,6 +701,8 @@
     c.beginPath();c.strokeStyle=primary;c.lineWidth=2.4*dpr;
     for(let n=0;n<=500;n++){const hz=20*Math.pow(1000,n/500),xx=x(hz),yy=y(Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,response(hz))));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
   }
+  const peqThemeObserver=new MutationObserver(()=>{if($("peqGraph"))drawParametricEqGraph();});
+  peqThemeObserver.observe(document.body,{attributes:true,attributeFilter:["data-theme","data-mode"]});
 
   function renderBands() {
     const host = $("bandsContainer");
