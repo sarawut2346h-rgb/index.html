@@ -2277,7 +2277,18 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--border-subtle));
     }
 
-  </style>
+  /* Selected theme drives all EQ and parametric controls. */
+.eq-console-live{background:var(--accent-primary)!important;box-shadow:0 0 8px var(--glow-1)!important}
+.eq-console-link,.eq-console-channel strong,.eq-console-value,.band-val{color:var(--accent-secondary)!important}
+.eq-console-channel-right strong{color:var(--accent-primary)!important}
+.eq-console-zero{background:color-mix(in srgb,var(--accent-highlight) 70%,transparent)!important}
+input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!important}
+.eq-console-mode-toggle{border-color:color-mix(in srgb,var(--accent-primary) 55%,transparent)!important;background:color-mix(in srgb,var(--accent-primary) 15%,var(--bg-card))!important;color:var(--accent-secondary)!important}
+.peq-side{border-color:color-mix(in srgb,var(--accent-primary) 38%,var(--border-subtle))!important}
+.peq-band-btn.active{border-color:var(--accent-primary)!important;color:var(--accent-secondary)!important;background:var(--glow-1)!important;box-shadow:0 0 14px var(--glow-1)!important}
+.peq-control output,.peq-active{color:var(--accent-secondary)!important}
+.peq-control input[type="range"]{accent-color:var(--accent-primary)!important}
+</style>
 
 
 
