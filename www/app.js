@@ -2461,26 +2461,4 @@
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installRotaryControls,{once:true});else installRotaryControls();
 
 
-  // Ten UI editions. Persist presentation choice separately from audio preferences.
-  function initUiEditions(){
-    const buttons=[...document.querySelectorAll("#uiStyleGrid [data-ui-style]")];
-    if(!buttons.length)return;
-    const allowed=new Set(buttons.map(button=>button.dataset.uiStyle));
-    let saved="neon";
-    try{const value=localStorage.getItem("t-equalizer-ui-edition");if(allowed.has(value))saved=value;}catch(_){}
-    const apply=style=>{
-      if(!allowed.has(style))return;
-      document.body.dataset.uiStyle=style;
-      buttons.forEach(button=>{
-        const active=button.dataset.uiStyle===style;
-        button.classList.toggle("active",active);
-        button.setAttribute("aria-pressed",active?"true":"false");
-      });
-      try{localStorage.setItem("t-equalizer-ui-edition",style);}catch(_){}
-    };
-    buttons.forEach(button=>button.addEventListener("click",()=>apply(button.dataset.uiStyle)));
-    apply(saved);
-  }
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initUiEditions,{once:true});else initUiEditions();
-
 })();
