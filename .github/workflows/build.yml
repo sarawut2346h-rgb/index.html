@@ -32,6 +32,8 @@ jobs:
         run: |
           set -e
           mkdir -p www
+          mkdir -p www/assets
+          cp res/drawable/file_000000007a1492119c3e3766dbc0dc30.png www/assets/t-equalizer-cover.png
           if [ -f "www/index.html" ]; then
             cp www/index.html /tmp/index.html.bak
           elif [ -f "index.html" ]; then
