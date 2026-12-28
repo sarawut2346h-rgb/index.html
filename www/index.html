@@ -272,42 +272,6 @@
 
     /* Five selectable UI skins — visual-only; audio controls and DSP remain untouched */
     .ui-style-heading{display:flex;flex-direction:column;gap:4px;margin:18px 0 10px}
-    .ui-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-    .ui-style-btn{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--bg-elevated);color:var(--text-primary);text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
-    .ui-style-btn:active{transform:scale(.985)}
-    .ui-style-btn.active{border-color:var(--accent-primary);box-shadow:0 0 0 1px var(--accent-primary),var(--shadow-glow)}
-    .ui-style-preview{width:42px;height:42px;flex:0 0 42px;border-radius:11px;border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 5px rgba(255,255,255,.16)}
-    .neon-preview{background:linear-gradient(145deg,#030711,#071d36 55%,#15102e);box-shadow:inset 0 0 12px #00cfff88,0 0 9px #00cfff55}
-    .glass-preview{background:linear-gradient(135deg,#a6dfff99,#bca8f799 48%,#69e3d899);backdrop-filter:blur(8px)}
-    .blue-preview{background:linear-gradient(145deg,#07172e,#0d3970 60%,#071329)}
-    .rgb-preview{background:linear-gradient(135deg,#00d9ff,#7b3cff 38%,#ff2e9f 70%,#ffb52e)}
-    .minimal-preview{background:linear-gradient(145deg,#f1f5f9,#94a3b8 48%,#263548)}
-    .ui-style-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
-    .ui-style-copy strong{font-size:.82rem;line-height:1.2}
-    .ui-style-copy small{font-size:.68rem;line-height:1.3;color:var(--text-secondary)}
-    body[data-ui-style="neon"]{background:radial-gradient(ellipse at 10% 0%,#00cfff20,transparent 38%),radial-gradient(ellipse at 90% 12%,#8b3dff20,transparent 38%),#030711}
-    body[data-ui-style="neon"] .glass-card{background:linear-gradient(145deg,#071321,#050b17 72%);border-color:#087fae88;box-shadow:0 0 0 1px #00cfff18,0 10px 28px #0009,0 0 18px #007dba20}
-    body[data-ui-style="neon"] .page-nav{border-color:#00cfff88;box-shadow:0 0 18px #00cfff22}
-    body[data-ui-style="neon"] .seg-btn.active,body[data-ui-style="neon"] .mini-btn.accent{box-shadow:0 0 14px color-mix(in srgb,var(--accent-primary) 42%,transparent)}
-    body[data-ui-style="glass"]{background:radial-gradient(ellipse at 15% 0%,#8bdcff35,transparent 42%),radial-gradient(ellipse at 90% 8%,#c6a2ff30,transparent 40%),linear-gradient(145deg,#101827,#172238 55%,#101827);background-attachment:fixed}
-    body[data-ui-style="glass"] .glass-card,body[data-ui-style="glass"] .page-nav{background:linear-gradient(135deg,#ffffff18,#ffffff08 55%,#ffffff12);border-color:#ffffff38;box-shadow:0 14px 38px #0003,inset 0 1px #ffffff38;-webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%)}
-    body[data-ui-style="glass"] .ctrl-item,body[data-ui-style="glass"] .band-col,body[data-ui-style="glass"] .now-playing-row{background:#ffffff0c;border-color:#ffffff30}
-    body[data-ui-style="blue"]{background:radial-gradient(ellipse at 50% 0%,#1557a333,transparent 46%),linear-gradient(160deg,#061326,#071a32 60%,#040d1d)}
-    body[data-ui-style="blue"] .glass-card{background:linear-gradient(150deg,#0b1d35,#08172b);border-color:#24558a88;box-shadow:0 10px 26px #0006,inset 0 1px #6abaff12;border-radius:16px}
-    body[data-ui-style="blue"] .page-nav{background:#091a30;border-color:#2b68a8}
-    body[data-ui-style="blue"] .seg-group,body[data-ui-style="blue"] .ctrl-item,body[data-ui-style="blue"] .band-col{background:#102744;border-color:#28517a}
-    body[data-ui-style="rgb"]{background:radial-gradient(ellipse at 8% 0%,#00cfff20,transparent 36%),radial-gradient(ellipse at 92% 10%,#ff2e9f1c,transparent 36%),#080914}
-    body[data-ui-style="rgb"] .glass-card{background:linear-gradient(145deg,#101225,#090b18);border-color:transparent;box-shadow:inset 0 0 0 1px #ffffff18,0 0 0 1px #713bff55,0 12px 30px #0008}
-    body[data-ui-style="rgb"] .page-nav{border-color:#8b45ff99;box-shadow:0 0 18px #7c3aed25}
-    body[data-ui-style="rgb"] .seg-btn.active,body[data-ui-style="rgb"] .mini-btn.accent{background:linear-gradient(100deg,#087de8,#7b35d8 55%,#d52d91);border-color:transparent;color:#fff}
-    body[data-ui-style="minimal"]{background:linear-gradient(160deg,#101923,#0b121b 65%,#080e15)}
-    body[data-ui-style="minimal"] .glass-card{background:#121e2a;border-color:#293847;box-shadow:0 5px 18px #0004;border-radius:13px}
-    body[data-ui-style="minimal"] .page-nav{background:#111d29;border-color:#314252;box-shadow:none}
-    body[data-ui-style="minimal"] .ctrl-item,body[data-ui-style="minimal"] .band-col{background:#172533;border-color:#2b3d4d;box-shadow:none}
-    body[data-ui-style="minimal"] .glass-card,body[data-ui-style="minimal"] .mini-btn,body[data-ui-style="minimal"] .preset-chip{backdrop-filter:none;-webkit-backdrop-filter:none}
-    @media(max-width:420px){.ui-style-grid{grid-template-columns:1fr}.ui-style-btn{padding:9px 10px}}
-    @media(prefers-reduced-motion:reduce){.ui-style-btn{transition:none}}
-
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -2166,86 +2130,6 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
   
 
-/* FINAL UI COMPOSITION OVERRIDES — real layout templates for all ten editions */
-/* The home page has four stable direct sections:
-   1 presets, 2 graphic EQ, 3 parametric EQ, 4 live spectrum.
-   Grid areas change their actual placement; audio controls/IDs remain untouched. */
-@media (max-width: 700px) {
-  body[data-ui-style] .app-page[data-page="0"].active {
-    display:grid !important;
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
-    grid-auto-flow:row;
-    align-items:start;
-    gap:10px !important;
-  }
-  body[data-ui-style] .app-page[data-page="0"].active > section {
-    display:block;
-    width:auto;
-    min-width:0;
-    margin:0;
-  }
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(1){grid-area:preset}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(2){grid-area:eq}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(3){grid-area:peq}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(4){grid-area:visual}
-  body[data-ui-style="neon"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "eq eq" "preset preset" "peq peq" !important}
-  body[data-ui-style="glass"] .app-page[data-page="0"].active{grid-template-areas:"visual preset" "eq eq" "peq peq" !important}
-  body[data-ui-style="blue"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "peq visual" "eq eq" !important}
-  body[data-ui-style="rgb"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "preset eq" "peq peq" !important}
-  body[data-ui-style="minimal"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "eq eq" "peq visual" !important}
-  body[data-ui-style="silver"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "preset visual" "eq eq" !important}
-  body[data-ui-style="cyber"] .app-page[data-page="0"].active{grid-template-areas:"visual eq" "visual preset" "peq peq" !important}
-  body[data-ui-style="retro"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "visual visual" "eq eq" "peq peq" !important}
-  body[data-ui-style="beast"] .app-page[data-page="0"].active{grid-template-areas:"eq eq" "visual visual" "peq peq" "preset preset" !important}
-  body[data-ui-style="titanium"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "eq eq" "visual preset" !important}
-
-  /* Different inner compositions, not just card order. */
-  body[data-ui-style="neon"] #musicVisualizerCard .music-spectrum-box{height:190px !important}
-  body[data-ui-style="glass"] #musicVisualizerCard .music-spectrum-box{height:125px !important}
-  body[data-ui-style="glass"] #musicVisualizerCard .section-head{display:block}
-  body[data-ui-style="blue"] #parametricEqCard .peq-layout{display:flex;flex-direction:column-reverse;gap:8px}
-  body[data-ui-style="blue"] #parametricEqCard .peq-graph-wrap{height:135px}
-  body[data-ui-style="rgb"] #musicVisualizerCard .music-spectrum-box{height:220px !important}
-  body[data-ui-style="rgb"] #musicVisualizerCard .spectrum-tools{display:grid;grid-template-columns:1fr 1fr}
-  body[data-ui-style="minimal"] #musicVisualizerCard .music-spectrum-box{height:105px !important}
-  body[data-ui-style="minimal"] #musicVisualizerCard .spectrum-tools{display:none}
-  body[data-ui-style="silver"] #parametricEqCard .peq-layout{display:flex;flex-direction:column;gap:7px}
-  body[data-ui-style="silver"] #parametricEqCard .peq-graph-wrap{height:115px}
-  body[data-ui-style="cyber"] #musicVisualizerCard .music-spectrum-box{height:100% !important;min-height:235px}
-  body[data-ui-style="cyber"] #musicVisualizerCard .section-head{display:flex;flex-direction:column;align-items:flex-start}
-  body[data-ui-style="retro"] #musicVisualizerCard .music-spectrum-box{height:145px !important}
-  body[data-ui-style="retro"] .app-page[data-page="0"] .preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  body[data-ui-style="beast"] #bandsContainer{min-height:180px}
-  body[data-ui-style="beast"] #musicVisualizerCard .music-spectrum-box{height:155px !important}
-  body[data-ui-style="titanium"] #parametricEqCard .peq-layout{display:grid;grid-template-columns:1fr;gap:10px}
-  body[data-ui-style="titanium"] #parametricEqCard .peq-graph-wrap{height:165px}
-  body[data-ui-style="titanium"] #musicVisualizerCard .music-spectrum-box{height:120px !important}
-
-  /* Prevent half-width cards from clipping their controls. */
-  body[data-ui-style] .app-page[data-page="0"] .peq-layout,
-  body[data-ui-style] .app-page[data-page="0"] .peq-side,
-  body[data-ui-style] .app-page[data-page="0"] .bands-scroll{min-width:0;max-width:100%}
-  body[data-ui-style] .app-page[data-page="0"] .peq-layout{grid-template-columns:minmax(0,1fr)}
-}
-@media (min-width:701px) {
-  body[data-ui-style] .app-page[data-page="0"].active{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:14px !important;align-items:start}
-  body[data-ui-style] .app-page[data-page="0"].active > section{min-width:0}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(1){grid-area:preset}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(2){grid-area:eq}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(3){grid-area:peq}
-  body[data-ui-style] .app-page[data-page="0"].active > section:nth-child(4){grid-area:visual}
-  body[data-ui-style="neon"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "eq eq" "preset peq" !important}
-  body[data-ui-style="glass"] .app-page[data-page="0"].active{grid-template-areas:"visual preset" "peq eq" !important}
-  body[data-ui-style="blue"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "peq visual" "eq eq" !important}
-  body[data-ui-style="rgb"] .app-page[data-page="0"].active{grid-template-areas:"visual visual" "preset eq" "peq peq" !important}
-  body[data-ui-style="minimal"] .app-page[data-page="0"].active{grid-template-areas:"preset visual" "eq eq" "peq peq" !important}
-  body[data-ui-style="silver"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "preset visual" "eq eq" !important}
-  body[data-ui-style="cyber"] .app-page[data-page="0"].active{grid-template-areas:"visual eq" "visual preset" "peq peq" !important}
-  body[data-ui-style="retro"] .app-page[data-page="0"].active{grid-template-areas:"preset preset" "visual visual" "eq eq" "peq peq" !important}
-  body[data-ui-style="beast"] .app-page[data-page="0"].active{grid-template-areas:"eq eq" "visual visual" "peq preset" !important}
-  body[data-ui-style="titanium"] .app-page[data-page="0"].active{grid-template-areas:"peq peq" "eq eq" "visual preset" !important}
-}
-
 </style>
 
 
@@ -2751,23 +2635,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
         </div>
       </div>
       <div class="theme-strip" id="themeStrip" hidden></div>
-      <div class="ui-style-heading">
-        <div class="section-title">เลือกรูปแบบเลย์เอาต์แอป</div>
-        <div class="section-note">เปลี่ยนการจัดวางหน้าจอและหน้าตาแอป โดยคงระบบเสียงและฟังก์ชันเดิม</div>
-      </div>
-      <div class="ui-style-grid" id="uiStyleGrid" role="group" aria-label="เลือกรูปแบบหน้าตาแอป">
-        <button class="ui-style-btn" type="button" data-ui-style="neon"><span class="ui-style-preview neon-preview"></span><span class="ui-style-copy"><strong>1. Neon DJ</strong><small>แดชบอร์ดนีออนสไตล์ DJ</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="glass"><span class="ui-style-preview glass-preview"></span><span class="ui-style-copy"><strong>2. Crystal Glass</strong><small>กระจกใสและเลเยอร์โปร่งแสง</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="blue"><span class="ui-style-preview blue-preview"></span><span class="ui-style-copy"><strong>3. Studio Master</strong><small>คอนโซลสตูดิโอมืออาชีพ</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="rgb"><span class="ui-style-preview rgb-preview"></span><span class="ui-style-copy"><strong>4. RGB Spectrum</strong><small>สเปกตรัมสีสดเต็มพลัง</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="minimal"><span class="ui-style-preview minimal-preview"></span><span class="ui-style-copy"><strong>5. Minimal Clean</strong><small>เรียบง่าย เน้นการอ่านและใช้งาน</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="silver"><span class="ui-style-preview silver-preview"></span><span class="ui-style-copy"><strong>6. Luxury Silver</strong><small>ดำเงินหรูหราและพรีเมียม</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="cyber"><span class="ui-style-preview cyber-preview"></span><span class="ui-style-copy"><strong>7. Cyber Future</strong><small>ไซเบอร์ฟิวเจอร์ล้ำสมัย</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="retro"><span class="ui-style-preview retro-preview"></span><span class="ui-style-copy"><strong>8. Retro Hi-Fi</strong><small>เครื่องเสียงวินเทจคลาสสิก</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="beast"><span class="ui-style-preview beast-preview"></span><span class="ui-style-copy"><strong>9. Dark Beast</strong><small>ดำแดงเข้ม ดุดัน</small></span></button>
-        <button class="ui-style-btn" type="button" data-ui-style="titanium"><span class="ui-style-preview titanium-preview"></span><span class="ui-style-copy"><strong>10. Titanium Pro</strong><small>ไทเทเนียมน้ำเงินและเงินเมทัลลิก</small></span></button>
-      </div>
-    </section>
+      
 
 
     <!-- Beat-synced running light modes -->
