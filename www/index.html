@@ -2697,6 +2697,36 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       box-sizing:border-box!important;
     }
 
+
+    /* FULL EQ: L/R are two stacked rows. Do not let flex-basis:100%
+       consume 100% of the scroll container's HEIGHT in its column layout. */
+    .eq-console.is-full .eq-console-scroll{
+      display:flex!important;
+      flex-direction:column!important;
+      flex-wrap:nowrap!important;
+      height:auto!important;
+      max-height:none!important;
+      overflow-x:hidden!important;
+      overflow-y:visible!important;
+      align-items:stretch!important;
+      gap:6px!important;
+    }
+    .eq-console.is-full .eq-console-row{
+      display:flex!important;
+      flex:0 0 auto!important;
+      flex-shrink:0!important;
+      width:100%!important;
+      min-width:0!important;
+      max-width:100%!important;
+      height:auto!important;
+      min-height:0!important;
+      box-sizing:border-box!important;
+    }
+    .eq-console.is-full .eq-console-channel,
+    .eq-console.is-full .eq-console-bank{
+      min-height:0!important;
+      align-self:stretch!important;
+    }
     /* Exact horizontal centering: align the thumb's CENTER to the glass tube's CENTER.
        Tube = 10px, thumb = 18px; desired thumb left edge is (10 - 18) / 2 = -4px
        relative to tube's left edge. The range thumb is centered with translateX(-50%). */
