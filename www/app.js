@@ -686,19 +686,19 @@
     if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
     const c=canvas.getContext("2d");if(!c)return;
     const l=42,r=12,t=12,b=30,pw=w-l-r,ph=h-t-b;
-    c.clearRect(0,0,w,h);c.fillStyle="#090e16";c.fillRect(0,0,w,h);
+    const theme=getComputedStyle(document.body);const primary=theme.getPropertyValue("--accent-primary").trim()||"#38bdf8";const secondary=theme.getPropertyValue("--accent-secondary").trim()||primary;const highlight=theme.getPropertyValue("--accent-highlight").trim()||secondary;const bg=theme.getPropertyValue("--bg-elevated").trim()||"#090e16";c.clearRect(0,0,w,h);c.fillStyle=bg;c.fillRect(0,0,w,h);
     const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((PEQ_MAX_GAIN-db)/(PEQ_MAX_GAIN-PEQ_MIN_GAIN))*ph;
     for(let db=PEQ_MIN_GAIN;db<=PEQ_MAX_GAIN;db+=5){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
     [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(hz=>{const xx=x(hz);c.strokeStyle="rgba(140,160,180,.16)";c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.fillStyle="#aab8c8";c.font=(9*dpr)+"px sans-serif";c.textAlign="center";c.fillText(hz>=1000?(hz/1000)+"k":String(hz),xx,h-9*dpr);});
     const response=hz=>peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
     peqBands.forEach((band,i)=>{
       if(!band.enabled)return;
-      c.beginPath();c.strokeStyle=i===peqSelectedBand?"rgba(255,204,100,.85)":"rgba(70,220,190,.38)";c.lineWidth=(i===peqSelectedBand?2.1:1.3)*dpr;
+      c.beginPath();c.strokeStyle=i===peqSelectedBand?highlight:secondary+"66";c.lineWidth=(i===peqSelectedBand?2.1:1.3)*dpr;
       for(let n=0;n<=300;n++){const hz=20*Math.pow(1000,n/300),xx=x(hz),yy=y(peqBandResponse(band,hz));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
-      const xx=x(band.freq),yy=y(band.gain);c.beginPath();c.arc(xx,yy,(i===peqSelectedBand?8:6)*dpr,0,Math.PI*2);c.fillStyle=i===peqSelectedBand?"#f6c66b":"#39d6b4";c.fill();c.strokeStyle="#071018";c.lineWidth=2*dpr;c.stroke();
+      const xx=x(band.freq),yy=y(band.gain);c.beginPath();c.arc(xx,yy,(i===peqSelectedBand?8:6)*dpr,0,Math.PI*2);c.fillStyle=i===peqSelectedBand?primary:secondary;c.fill();c.strokeStyle="#071018";c.lineWidth=2*dpr;c.stroke();
       c.fillStyle="#f8fafc";c.font="bold "+(10*dpr)+"px sans-serif";c.textAlign="center";c.fillText(String(i+1),xx,yy+3*dpr);
     });
-    c.beginPath();c.strokeStyle="#45d7ba";c.lineWidth=2.4*dpr;
+    c.beginPath();c.strokeStyle=primary;c.lineWidth=2.4*dpr;
     for(let n=0;n<=500;n++){const hz=20*Math.pow(1000,n/500),xx=x(hz),yy=y(Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,response(hz))));if(n===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);}c.stroke();
   }
 
