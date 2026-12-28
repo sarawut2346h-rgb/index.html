@@ -2335,12 +2335,12 @@ jobs:
           if not manifest.is_file():
               raise SystemExit("Generated AndroidManifest.xml is missing")
           text = manifest.read_text(encoding="utf-8")
-          match = re.search(r"<application\\b[^>]*>", text)
+          match = re.search(r"<application\b[^>]*>", text)
           if not match:
               raise SystemExit("Android application tag is missing")
           tag = match.group(0)
           def set_attr(tag, name, value):
-              pattern = r"\\s+" + re.escape(name) + r'="[^"]*"'
+              pattern = r"\s+" + re.escape(name) + r'="[^"]*"'
               if re.search(pattern, tag):
                   return re.sub(pattern, ' ' + name + '="' + value + '"', tag, count=1)
               return tag[:-1] + ' ' + name + '="' + value + '">'
