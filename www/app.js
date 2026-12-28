@@ -899,7 +899,7 @@
           activePreset = "กำหนดเอง";
           const presetLabel = $("activePresetLabel");
           if (presetLabel) presetLabel.textContent = "พรีเซ็ตปัจจุบัน: กำหนดเอง";
-          applyAudioSettings();
+          scheduleEqAudioApply();
           scheduleSmoothNativeSync();
           scheduleSmoothPersist();
         });
@@ -1133,6 +1133,17 @@
     }
     return peakDb;
   }
+  // Coalesce rapid EQ drag events into one audio-parameter update per display frame.
+  // Slider visuals and dB readouts still update immediately in the input handler.
+  let eqAudioApplyFrame = 0;
+  function scheduleEqAudioApply() {
+    if (eqAudioApplyFrame) return;
+    eqAudioApplyFrame = requestAnimationFrame(() => {
+      eqAudioApplyFrame = 0;
+      applyAudioSettings();
+    });
+  }
+
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
