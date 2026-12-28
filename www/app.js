@@ -274,6 +274,19 @@
     try { localStorage.setItem("no12-surface", safeMode); } catch (_) {}
   }
 
+  function setUiStyle(style) {
+    const allowed = ["neon", "glass", "blue", "rgb", "minimal"];
+    const safeStyle = allowed.includes(style) ? style : "neon";
+    document.body.dataset.uiStyle = safeStyle;
+    document.documentElement.dataset.uiStyle = safeStyle;
+    document.querySelectorAll("[data-ui-style]").forEach(button => {
+      const active = button.dataset.uiStyle === safeStyle;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    try { localStorage.setItem("thanadon-ui-style", safeStyle); } catch (_) {}
+  }
+
   function setTheme(name) {
     document.body.dataset.theme = name;
     document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === name));
@@ -543,6 +556,10 @@
     const savedTheme = localStorage.getItem("no12-theme") || "flame";
     setTheme(themes.some(t => t[0] === savedTheme) ? savedTheme : "flame");
     setAppearance(localStorage.getItem("no12-mode") || "dark");
+    document.querySelectorAll("[data-ui-style]").forEach(button => {
+      button.addEventListener("click", () => setUiStyle(button.dataset.uiStyle));
+    });
+    setUiStyle(localStorage.getItem("thanadon-ui-style") || "neon");
   }
 
 
