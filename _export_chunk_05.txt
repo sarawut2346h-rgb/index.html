@@ -1,0 +1,3150 @@
+===== FILE: www/index.html =====
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Thanadon Eq Pro</title>
+  <style>
+    :root {
+      --bg-base: #07090e;
+      --bg-elevated: #0e121b;
+      --bg-card: rgba(18, 23, 35, 0.78);
+      --bg-card-hover: rgba(26, 33, 49, 0.92);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 106, 43, 0.45);
+      --text-primary: #f4f7fb;
+      --text-secondary: #9aa6bd;
+      --text-muted: #647087;
+      --accent-primary: #ff6a2b;
+      --accent-secondary: #ffb020;
+      --accent-highlight: #22d3ee;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --glow-1: rgba(255, 106, 43, 0.18);
+      --glow-2: rgba(34, 211, 238, 0.11);
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-glow: 0 0 28px rgba(255, 106, 43, 0.22);
+    }
+
+    /* 1. Thanadon Flame */
+    body[data-theme="flame"] {
+      --accent-primary: #ff6a2b;
+      --accent-secondary: #ffb020;
+      --accent-highlight: #ff8a2e;
+      --border-strong: rgba(255, 106, 43, 0.48);
+      --glow-1: rgba(255, 106, 43, 0.20);
+      --glow-2: rgba(255, 176, 32, 0.12);
+      --shadow-glow: 0 0 28px rgba(255, 106, 43, 0.24);
+    }
+
+    /* 2. Cyber Neon */
+    body[data-theme="cyber"] {
+      --accent-primary: #00e5ff;
+      --accent-secondary: #ff2a85;
+      --accent-highlight: #7c3aed;
+      --border-strong: rgba(0, 229, 255, 0.50);
+      --glow-1: rgba(0, 229, 255, 0.19);
+      --glow-2: rgba(255, 42, 133, 0.14);
+      --shadow-glow: 0 0 28px rgba(0, 229, 255, 0.25);
+    }
+
+    /* 3. Aurora Pulse */
+    body[data-theme="aurora"] {
+      --accent-primary: #10b981;
+      --accent-secondary: #2dd4bf;
+      --accent-highlight: #38bdf8;
+      --border-strong: rgba(16, 185, 129, 0.48);
+      --glow-1: rgba(16, 185, 129, 0.19);
+      --glow-2: rgba(56, 189, 248, 0.13);
+      --shadow-glow: 0 0 28px rgba(16, 185, 129, 0.24);
+    }
+
+    /* 4. Crimson Drift */
+    body[data-theme="crimson"] {
+      --accent-primary: #f43f5e;
+      --accent-secondary: #fb7185;
+      --accent-highlight: #f97316;
+      --border-strong: rgba(244, 63, 94, 0.50);
+      --glow-1: rgba(244, 63, 94, 0.20);
+      --glow-2: rgba(249, 115, 22, 0.12);
+      --shadow-glow: 0 0 28px rgba(244, 63, 94, 0.24);
+    }
+
+    /* 5. Violet Synth */
+    body[data-theme="violet"] {
+      --accent-primary: #a855f7;
+      --accent-secondary: #ec4899;
+      --accent-highlight: #38bdf8;
+      --border-strong: rgba(168, 85, 247, 0.50);
+      --glow-1: rgba(168, 85, 247, 0.20);
+      --glow-2: rgba(236, 72, 153, 0.13);
+      --shadow-glow: 0 0 28px rgba(168, 85, 247, 0.25);
+    }
+
+    /* 6. Solar Gold */
+    body[data-theme="solar"] {
+      --accent-primary: #facc15;
+      --accent-secondary: #fb923c;
+      --accent-highlight: #fde047;
+      --border-strong: rgba(250, 204, 21, 0.50);
+      --glow-1: rgba(250, 204, 21, 0.18);
+      --glow-2: rgba(251, 146, 60, 0.13);
+      --shadow-glow: 0 0 28px rgba(250, 204, 21, 0.22);
+    }
+
+    /* 7. Ocean Blue */
+    body[data-theme="ocean"] {
+      --accent-primary: #3b82f6;
+      --accent-secondary: #06b6d4;
+      --accent-highlight: #93c5fd;
+      --border-strong: rgba(59, 130, 246, 0.50);
+      --glow-1: rgba(59, 130, 246, 0.20);
+      --glow-2: rgba(6, 182, 212, 0.13);
+      --shadow-glow: 0 0 28px rgba(59, 130, 246, 0.24);
+    }
+
+    /* 8. Mint Fresh */
+    body[data-theme="mint"] {
+      --accent-primary: #34d399;
+      --accent-secondary: #a3e635;
+      --accent-highlight: #6ee7b7;
+      --border-strong: rgba(52, 211, 153, 0.50);
+      --glow-1: rgba(52, 211, 153, 0.19);
+      --glow-2: rgba(163, 230, 53, 0.13);
+      --shadow-glow: 0 0 28px rgba(52, 211, 153, 0.23);
+    }
+
+    /* 9. Rose Pink */
+    body[data-theme="rose"] {
+      --accent-primary: #fb7185;
+      --accent-secondary: #f472b6;
+      --accent-highlight: #fda4af;
+      --border-strong: rgba(251, 113, 133, 0.50);
+      --glow-1: rgba(251, 113, 133, 0.19);
+      --glow-2: rgba(244, 114, 182, 0.13);
+      --shadow-glow: 0 0 28px rgba(251, 113, 133, 0.24);
+    }
+
+    /* 10. Amethyst */
+    body[data-theme="amethyst"] {
+      --accent-primary: #8b5cf6;
+      --accent-secondary: #6366f1;
+      --accent-highlight: #c4b5fd;
+      --border-strong: rgba(139, 92, 246, 0.50);
+      --glow-1: rgba(139, 92, 246, 0.19);
+      --glow-2: rgba(99, 102, 241, 0.13);
+      --shadow-glow: 0 0 28px rgba(139, 92, 246, 0.24);
+    }
+
+    /* 11. Ruby Fire */
+    body[data-theme="ruby"] {
+      --accent-primary: #dc2626;
+      --accent-secondary: #f97316;
+      --accent-highlight: #fca5a5;
+      --border-strong: rgba(220, 38, 38, 0.50);
+      --glow-1: rgba(220, 38, 38, 0.19);
+      --glow-2: rgba(249, 115, 22, 0.13);
+      --shadow-glow: 0 0 28px rgba(220, 38, 38, 0.24);
+    }
+
+    /* 12. Arctic Silver */
+    body[data-theme="arctic"] {
+      --accent-primary: #94a3b8;
+      --accent-secondary: #e2e8f0;
+      --accent-highlight: #38bdf8;
+      --border-strong: rgba(148, 163, 184, 0.50);
+      --glow-1: rgba(148, 163, 184, 0.17);
+      --glow-2: rgba(56, 189, 248, 0.13);
+      --shadow-glow: 0 0 28px rgba(148, 163, 184, 0.22);
+    }
+
+
+    /* Additional themes 13-24 */
+    body[data-theme="ice"]{--accent-primary:#38bdf8;--accent-secondary:#0ea5e9;--accent-highlight:#7dd3fc;--border-strong:rgba(56,189,248,.5);--glow-1:rgba(56,189,248,.19);--glow-2:rgba(14,165,233,.13);--shadow-glow:0 0 28px rgba(56,189,248,.24)}
+    body[data-theme="lime"]{--accent-primary:#84cc16;--accent-secondary:#bef264;--accent-highlight:#a3e635;--border-strong:rgba(132,204,22,.5);--glow-1:rgba(132,204,22,.19);--glow-2:rgba(190,242,100,.13);--shadow-glow:0 0 28px rgba(132,204,22,.24)}
+    body[data-theme="copper"]{--accent-primary:#c08457;--accent-secondary:#f59e0b;--accent-highlight:#fdba74;--border-strong:rgba(192,132,87,.5);--glow-1:rgba(192,132,87,.19);--glow-2:rgba(245,158,11,.13);--shadow-glow:0 0 28px rgba(192,132,87,.24)}
+    body[data-theme="sapphire"]{--accent-primary:#2563eb;--accent-secondary:#60a5fa;--accent-highlight:#93c5fd;--border-strong:rgba(37,99,235,.5);--glow-1:rgba(37,99,235,.19);--glow-2:rgba(96,165,250,.13);--shadow-glow:0 0 28px rgba(37,99,235,.24)}
+    body[data-theme="berry"]{--accent-primary:#be185d;--accent-secondary:#f472b6;--accent-highlight:#f9a8d4;--border-strong:rgba(190,24,93,.5);--glow-1:rgba(190,24,93,.19);--glow-2:rgba(244,114,182,.13);--shadow-glow:0 0 28px rgba(190,24,93,.24)}
+    body[data-theme="teal"]{--accent-primary:#0d9488;--accent-secondary:#2dd4bf;--accent-highlight:#5eead4;--border-strong:rgba(13,148,136,.5);--glow-1:rgba(13,148,136,.19);--glow-2:rgba(45,212,191,.13);--shadow-glow:0 0 28px rgba(13,148,136,.24)}
+    body[data-theme="indigo"]{--accent-primary:#6366f1;--accent-secondary:#818cf8;--accent-highlight:#a5b4fc;--border-strong:rgba(99,102,241,.5);--glow-1:rgba(99,102,241,.19);--glow-2:rgba(129,140,248,.13);--shadow-glow:0 0 28px rgba(99,102,241,.24)}
+    body[data-theme="coral"]{--accent-primary:#fb7185;--accent-secondary:#fdba74;--accent-highlight:#fda4af;--border-strong:rgba(251,113,133,.5);--glow-1:rgba(251,113,133,.19);--glow-2:rgba(253,186,116,.13);--shadow-glow:0 0 28px rgba(251,113,133,.24)}
+    body[data-theme="emerald"]{--accent-primary:#059669;--accent-secondary:#34d399;--accent-highlight:#6ee7b7;--border-strong:rgba(5,150,105,.5);--glow-1:rgba(5,150,105,.19);--glow-2:rgba(52,211,153,.13);--shadow-glow:0 0 28px rgba(5,150,105,.24)}
+    body[data-theme="lavender"]{--accent-primary:#a78bfa;--accent-secondary:#c4b5fd;--accent-highlight:#ddd6fe;--border-strong:rgba(167,139,250,.5);--glow-1:rgba(167,139,250,.19);--glow-2:rgba(196,181,253,.13);--shadow-glow:0 0 28px rgba(167,139,250,.24)}
+    body[data-theme="icefire"]{--accent-primary:#06b6d4;--accent-secondary:#f97316;--accent-highlight:#67e8f9;--border-strong:rgba(6,182,212,.5);--glow-1:rgba(6,182,212,.19);--glow-2:rgba(249,115,22,.13);--shadow-glow:0 0 28px rgba(6,182,212,.24)}
+    body[data-theme="mono"]{--accent-primary:#e5e7eb;--accent-secondary:#9ca3af;--accent-highlight:#f9fafb;--border-strong:rgba(229,231,235,.5);--glow-1:rgba(229,231,235,.13);--glow-2:rgba(156,163,175,.1);--shadow-glow:0 0 28px rgba(229,231,235,.18)}
+
+    /* Light appearance: keep the selected accent while changing the whole interface */
+    body[data-mode="light"]{
+      --bg-base:#f1f5f9;--bg-elevated:#ffffff;--bg-card:rgba(255,255,255,.88);--bg-card-hover:rgba(241,245,249,.98);
+      --border-subtle:rgba(15,23,42,.12);--text-primary:#172033;--text-secondary:#475569;--text-muted:#64748b;
+      --glow-1:color-mix(in srgb,var(--accent-primary) 13%,transparent);--glow-2:color-mix(in srgb,var(--accent-secondary) 10%,transparent);
+      color-scheme:light;
+    }
+    body[data-mode="light"] .glass-card{box-shadow:0 8px 24px rgba(15,23,42,.08)}
+    body[data-mode="light"] .brand-mark{background:linear-gradient(145deg,#fff,#e2e8f0)}
+    body[data-mode="light"] .seg-group{background:#e2e8f0}
+    body[data-mode="light"] .curve-box{background:linear-gradient(180deg,#fff,#f1f5f9)}
+    body[data-mode="light"] .music-spectrum-box{background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 12%,transparent),transparent 66%),linear-gradient(180deg,#fff,#eaf0f7);box-shadow:inset 0 0 20px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06)}
+    body[data-mode="light"] .band-col,body[data-mode="light"] .adjustment-row,body[data-mode="light"] .ctrl-item{background:rgba(15,23,42,.035);border-color:var(--border-subtle)}
+    body[data-mode="light"] .stat-box{background:#e8eef5}
+    body[data-mode="light"] .power-btn{color:#fff}
+    body[data-mode="light"] .power-btn.off{color:var(--text-secondary)}
+    body[data-mode="light"] .seg-btn.active{color:#fff}
+    body[data-mode="light"] .theme-btn{background:rgba(15,23,42,.025)}
+    body[data-mode="light"] .theme-btn.active{background:color-mix(in srgb,var(--accent-primary) 10%,white)}
+    body[data-mode="light"] .music-spectrum-labels{color:#475569}
+
+    /* iPhone-inspired Liquid Glass surface mode */
+    body[data-surface="liquid"] {
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(115,190,255,.24), transparent 42%),
+        radial-gradient(ellipse at 92% 12%, rgba(210,160,255,.20), transparent 38%),
+        radial-gradient(ellipse at 50% 100%, rgba(80,220,210,.12), transparent 48%),
+        linear-gradient(145deg, #080d19, #111827 52%, #080d18);
+      background-attachment: fixed;
+    }
+    body[data-surface="liquid"][data-mode="light"] {
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(115,190,255,.28), transparent 42%),
+        radial-gradient(ellipse at 92% 12%, rgba(210,160,255,.22), transparent 38%),
+        radial-gradient(ellipse at 50% 100%, rgba(80,190,210,.14), transparent 48%),
+        linear-gradient(145deg, #dce8f5, #eef2fa 52%, #dce8f5);
+      background-attachment: fixed;
+    }
+    body[data-surface="liquid"] .glass-card {
+      background: linear-gradient(135deg, rgba(255,255,255,.085), rgba(255,255,255,.018) 55%, rgba(255,255,255,.045));
+      border: 1px solid rgba(255,255,255,.19);
+      box-shadow: 0 14px 38px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.22);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      backdrop-filter: blur(26px) saturate(165%);
+    }
+    body[data-surface="liquid"] .brand-mark,
+    body[data-surface="liquid"] .seg-group,
+    body[data-surface="liquid"] .theme-btn,
+    body[data-surface="liquid"] .preset-chip,
+    body[data-surface="liquid"] .band-col,
+    body[data-surface="liquid"] .stat-box,
+    body[data-surface="liquid"] .ctrl-item,
+    body[data-surface="liquid"] .curve-box,
+    body[data-surface="liquid"] .music-spectrum-box,
+    body[data-surface="liquid"] .meter-track,
+    body[data-surface="liquid"] .mini-btn,
+    body[data-surface="liquid"] .pill-badge {
+      background-color: rgba(255,255,255,.035);
+      border-color: rgba(255,255,255,.13);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+    body[data-surface="liquid"][data-mode="light"] .glass-card {
+      background: linear-gradient(135deg, rgba(255,255,255,.52), rgba(255,255,255,.19) 55%, rgba(255,255,255,.34));
+      border-color: rgba(255,255,255,.62);
+      box-shadow: 0 14px 36px rgba(70,95,130,.14), inset 0 1px 0 rgba(255,255,255,.9);
+    }
+    body[data-surface="liquid"][data-mode="light"] .brand-mark,
+    body[data-surface="liquid"][data-mode="light"] .seg-group,
+    body[data-surface="liquid"][data-mode="light"] .theme-btn,
+    body[data-surface="liquid"][data-mode="light"] .preset-chip,
+    body[data-surface="liquid"][data-mode="light"] .band-col,
+    body[data-surface="liquid"][data-mode="light"] .stat-box,
+    body[data-surface="liquid"][data-mode="light"] .ctrl-item,
+    body[data-surface="liquid"][data-mode="light"] .curve-box,
+    body[data-surface="liquid"][data-mode="light"] .music-spectrum-box,
+    body[data-surface="liquid"][data-mode="light"] .meter-track,
+    body[data-surface="liquid"][data-mode="light"] .mini-btn,
+    body[data-surface="liquid"][data-mode="light"] .pill-badge {
+      background-color: rgba(255,255,255,.23);
+      border-color: rgba(255,255,255,.52);
+    }
+    body[data-surface="liquid"] .section-head,
+    body[data-surface="liquid"] .now-playing-row { position: relative; }
+    body[data-surface="liquid"] .power-btn,
+    body[data-surface="liquid"] .seg-btn.active,
+    body[data-surface="liquid"] .theme-btn.active {
+      box-shadow: 0 5px 22px color-mix(in srgb, var(--accent-primary) 28%, transparent), inset 0 1px 0 rgba(255,255,255,.28);
+    }
+    body[data-surface="liquid"] .glass-card,
+    body[data-surface="liquid"] .mini-btn,
+    body[data-surface="liquid"] .preset-chip,
+    body[data-surface="liquid"] .theme-btn { transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(circle at 15% -5%, var(--glow-1), transparent 44%),
+        radial-gradient(circle at 88% 8%, var(--glow-2), transparent 40%),
+        var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.25s ease;
+    }
+
+    .app-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 14px 14px 42px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #1a2030, #0c0f17);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-glow);
+    }
+
+    .brand-title {
+      font-size: 1.18rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+    }
+
+    .dot-live.off {
+      background: var(--text-muted);
+      box-shadow: none;
+    }
+
+    .power-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #090b10;
+      font-weight: 800;
+      font-size: 0.84rem;
+      cursor: pointer;
+      box-shadow: var(--shadow-glow);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .power-btn:active {
+      transform: scale(0.97);
+    }
+
+    .power-btn.off {
+      border-color: var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      box-shadow: none;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-note {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .theme-strip[hidden] {
+      display: none !important;
+    }
+
+    .theme-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 740px) {
+      .theme-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .theme-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+    }
+
+    .theme-btn:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+    }
+
+    .theme-btn.active {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .theme-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex: 0 0 18px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(7, 9, 14, 0.75);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #090b10;
+      box-shadow: var(--shadow-glow);
+    }
+
+    .preset-grid {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+
+    .preset-chip {
+      flex: 0 0 auto;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .preset-chip:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+    }
+
+    .preset-chip.active {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--border-strong);
+      color: var(--accent-secondary);
+      font-weight: 700;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .mini-btn.accent {
+      border-color: var(--border-strong);
+      color: var(--accent-secondary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .curve-box {
+      width: 100%;
+      height: 190px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(10, 14, 22, 0.9), rgba(7, 9, 14, 0.96));
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .bands-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px 4px 12px;
+      scrollbar-width: thin;
+    }
+
+    .band-col {
+      flex: 0 0 42px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 4px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .band-val {
+      font-size: 0.68rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-secondary);
+      font-weight: 700;
+      min-height: 14px;
+    }
+
+    .v-slider-wrap {
+      height: 148px;
+      width: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    input[type="range"].v-slider {
+      -webkit-appearance: slider-vertical;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 24px;
+      height: 142px;
+      accent-color: var(--accent-primary);
+      cursor: pointer;
+    }
+
+    /* Digital Sound Console-style linked stereo graphic EQ */
+.eq-console-capture{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 7px;margin:0 0 7px;border:1px solid rgba(95,150,175,.18);border-radius:8px;background:rgba(4,13,22,.72)}
+    .eq-console-capture .music-status{font-size:.62rem;min-width:0;flex:1}
+    .eq-console-capture .spectrum-tools{display:flex;align-items:center;gap:5px;margin:0}
+    .eq-console-capture .spectrum-tools #musicSpectrumVisual{display:none!important}
+    .eq-console-capture .spectrum-tools .tool-fader-stage{min-height:0;padding:0}
+    .eq-console-capture .spectrum-tools .tool-band-col{min-height:0;display:flex;flex-direction:row;align-items:center;gap:4px}
+    .eq-console-capture .spectrum-tools .v-slider-wrap{height:22px;width:64px}
+    .eq-console-capture .spectrum-tools input[type="range"]{width:100%;height:20px}
+    .eq-console-capture .spectrum-tools .band-freq{font-size:.56rem}
+    .eq-console-capture .action-row{display:flex;align-items:center;gap:4px;margin:0}
+    .eq-console-capture #musicCaptureHint{display:none}
+    .eq-console-capture .music-actions{display:flex;gap:4px;flex-wrap:wrap}
+    .eq-console-capture .music-actions button,.eq-console-capture #spectrumVisibilityBtn{font-size:.58rem;padding:5px 7px;min-height:25px}
+    /* Restore compact horizontal mixer layout for the EQ banks */
+    .eq-console{display:flex;flex-direction:column;gap:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;padding:8px;border:1px solid rgba(120,155,175,.22);border-radius:14px;background:linear-gradient(180deg,#111b26,#0b121b)}
+    .eq-console-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:7px;min-width:0;width:100%;box-sizing:border-box}.eq-console-toolbar .eq-console-title{flex:1 1 100%;min-width:0}.eq-console-toolbar .eq-console-mode-toggle{flex:0 0 auto;max-width:100%;touch-action:manipulation}
+    .eq-console-title{display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:800;white-space:nowrap}
+    .eq-console-live{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#36e4bb;box-shadow:0 0 8px #36e4bb}
+    .eq-console-link{font-size:.65rem;color:#54d9c1;white-space:nowrap}
+    .eq-console-scroll{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+    .eq-console-row{display:flex;flex-direction:row;align-items:stretch;gap:6px;width:max-content;min-width:100%;padding:5px;border:1px solid rgba(120,155,175,.13);border-radius:10px;background:rgba(20,31,43,.7)}
+    .eq-console-channel{display:flex;flex:0 0 54px;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:142px;border:1px solid rgba(130,165,185,.28);border-radius:9px;background:linear-gradient(180deg,#263b4b,#14212d);color:#d8e8ef;text-align:center}
+    .eq-console-channel strong{font-size:1.45rem;color:#63dfc9;line-height:1}
+    .eq-console-channel-right strong{color:#ffad77}
+    .eq-console-channel span{font-size:.68rem;font-weight:800}
+    .eq-console-channel small{font-size:.58rem;color:#9aabb7;line-height:1.35}
+    .eq-console-bank{display:flex;flex:0 0 auto;flex-direction:row;align-items:stretch;gap:3px;width:max-content;min-width:0}
+    .eq-console-band{display:flex;flex:0 0 39px;flex-direction:column;align-items:center;justify-content:space-between;gap:3px;min-width:39px;padding:5px 2px;border:1px solid rgba(120,155,175,.18);border-radius:7px;background:linear-gradient(180deg,rgba(28,43,56,.92),rgba(12,20,29,.96));position:relative;overflow:hidden}
+    .eq-console-value{width:100%;min-height:14px;color:#6de3ce;font-size:.61rem;font-weight:800;line-height:1;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .eq-console-track{display:flex;flex:1 1 auto;flex-direction:row;align-items:center;justify-content:center;gap:3px;width:100%;min-height:90px;height:108px}
+    .eq-console-zero{position:absolute;left:50%;top:50%;width:100%;height:1px;transform:translate(-50%,-50%);background:rgba(255,205,105,.65);pointer-events:none}
+    .eq-console-freq{min-height:14px;color:#b6c6d0;font-size:.58rem;font-weight:750;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .eq-console-band{position:relative;overflow:hidden}
+    .eq-console-track{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px}
+    .eq-console-spectrum-meter{position:relative;z-index:1;display:flex;flex-direction:column-reverse;align-items:stretch;justify-content:flex-start;gap:2px;width:5px;height:104px;flex:0 0 5px;overflow:hidden;contain:layout paint}
+    .eq-console-spectrum-segment{display:block;flex:1 1 0;min-height:2px;width:5px;border-radius:1px;background:rgba(76,105,125,.16);border:1px solid rgba(105,140,160,.10);opacity:.42;transition:background-color 45ms linear,border-color 45ms linear,opacity 55ms linear}
+    .eq-console-spectrum-segment:nth-child(1),.eq-console-spectrum-segment:nth-child(2){--led:#347bff}
+    .eq-console-spectrum-segment:nth-child(3),.eq-console-spectrum-segment:nth-child(4){--led:#19bfff}
+    .eq-console-spectrum-segment:nth-child(5),.eq-console-spectrum-segment:nth-child(6){--led:#20e2cf}
+    .eq-console-spectrum-segment:nth-child(7),.eq-console-spectrum-segment:nth-child(8){--led:#65e66d}
+    .eq-console-spectrum-segment:nth-child(9),.eq-console-spectrum-segment:nth-child(10){--led:#d5ed4b}
+    .eq-console-spectrum-segment:nth-child(11),.eq-console-spectrum-segment:nth-child(12){--led:#ffd044}
+    .eq-console-spectrum-segment:nth-child(13){--led:#ff853c}
+    .eq-console-spectrum-segment:nth-child(14){--led:#ff4d70}
+    .eq-console-spectrum-segment.is-lit{background:var(--led);border-color:var(--led);opacity:1}
+    .eq-console-spectrum-meter.is-active .eq-console-spectrum-segment.is-lit{box-shadow:0 0 3px var(--led)}
+    input[type="range"].eq-console-slider{position:relative;z-index:1;-webkit-appearance:slider-vertical;appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;width:23px;height:110px;margin:0;background:transparent;accent-color:#57d9bc;cursor:pointer;touch-action:pan-x}
+    .eq-console-slider::-webkit-slider-runnable-track{background:linear-gradient(90deg,#101923,#273642,#101923);border:1px solid rgba(150,175,190,.28);border-radius:4px;width:5px}
+    .eq-console-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:11px;border-radius:3px;background:linear-gradient(180deg,#f1f5f6,#778995 48%,#263642);border:1px solid #9eb1bb;box-shadow:0 1px 4px #000}
+    .eq-console-freq{min-height:14px;color:#b6c6d0;font-size:.58rem;font-weight:750;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+    @media(min-width:1000px){.eq-console-bank{gap:4px}.eq-console-band{padding:5px 2px}.eq-console-track{height:142px}input[type="range"].eq-console-slider{height:136px}.eq-console-channel{width:74px;flex-basis:74px}}
+    @media(max-width:520px){.eq-console{padding:6px}.eq-console-toolbar{gap:6px}.eq-console-toolbar .eq-console-mode-toggle{font-size:.6rem;padding:6px 8px}.eq-console-channel{width:48px;flex-basis:48px}.eq-console-row{gap:4px;padding:4px}.eq-console-band{min-width:26px}.eq-console-track{height:108px}input[type="range"].eq-console-slider{height:102px}.eq-console-title{font-size:.68rem}}
+    body[data-mode="light"] .eq-console{background:linear-gradient(180deg,#e9f0f4,#dce5eb);border-color:#9aaeb9}
+    body[data-mode="light"] .eq-console-row{background:rgba(255,255,255,.55)}
+    body[data-mode="light"] .eq-console-band{background:rgba(255,255,255,.72);border-color:rgba(55,75,90,.18)}
+    body[data-mode="light"] .eq-console-title,body[data-mode="light"] .eq-console-freq{color:#263746}
+
+    .band-freq {
+      font-size: 0.66rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 740px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .clip-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: rgba(7, 9, 14, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-num {
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-green), var(--accent-secondary) 72%, var(--accent-red) 92%);
+      transition: width 0.08s linear;
+    }
+
+    .clip-alert {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .clip-alert.hot {
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
+    .ctrl-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ctrl-item {
+      background: rgba(7, 9, 14, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+    }
+
+    .ctrl-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .ctrl-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-highlight);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    input[type="range"].h-slider {
+      width: 100%;
+      accent-color: var(--accent-primary);
+      cursor: pointer;
+      height: 22px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(20px);
+    }
+
+    .test-tone-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .adjustment-row {
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      padding:8px 10px; border-radius:10px; background:rgba(7,9,14,.55);
+      border:1px solid rgba(255,255,255,.05); font-size:.78rem;
+    }
+    .adjustment-row .name { color:var(--text-secondary); }
+    .adjustment-row .value { color:var(--accent-highlight); font-weight:800; font-variant-numeric:tabular-nums; }
+    .adjustment-row.changed { border-color:var(--border-strong); }
+    .adjustment-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    @media(max-width:520px){ .adjustment-grid{grid-template-columns:1fr;} }
+
+
+    .music-spectrum-box{position:relative;width:100%;height:168px;border:1px solid color-mix(in srgb,var(--accent-primary) 24%,var(--border-subtle));border-radius:14px;overflow:hidden;background:linear-gradient(180deg,rgba(13,18,29,.96),rgba(5,8,15,.99));box-shadow:inset 0 0 18px rgba(0,0,0,.24)}
+    .music-spectrum-box:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.045),transparent 38%,rgba(255,255,255,.012));}
+    canvas#musicSpectrumCanvas{position:relative;z-index:1;display:block;width:100%;height:100%}
+    .music-spectrum-labels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:7px;text-align:center;color:var(--text-secondary);font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
+    .music-status{display:flex;align-items:center;gap:8px;color:var(--text-secondary);font-size:.76rem}
+    .music-status-dot{width:9px;height:9px;border-radius:50%;background:var(--text-muted)}
+    .music-status-dot.live{background:var(--accent-green);box-shadow:0 0 10px var(--accent-green)}
+    .music-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .audio-output-status{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:0 0 12px;border:1px solid var(--border-subtle);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary) 10%,transparent),rgba(255,255,255,.025))}
+    .audio-output-icon{width:38px;height:38px;display:grid;place-items:center;flex:0 0 38px;border-radius:12px;background:color-mix(in srgb,var(--accent-primary) 16%,transparent);font-size:20px}
+    .audio-output-copy{min-width:0;flex:1}
+    .audio-output-title{font-size:.82rem;font-weight:800;color:var(--text-primary)}
+    .audio-output-detail{font-size:.72rem;color:var(--text-secondary);margin-top:3px;overflow-wrap:anywhere}
+    .audio-output-indicator{width:9px;height:9px;border-radius:50%;background:var(--accent-green);box-shadow:0 0 9px var(--accent-green);flex:0 0 9px}
+    .audio-output-indicator.off{background:var(--text-muted);box-shadow:none}
+    .spectrum-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:13px;background:color-mix(in srgb,var(--surface-card) 72%,transparent)}
+    .spectrum-meter-mode-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem;color:var(--text-secondary)}
+    .spectrum-meter-mode-control select{max-width:170px;min-height:36px;padding:6px 10px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--surface-card);color:var(--text-primary);font:inherit}
+    .spectrum-tools .mini-btn{min-width:108px}
+    .spectrum-sensitivity{display:flex;align-items:center;gap:9px;flex:1;min-width:180px;color:var(--text-secondary);font-size:.76rem}
+    .spectrum-sensitivity input{width:100%;accent-color:var(--accent-primary)}
+    .spectrum-sensitivity strong{min-width:34px;text-align:right;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
+
+    .status-toast {
+      font-size: 0.75rem;
+      color: var(--accent-green);
+      min-height: 18px;
+    }
+
+    /* Beat-synced perimeter lighting: one lightweight canvas layer, no ambient theme animations */
+    #beatLightCanvas{
+      position:fixed;inset:0;width:100%;height:100%;z-index:0;
+      pointer-events:none;display:block;opacity:0;transition:opacity .22s ease;
+    }
+    body[data-special] #beatLightCanvas{opacity:1}
+    @media(prefers-reduced-motion:reduce){#beatLightCanvas{display:none!important}}
+    
+    /* Now Playing: polished mini-player; accent follows the source app */
+    #nowPlayingCard{--np-accent:var(--accent-primary);--np-accent-2:var(--accent-secondary);position:relative;overflow:hidden;background:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--np-accent) 19%,transparent),transparent 58%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--np-accent-2) 13%,transparent),transparent 55%),var(--bg-card);border-color:color-mix(in srgb,var(--np-accent) 42%,var(--border-subtle));transition:background .35s ease,border-color .35s ease,box-shadow .35s ease}
+    #nowPlayingCard::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--np-accent),var(--np-accent-2));box-shadow:0 0 18px var(--np-accent);pointer-events:none}
+    #nowPlayingCard .section-title{letter-spacing:.8px}
+    .now-playing-row{display:flex;align-items:center;gap:14px;margin:14px 0;padding:15px;border:1px solid color-mix(in srgb,var(--np-accent) 34%,var(--border-subtle));border-radius:19px;background:linear-gradient(115deg,color-mix(in srgb,var(--np-accent) 13%,transparent),rgba(255,255,255,.025) 65%);min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 22px color-mix(in srgb,var(--np-accent) 9%,transparent);transition:all .35s ease}
+    .now-playing-art{width:76px;height:76px;flex:0 0 76px;border-radius:17px;overflow:hidden;position:relative;display:grid;place-items:center;background:linear-gradient(145deg,var(--np-accent),var(--np-accent-2));color:#fff;font-size:30px;box-shadow:0 8px 22px color-mix(in srgb,var(--np-accent) 35%,transparent)}
+    .now-playing-art img{width:100%;height:100%;object-fit:cover;display:block}
+    .now-playing-art img[hidden]{display:none}
+    .now-playing-art-fallback{position:absolute;inset:0;display:grid;place-items:center}
+    .now-playing-art:has(img:not([hidden])) .now-playing-art-fallback{display:none}
+    .now-playing-meta{min-width:0;flex:1}
+    .now-playing-title{font-weight:850;font-size:16px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary)}
+    .now-playing-sub{font-size:12px;color:var(--text-secondary);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .now-playing-state{font-size:10px;letter-spacing:.7px;color:var(--np-accent);font-weight:900;white-space:nowrap;padding:6px 9px;border-radius:999px;background:color-mix(in srgb,var(--np-accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--np-accent) 30%,transparent)}
+    .now-playing-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .now-playing-transport{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 12px}
+    .now-playing-transport .mini-btn{min-width:54px;min-height:44px;font-size:1rem;font-weight:800}
+    .now-playing-transport #nowPlayingPlayPauseBtn{min-width:132px}
+    .now-playing-transport .mini-btn:disabled{opacity:.38;filter:saturate(.4)}
+    @media(max-width:420px){.now-playing-transport{gap:9px}.now-playing-transport .mini-btn{min-width:48px;min-height:42px}.now-playing-transport #nowPlayingPlayPauseBtn{min-width:116px}}
+    #nowPlayingCard .mini-btn.accent{background:linear-gradient(110deg,var(--np-accent),var(--np-accent-2));border-color:transparent}
+    #nowPlayingPermissionBtn[hidden]{display:none!important}
+    @media(max-width:420px){.now-playing-row{padding:12px;gap:11px}.now-playing-art{width:62px;height:62px;flex-basis:62px;border-radius:15px}.now-playing-title{font-size:14px}.now-playing-sub{font-size:11px}}
+    
+    /* Now Playing premium enlargement */
+    #nowPlayingCard{padding:20px 20px 18px;border-radius:26px}
+    #nowPlayingCard .section-head{margin-bottom:16px;align-items:center}
+    #nowPlayingCard .section-title{font-size:1.02rem;font-weight:850;letter-spacing:1px}
+    #nowPlayingCard .section-note{font-size:.82rem;margin-top:4px}
+    .now-playing-row{gap:18px;margin:16px 0;padding:18px;min-height:136px;border-radius:22px}
+    .now-playing-art{width:108px;height:108px;flex:0 0 108px;border-radius:20px;font-size:38px}
+    .now-playing-title{font-size:19px;line-height:1.4}
+    .now-playing-sub{font-size:13px;margin-top:7px;line-height:1.35}
+    .now-playing-state{font-size:11px;padding:7px 11px}
+    .now-playing-controls{padding-top:3px;gap:12px}
+    #nowPlayingCard .now-playing-controls .section-note{font-size:.8rem}
+    #nowPlayingCard .now-playing-controls .mini-btn{min-height:42px;padding:10px 15px;border-radius:13px}
+    @media(max-width:700px){
+      #nowPlayingCard{padding:17px;border-radius:23px}
+      .now-playing-row{gap:15px;padding:15px;min-height:116px;border-radius:20px}
+      .now-playing-art{width:94px;height:94px;flex-basis:94px;border-radius:18px}
+      .now-playing-title{font-size:17px}
+      .now-playing-sub{font-size:12px;margin-top:6px}
+    }
+    @media(max-width:420px){
+      #nowPlayingCard{padding:15px}
+      .now-playing-row{padding:13px;gap:12px;min-height:108px}
+      .now-playing-art{width:86px;height:86px;flex-basis:86px;border-radius:16px}
+      .now-playing-title{font-size:16px}
+      .now-playing-sub{font-size:11px;margin-top:5px}
+      .now-playing-state{font-size:9px;padding:6px 8px}
+      #nowPlayingCard .now-playing-controls .mini-btn{font-size:.72rem;padding:9px 11px}
+    }
+
+
+    /* Mobile WebView performance: lighter glass compositing on phones */
+    @media (max-width: 700px) {
+      body[data-surface="liquid"] { background-attachment: scroll; }
+      body[data-surface="liquid"] .glass-card {
+        -webkit-backdrop-filter: blur(9px) saturate(125%);
+        backdrop-filter: blur(9px) saturate(125%);
+        box-shadow: 0 6px 18px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.16);
+      }
+      body[data-surface="liquid"] .brand-mark,
+      body[data-surface="liquid"] .seg-group,
+      body[data-surface="liquid"] .theme-btn,
+      body[data-surface="liquid"] .preset-chip,
+      body[data-surface="liquid"] .band-col,
+      body[data-surface="liquid"] .stat-box,
+      body[data-surface="liquid"] .ctrl-item,
+      body[data-surface="liquid"] .curve-box,
+      body[data-surface="liquid"] .music-spectrum-box,
+      body[data-surface="liquid"] .meter-track,
+      body[data-surface="liquid"] .mini-btn,
+      body[data-surface="liquid"] .pill-badge {
+        -webkit-backdrop-filter: blur(5px) saturate(115%);
+        backdrop-filter: blur(5px) saturate(115%);
+      }
+    }
+
+    /* Mixer-style EQ faders inspired by the user's reference */
+    .bands-scroll {
+      align-items: stretch;
+      gap: 9px;
+      padding: 10px 6px 14px;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .band-col {
+      flex: 0 0 76px;
+      min-height: 246px;
+      gap: 7px;
+      padding: 10px 7px 9px;
+      border-radius: 11px;
+      background: linear-gradient(160deg, rgba(91,108,120,.34), rgba(20,28,38,.96) 28%, rgba(8,13,21,.98));
+      border: 1px solid rgba(177,202,218,.32);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,.18), inset 0 -8px 14px rgba(0,0,0,.42), 0 4px 12px rgba(0,0,0,.2);
+      position: relative;
+    }
+    .band-col::before {
+      content: "EQ BAND";
+      display: block;
+      width: 100%;
+      padding: 4px 2px 5px;
+      border-radius: 5px;
+      color: #d6e4ed;
+      background: linear-gradient(180deg, rgba(7,13,21,.95), rgba(34,47,58,.8));
+      border: 1px solid rgba(177,202,218,.16);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .65px;
+      text-align: center;
+      text-shadow: 0 1px 3px #000;
+    }
+    .band-val {
+      order: 4;
+      min-height: 18px;
+      width: 100%;
+      padding: 3px 1px;
+      border-radius: 5px;
+      background: rgba(0,0,0,.42);
+      color: #d7e7f1;
+      font-size: .72rem;
+      text-align: center;
+      text-shadow: 0 1px 3px #000;
+    }
+    .v-slider-wrap {
+      order: 2;
+      width: 100%;
+      height: 168px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-sizing: border-box;
+      border-radius: 7px;
+      background: linear-gradient(90deg, rgba(0,0,0,.62), rgba(20,29,38,.8) 48%, rgba(0,0,0,.62));
+      border: 1px solid rgba(190,211,224,.13);
+      box-shadow: inset 0 2px 8px rgba(0,0,0,.72);
+      overflow: hidden;
+    }
+    .v-slider-wrap::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      left: 50%;
+      top: 8px;
+      bottom: 8px;
+      width: 7px;
+      transform: translateX(-50%);
+      border-radius: 3px;
+      background: repeating-linear-gradient(to top,
+        #38d98a 0 5px, transparent 5px 8px);
+      opacity: .9;
+      filter: drop-shadow(0 0 2px rgba(56,217,138,.35));
+      pointer-events: none;
+    }
+    input[type="range"].v-slider {
+      position: relative;
+      z-index: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 38px;
+      height: 156px;
+      flex: 0 0 38px;
+      display: block;
+      box-sizing: border-box;
+      margin: 0 auto;
+      padding: 0;
+      transform: none;
+      background: transparent;
+      accent-color: var(--accent-primary);
+      cursor: grab;
+      touch-action: pan-x;
+    }
+    input[type="range"].v-slider::-webkit-slider-runnable-track {
+      width: 5px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #080d13, #34414b, #080d13);
+      border: 1px solid rgba(255,255,255,.13);
+    }
+    input[type="range"].v-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 29px;
+      height: 19px;
+      margin-left: 0;
+      transform: translateX(-14px);
+      border-radius: 4px;
+      background: linear-gradient(180deg, #d8e1e6, #687782 48%, #26333c 52%, #9aa9b2);
+      border: 1px solid #101820;
+      box-shadow: 0 2px 5px rgba(0,0,0,.85), inset 0 1px 1px rgba(255,255,255,.8);
+    }
+    input[type="range"].v-slider::-moz-range-track {
+      width: 5px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #080d13, #34414b, #080d13);
+      border: 1px solid rgba(255,255,255,.13);
+    }
+    input[type="range"].v-slider::-moz-range-thumb {
+      width: 27px;
+      height: 17px;
+      transform: translateX(-14px);
+      border-radius: 4px;
+      background: linear-gradient(180deg, #d8e1e6, #687782 48%, #26333c 52%, #9aa9b2);
+      border: 1px solid #101820;
+      box-shadow: 0 2px 5px rgba(0,0,0,.85);
+    }
+    .band-freq {
+      order: 5;
+      width: 100%;
+      padding-top: 2px;
+      color: #dce7ee;
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .2px;
+    }
+    body[data-mode="light"] .band-col {
+      background: linear-gradient(160deg, #cbd5df, #647383 28%, #263442);
+      border-color: rgba(70,91,108,.48);
+    }
+    body[data-mode="light"] .band-val,
+    body[data-mode="light"] .band-freq { color: #f1f7fb; }
+    @media (max-width: 740px) {
+      .band-col { flex-basis: 72px; min-height: 230px; }
+      .v-slider-wrap { height: 154px; }
+      input[type="range"].v-slider { height: 142px; }
+    }
+
+
+    /* Unified mixer-style faders: every adjustable range matches the EQ band's tactile control */
+    input[type="range"].h-slider,
+    .spectrum-sensitivity input[type="range"],
+    input[type="range"]:not(.v-slider) {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 30px;
+      margin: 5px 0;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      accent-color: var(--accent-primary);
+      cursor: grab;
+      touch-action: pan-y;
+      outline: none;
+    }
+    input[type="range"].h-slider::-webkit-slider-runnable-track,
+    .spectrum-sensitivity input[type="range"]::-webkit-slider-runnable-track,
+    input[type="range"]:not(.v-slider)::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, rgba(0,0,0,.88), #34414b 48%, #111923);
+      border: 1px solid rgba(190,211,224,.28);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.06);
+    }
+    input[type="range"].h-slider::-webkit-slider-thumb,
+    .spectrum-sensitivity input[type="range"]::-webkit-slider-thumb,
+    input[type="range"]:not(.v-slider)::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 25px;
+      height: 22px;
+      margin-top: -8px;
+      border-radius: 5px;
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 58%, #17212b);
+      background: linear-gradient(180deg, #f3f7fa 0%, #aab8c2 42%, #52616c 52%, #d5e0e7 100%);
+      box-shadow: 0 2px 6px rgba(0,0,0,.72), 0 0 8px color-mix(in srgb, var(--accent-primary) 34%, transparent), inset 0 1px 1px rgba(255,255,255,.9);
+    }
+    input[type="range"].h-slider::-moz-range-track,
+    .spectrum-sensitivity input[type="range"]::-moz-range-track,
+    input[type="range"]:not(.v-slider)::-moz-range-track {
+      height: 8px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, rgba(0,0,0,.88), #34414b 48%, #111923);
+      border: 1px solid rgba(190,211,224,.28);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.75);
+    }
+    input[type="range"].h-slider::-moz-range-thumb,
+    .spectrum-sensitivity input[type="range"]::-moz-range-thumb,
+    input[type="range"]:not(.v-slider)::-moz-range-thumb {
+      width: 23px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid color-mix(in srgb, var(--accent-primary) 58%, #17212b);
+      background: linear-gradient(180deg, #f3f7fa 0%, #aab8c2 42%, #52616c 52%, #d5e0e7 100%);
+      box-shadow: 0 2px 6px rgba(0,0,0,.72), 0 0 8px color-mix(in srgb, var(--accent-primary) 34%, transparent);
+    }
+    input[type="range"]:not(.v-slider):active { cursor: grabbing; }
+    input[type="range"]:not(.v-slider):focus-visible::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 24%, transparent), 0 2px 6px rgba(0,0,0,.72);
+    }
+    body[data-mode="light"] input[type="range"]:not(.v-slider)::-webkit-slider-runnable-track {
+      background: linear-gradient(180deg, #475569, #94a3b8 50%, #64748b);
+      border-color: rgba(51,65,85,.35);
+    }
+    body[data-mode="light"] input[type="range"]:not(.v-slider)::-moz-range-track {
+      background: linear-gradient(180deg, #475569, #94a3b8 50%, #64748b);
+      border-color: rgba(51,65,85,.35);
+    }
+
+
+    /* Audio tools: match the main EQ mixer strips (band-col) */
+    .app-page[data-page="1"] .ctrl-list {
+      display:flex;
+      flex-direction:row;
+      align-items:stretch;
+      gap:8px;
+      overflow-x:auto;
+      overflow-y:hidden;
+      padding:8px 4px 12px;
+      scrollbar-width:thin;
+      -webkit-overflow-scrolling:touch;
+    }
+    .app-page[data-page="1"] .ctrl-list > .ctrl-item {
+      flex:0 0 72px;
+      width:72px;
+      min-width:72px;
+      min-height:230px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:flex-start;
+      gap:6px;
+      padding:8px 4px;
+      border-radius:var(--radius-md);
+      background:rgba(255,255,255,.025);
+      border:1px solid rgba(255,255,255,.08);
+      text-align:center;
+      scroll-snap-align:start;
+    }
+    .app-page[data-page="1"] .ctrl-list > .ctrl-item > .ctrl-top {
+      width:100%;
+      min-height:42px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:flex-start;
+      gap:4px;
+      margin:0 0 2px !important;
+      text-align:center;
+    }
+    .app-page[data-page="1"] .ctrl-list .ctrl-name {
+      font-size:.66rem;
+      line-height:1.25;
+      font-weight:800;
+      text-align:center;
+      overflow-wrap:anywhere;
+    }
+    .app-page[data-page="1"] .ctrl-list .ctrl-val {
+      min-height:14px;
+      color:var(--accent-secondary);
+      font-size:.68rem;
+      font-weight:800;
+      line-height:1.2;
+      white-space:normal;
+      text-align:center;
+    }
+    .app-page[data-page="1"] .ctrl-list input[type="range"],
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"] {
+      -webkit-appearance:none !important;
+      appearance:none !important;
+      writing-mode:vertical-lr;
+      direction:rtl;
+      flex:0 0 auto;
+      width:38px !important;
+      min-width:38px;
+      height:142px !important;
+      min-height:142px;
+      margin:2px auto 4px !important;
+      padding:0;
+      border:0;
+      border-radius:0;
+      background:transparent;
+      accent-color:var(--accent-primary);
+      cursor:grab;
+      touch-action:pan-x;
+    }
+    .app-page[data-page="1"] .ctrl-list input[type="range"]::-webkit-slider-runnable-track,
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"]::-webkit-slider-runnable-track {
+      width:5px;
+      border-radius:5px;
+      background:linear-gradient(90deg,#080d13,#34414b,#080d13);
+      border:1px solid rgba(255,255,255,.13);
+    }
+    .app-page[data-page="1"] .ctrl-list input[type="range"]::-webkit-slider-thumb,
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance:none;
+      appearance:none;
+      width:29px;
+      height:19px;
+      transform:translateX(-14px);
+      border-radius:4px;
+      background:linear-gradient(180deg,#d8e1e6,#687782 48%,#26333c 52%,#9aa9b2);
+      border:1px solid #101820;
+      box-shadow:0 2px 5px rgba(0,0,0,.85),inset 0 1px 1px rgba(255,255,255,.8);
+    }
+    .app-page[data-page="1"] .ctrl-list input[type="range"]::-moz-range-track,
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"]::-moz-range-track {
+      width:5px;
+      border-radius:5px;
+      background:linear-gradient(90deg,#080d13,#34414b,#080d13);
+      border:1px solid rgba(255,255,255,.13);
+    }
+    .app-page[data-page="1"] .ctrl-list input[type="range"]::-moz-range-thumb,
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"]::-moz-range-thumb {
+      width:27px;
+      height:17px;
+      transform:translateX(-14px);
+      border-radius:4px;
+      background:linear-gradient(180deg,#d8e1e6,#687782 48%,#26333c 52%,#9aa9b2);
+      border:1px solid #101820;
+      box-shadow:0 2px 5px rgba(0,0,0,.85);
+    }
+    .app-page[data-page="1"] .ctrl-list .ctrl-item > div:not(.ctrl-top) {
+      width:100%;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:3px;
+    }
+    .app-page[data-page="1"] .ctrl-list .section-note {
+      font-size:.62rem;
+      line-height:1.3;
+      text-align:center;
+      overflow-wrap:anywhere;
+    }
+    .app-page[data-page="1"] .ctrl-list select {
+      width:100%;
+      max-width:100%;
+      min-width:0;
+      font-size:.65rem;
+      padding:4px 2px !important;
+    }
+    .app-page[data-page="1"] .spectrum-tools {
+      align-items:center;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity {
+      flex:0 0 72px;
+      min-width:72px;
+      min-height:180px;
+      flex-direction:column;
+      justify-content:center;
+      gap:5px;
+      padding:8px 4px;
+      border:1px solid var(--border-subtle);
+      border-radius:var(--radius-md);
+      background:rgba(255,255,255,.025);
+      text-align:center;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"] {
+      height:120px !important;
+      min-height:120px;
+    }
+    body[data-mode="light"] .app-page[data-page="1"] .ctrl-list > .ctrl-item,
+    body[data-mode="light"] .app-page[data-page="1"] .spectrum-sensitivity {
+      background:linear-gradient(160deg,#cbd5df,#647383 28%,#263442);
+      border-color:rgba(70,91,108,.48);
+      color:#f1f7fb;
+    }
+    body[data-mode="light"] .app-page[data-page="1"] .ctrl-list .ctrl-name,
+    body[data-mode="light"] .app-page[data-page="1"] .ctrl-list .ctrl-val,
+    body[data-mode="light"] .app-page[data-page="1"] .ctrl-list .section-note {
+      color:#f1f7fb;
+    }
+    @media(max-width:380px) {
+      .app-page[data-page="1"] .ctrl-list { gap:7px; }
+      .app-page[data-page="1"] .ctrl-list > .ctrl-item { flex-basis:68px; width:68px; min-width:68px; }
+    }
+
+    /* Swipeable function pages */
+    .page-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:7px;position:sticky;top:6px;z-index:20}
+    .page-tab{min-width:0;border:1px solid var(--border-subtle);border-radius:13px;padding:10px 5px;background:rgba(255,255,255,.035);color:var(--text-secondary);font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
+    .page-tab span{display:block;font-size:1.05rem;margin-bottom:3px}
+    .page-tab.active{color:var(--text-primary);border-color:var(--border-strong);background:color-mix(in srgb,var(--accent-primary) 15%,var(--bg-card));box-shadow:var(--shadow-glow)}
+    .page-hint{text-align:center;color:var(--text-muted);font-size:.7rem;margin-top:-7px}
+    .page-viewport{touch-action:pan-y;min-width:0}
+    .app-page{display:none;flex-direction:column;gap:14px;min-width:0;animation:pageFade .18s ease}
+    .app-page.active{display:flex}
+    .page-pagination{display:flex;justify-content:center;align-items:center;gap:9px;padding:2px 0 10px}
+    .page-dot{width:7px;height:7px;border-radius:50%;background:var(--text-muted);opacity:.45;transition:width .15s ease,opacity .15s ease}
+    .page-dot.active{width:22px;border-radius:8px;background:var(--accent-primary);opacity:1}
+    @keyframes pageFade{from{opacity:.72}to{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.app-page{animation:none}.page-dot,.page-tab{transition:none}}
+
+
+    /* Complete light mode coverage for the normal surface */
+    html[data-mode="light"], html[data-mode="light"] body,
+    body[data-mode="light"] {
+      background: #f1f5f9 !important;
+      color: #172033;
+      color-scheme: light;
+    }
+    body[data-mode="light"] .app-shell { color: #172033; }
+    body[data-mode="light"] .glass-card,
+    body[data-mode="light"] .page-nav {
+      background: rgba(255,255,255,.92);
+      border-color: rgba(15,23,42,.10);
+      box-shadow: 0 7px 22px rgba(15,23,42,.07);
+    }
+    body[data-mode="light"] .page-tab { background: rgba(15,23,42,.035); color:#475569; }
+    body[data-mode="light"] .page-tab.active { background:color-mix(in srgb,var(--accent-primary) 12%,white); color:#172033; }
+    body[data-mode="light"] .pill-badge,
+    body[data-mode="light"] .audio-output-status,
+    body[data-mode="light"] .spectrum-tools,
+    body[data-mode="light"] .now-playing-row,
+    body[data-mode="light"] .test-tone-bar,
+    body[data-mode="light"] .action-row {
+      background: rgba(15,23,42,.035);
+      border-color: rgba(15,23,42,.11);
+      color:#172033;
+    }
+    body[data-mode="light"] .music-spectrum-box {
+      background: radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 12%,transparent),transparent 66%),linear-gradient(180deg,#fff,#eaf0f7);
+      border-color:rgba(15,23,42,.12);
+    }
+    body[data-mode="light"] .band-col,
+    body[data-mode="light"] .adjustment-row,
+    body[data-mode="light"] .ctrl-item,
+    body[data-mode="light"] .stat-box,
+    body[data-mode="light"] .curve-box,
+    body[data-mode="light"] .meter-track,
+    body[data-mode="light"] .seg-group,
+    body[data-mode="light"] .theme-btn,
+    body[data-mode="light"] .preset-chip,
+    body[data-mode="light"] .mini-btn,
+    body[data-mode="light"] .spectrum-tools {
+      background-color:rgba(15,23,42,.045);
+      border-color:rgba(15,23,42,.12);
+      color:#172033;
+    }
+    body[data-mode="light"] .seg-btn,
+    body[data-mode="light"] .ctrl-name,
+    body[data-mode="light"] .section-title,
+    body[data-mode="light"] .audio-output-title,
+    body[data-mode="light"] .now-playing-title,
+    body[data-mode="light"] .stat-num { color:#172033; }
+    body[data-mode="light"] .section-note,
+    body[data-mode="light"] .ctrl-val,
+    body[data-mode="light"] .stat-label,
+    body[data-mode="light"] .audio-output-detail,
+    body[data-mode="light"] .now-playing-sub,
+    body[data-mode="light"] .music-status,
+    body[data-mode="light"] .page-hint { color:#526176; }
+    body[data-mode="light"] input[type="range"] { color-scheme:light; }
+    body[data-mode="light"] select,
+    body[data-mode="light"] input:not([type="range"]),
+    body[data-mode="light"] textarea {
+      background-color:#fff;
+      color:#172033;
+      border-color:rgba(15,23,42,.16);
+    }
+    body[data-mode="light"] .power-btn { color:#fff; }
+    body[data-mode="light"] .power-btn.off { color:#475569; }
+
+  
+
+
+    /* Audio tool faders reuse the actual EQ band-card structure */
+    .tool-fader-stage { display:flex; justify-content:center; align-items:center; width:100%; padding:10px 0 8px; }
+    .tool-fader-row { display:flex; justify-content:center; align-items:stretch; gap:12px; width:100%; padding:10px 0 4px; }
+    .tool-band-col { flex:0 0 72px; min-height:230px; }
+    .tool-band-col .v-slider-wrap { width:100%; height:154px; }
+    .tool-band-col input[type="range"].v-slider { width:38px; height:142px; }
+    .tool-fader-compact { width:auto; padding:0; }
+    .tool-fader-compact .tool-band-col { flex-basis:66px; min-height:210px; }
+    .tool-fader-compact .v-slider-wrap { height:138px; }
+    .tool-fader-compact input[type="range"].v-slider { height:126px; }
+    .tool-band-col .band-freq { font-size:.65rem; }
+
+
+/* Thanadon Eq Pro • Premium rotary control system */
+.rotary-control{--rotary-p:0;--rotary-size:clamp(76px,22vw,104px);width:var(--rotary-size);min-width:var(--rotary-size);display:flex;flex-direction:column;align-items:center;gap:7px;margin:7px auto 5px;touch-action:pan-y}
+.rotary-dial{position:relative;width:var(--rotary-size);height:var(--rotary-size);border-radius:50%;display:grid;place-items:center;isolation:isolate;cursor:ns-resize;touch-action:none;outline:none}
+.rotary-dial:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 225deg,var(--accent-highlight) 0deg,var(--accent-primary) calc(var(--rotary-p)*270deg),rgba(255,255,255,.10) calc(var(--rotary-p)*270deg),rgba(255,255,255,.10) 270deg,transparent 270deg);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent-primary) 65%,transparent))}
+.rotary-dial:after{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 35% 25%,#283044 0%,#111722 48%,#080b12 100%);border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 3px 9px rgba(255,255,255,.10),inset 0 -8px 18px rgba(0,0,0,.65),0 7px 18px rgba(0,0,0,.42);z-index:0}
+.rotary-ticks{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;z-index:1}
+.rotary-ticks i{position:absolute;left:calc(50% - 1px);top:0;width:2px;height:5px;border-radius:2px;background:rgba(220,232,255,.48);transform-origin:1px calc(var(--rotary-size)/2 + 5px)}
+.rotary-ticks i.major{height:8px;width:2px;background:var(--accent-highlight);box-shadow:0 0 7px var(--accent-primary)}
+.rotary-indicator{position:absolute;z-index:3;top:12px;left:calc(50% - 1.5px);width:3px;height:13px;border-radius:3px;background:#fff;box-shadow:0 0 8px var(--accent-primary),0 0 14px var(--accent-highlight);transform-origin:1.5px calc(var(--rotary-size)/2 - 12px)}
+.rotary-number{position:relative;z-index:4;font-size:clamp(.86rem,3.7vw,1.08rem);font-weight:800;font-variant-numeric:tabular-nums;color:#f8fbff;text-shadow:0 1px 9px rgba(0,0,0,.8);white-space:nowrap;pointer-events:none}
+.rotary-caption{font-size:.72rem;color:var(--text-secondary);font-weight:700;text-align:center;max-width:100%;line-height:1.25}
+.rotary-range{display:flex;justify-content:space-between;width:100%;font-size:.61rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.rotary-dial:focus-visible{filter:drop-shadow(0 0 7px var(--accent-highlight))}
+.rotary-dial:active{transform:scale(.97)}
+.band-col .rotary-control{--rotary-size:clamp(64px,17vw,78px);margin:5px auto}
+.band-col .rotary-caption{display:none}
+.band-col .rotary-control .rotary-range{font-size:.56rem}
+.band-col .rotary-control .rotary-number{font-size:.78rem}
+.ctrl-item>.rotary-control{margin:12px auto 4px}
+.rotary-source{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important}
+body[data-mode="light"] .rotary-dial:after{background:radial-gradient(circle at 35% 25%,#fff 0%,#e7edf6 55%,#cbd5e1 100%);border-color:rgba(15,23,42,.18)}
+body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
+@media(max-width:380px){.rotary-control{--rotary-size:70px}.band-col .rotary-control{--rotary-size:60px}}
+
+
+/* Layout correction: keep every rotary inside its own control card */
+.rotary-control{box-sizing:border-box;width:100%;min-width:0;max-width:100%;flex:0 0 auto;overflow:visible;gap:4px;margin:6px auto!important}
+.rotary-dial{width:var(--rotary-size);height:var(--rotary-size);max-width:100%;flex:0 0 auto}
+.rotary-caption{display:none!important}
+.ctrl-item:has(> .rotary-control){min-width:0;overflow:hidden}
+.ctrl-item:has(> .rotary-control)>.ctrl-top{width:100%;min-width:0;overflow-wrap:anywhere}
+.ctrl-item:has(> .rotary-control)>.ctrl-top .ctrl-val{display:none}
+.ctrl-item>.rotary-control{--rotary-size:clamp(48px,13vw,62px);align-self:center}
+.band-col:has(> .v-slider-wrap[style*="display: none"]){min-width:0;overflow:visible}
+.band-col:has(> .v-slider-wrap[style*="display: none"])>.band-val{display:none}
+.band-col>.rotary-control{--rotary-size:clamp(36px,8vw,46px);width:100%;min-width:0}
+.band-col>.rotary-control .rotary-number{font-size:.68rem}
+.band-col>.rotary-control .rotary-range{font-size:.5rem;gap:2px}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex:0 0 76px;width:76px;min-width:76px;max-width:76px;padding:8px 4px;box-sizing:border-box}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:54px}
+.app-page[data-page="0"] .ctrl-list>.ctrl-item:has(> .rotary-control){width:100%;max-width:100%;box-sizing:border-box}
+.app-page[data-page="0"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:68px}
+.tool-band-col>.rotary-control{--rotary-size:54px}
+@media(max-width:380px){
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex-basis:72px;width:72px;min-width:72px;max-width:72px}
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:50px}
+ .ctrl-item>.rotary-control{--rotary-size:48px}
+}
+
+
+/* Rotary usability pass: larger hit area and wider cards; horizontal scroll is intentional */
+.app-page[data-page="1"] .ctrl-list{
+  overflow-x:auto!important;overflow-y:visible!important;
+  align-items:stretch!important;gap:10px!important;
+  padding:10px 8px 16px!important;
+  scroll-snap-type:x proximity;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){
+  flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
+  min-height:250px!important;padding:10px 7px!important;overflow:visible!important;
+  justify-content:flex-start!important;gap:10px!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.ctrl-top{
+  min-height:58px!important;height:auto!important;margin:0!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.ctrl-top .ctrl-name{
+  font-size:.72rem!important;line-height:1.28!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{
+  --rotary-size:88px!important;width:100%!important;max-width:100%!important;
+  margin:8px auto!important;gap:6px!important;
+}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control) .rotary-number{font-size:1rem!important}
+.app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control) .rotary-range{font-size:.62rem!important}
+.ctrl-item:has(> .rotary-control){overflow:visible!important}
+.ctrl-item>.rotary-control{--rotary-size:88px!important;width:100%!important;max-width:100%!important}
+.band-col:has(> .rotary-control){flex:0 0 100px!important;width:100px!important;min-width:100px!important;overflow:visible!important}
+.band-col>.rotary-control{--rotary-size:76px!important;width:100%!important}
+.tool-band-col>.rotary-control{--rotary-size:76px!important}
+.rotary-dial{touch-action:pan-y!important;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.rotary-dial.is-dragging{filter:drop-shadow(0 0 10px var(--accent-highlight));transform:scale(1.025)}
+@media(max-width:380px){
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control){flex-basis:106px!important;width:106px!important;min-width:106px!important;max-width:106px!important}
+ .app-page[data-page="1"] .ctrl-list>.ctrl-item:has(> .rotary-control)>.rotary-control{--rotary-size:82px!important}
+}
+
+
+/* Three interaction methods: tap, drag, and exact numeric entry */
+.rotary-exact{display:block;box-sizing:border-box;width:min(76px,100%);height:27px;margin:1px auto 0;padding:2px 5px;border:1px solid rgba(255,255,255,.22);border-radius:7px;background:rgba(7,12,22,.82);color:var(--text-primary,#fff);font-size:.72rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;outline:none}
+.rotary-exact:focus{border-color:var(--accent-highlight);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-primary) 25%,transparent)}
+.rotary-exact::-webkit-inner-spin-button,.rotary-exact::-webkit-outer-spin-button{opacity:1}
+.rotary-control{gap:5px!important}
+.rotary-dial{cursor:pointer;touch-action:none}
+@media(max-width:380px){.rotary-exact{width:68px;height:26px;font-size:.68rem}}
+
+
+/* Unified one-row control layout for mobile and desktop */
+.glass-card:has(#bassBoostSlider) .ctrl-list,
+.glass-card:has(#preampSlider) .ctrl-list{
+  display:grid!important;grid-auto-flow:column!important;
+  grid-auto-columns:minmax(118px,1fr)!important;
+  grid-template-rows:minmax(300px,auto)!important;
+  align-items:stretch!important;justify-content:start!important;
+  gap:10px!important;width:100%!important;
+  overflow-x:auto!important;overflow-y:hidden!important;
+  padding:8px 4px 14px!important;
+  scroll-snap-type:x proximity!important;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item,
+.glass-card:has(#preampSlider) .ctrl-item{
+  box-sizing:border-box!important;min-width:0!important;width:auto!important;
+  min-height:300px!important;height:100%!important;
+  display:flex!important;flex-direction:column!important;
+  align-items:stretch!important;justify-content:flex-start!important;
+  gap:10px!important;padding:12px 9px!important;
+  overflow:hidden!important;scroll-snap-align:start;
+  border-radius:15px!important;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item>.ctrl-top,
+.glass-card:has(#preampSlider) .ctrl-item>.ctrl-top{
+  display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:flex-start!important;
+  text-align:center!important;gap:6px!important;
+  min-height:76px!important;margin:0!important;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item .ctrl-name,
+.glass-card:has(#preampSlider) .ctrl-item .ctrl-name{
+  display:block!important;font-size:.76rem!important;line-height:1.3!important;
+  min-height:40px;overflow-wrap:anywhere;text-align:center!important;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item .ctrl-val,
+.glass-card:has(#preampSlider) .ctrl-item .ctrl-val{
+  display:block!important;font-size:.78rem!important;white-space:nowrap;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item>.rotary-control,
+.glass-card:has(#preampSlider) .ctrl-item>.rotary-control{
+  --rotary-size:84px!important;width:100%!important;min-width:0!important;
+  margin:4px auto!important;gap:5px!important;
+}
+.glass-card:has(#bassBoostSlider) .ctrl-item .rotary-exact,
+.glass-card:has(#preampSlider) .ctrl-item .rotary-exact{width:82px!important;height:30px!important;font-size:.78rem!important}
+.glass-card:has(#bassBoostSlider) .ctrl-item select,
+.glass-card:has(#preampSlider) .ctrl-item select{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  box-sizing:border-box!important;font-size:.72rem!important;
+}
+.glass-card:has(#bassBoostSlider) #bassProfileDescription{
+  font-size:.66rem!important;line-height:1.35!important;text-align:center!important;
+  margin-top:auto!important;overflow-wrap:anywhere;
+}
+.glass-card:has(#bassBoostSlider) #bassProfileAmount{width:100%!important}
+.glass-card:has(#bassBoostSlider) #bassProfileAmount+.rotary-control{--rotary-size:78px!important}
+.glass-card:has(#preampSlider) .ctrl-item .rotary-control .rotary-range,
+.glass-card:has(#bassBoostSlider) .ctrl-item .rotary-control .rotary-range{font-size:.58rem!important}
+.tool-fader-row{
+  display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;
+  justify-content:flex-start!important;gap:12px!important;width:100%!important;
+  overflow-x:auto!important;overflow-y:hidden!important;padding:10px 4px 14px!important;
+  -webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
+}
+.tool-fader-row>.band-col{
+  flex:0 0 116px!important;width:116px!important;min-width:116px!important;
+  max-width:116px!important;min-height:250px!important;height:auto!important;
+  box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:flex-start!important;
+  padding:12px 8px!important;overflow:visible!important;scroll-snap-align:start;
+}
+.tool-fader-row>.band-col>.rotary-control{--rotary-size:82px!important;width:100%!important;min-width:0!important}
+.tool-fader-row>.band-col .rotary-exact{width:82px!important;height:30px!important}
+.tool-fader-stage{width:100%!important;overflow-x:auto!important;overflow-y:hidden!important}
+.tool-fader-stage>.band-col{flex:0 0 116px!important;width:116px!important;min-height:250px!important}
+@media(min-width:700px){
+ .glass-card:has(#bassBoostSlider) .ctrl-list,
+ .glass-card:has(#preampSlider) .ctrl-list{grid-auto-columns:minmax(140px,1fr)!important}
+}
+@media(max-width:360px){
+ .glass-card:has(#bassBoostSlider) .ctrl-list,
+ .glass-card:has(#preampSlider) .ctrl-list{grid-auto-columns:110px!important}
+ .glass-card:has(#bassBoostSlider) .ctrl-item>.rotary-control,
+ .glass-card:has(#preampSlider) .ctrl-item>.rotary-control{--rotary-size:76px!important}
+}
+
+
+    /* Stable mobile rendering: avoid toggling blur during scroll, which can flash on Android WebView. */
+    @media (max-width: 768px) {
+      .glass-card,
+      body[data-surface="liquid"] .brand-mark,
+      body[data-surface="liquid"] .seg-group,
+      body[data-surface="liquid"] .theme-btn,
+      body[data-surface="liquid"] .preset-chip,
+      body[data-surface="liquid"] .band-col,
+      body[data-surface="liquid"] .stat-box,
+      body[data-surface="liquid"] .ctrl-item,
+      body[data-surface="liquid"] .curve-box,
+      body[data-surface="liquid"] .music-spectrum-box,
+      body[data-surface="liquid"] .meter-track,
+      body[data-surface="liquid"] .mini-btn,
+      body[data-surface="liquid"] .pill-badge {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+      }
+      .glass-card {
+        box-shadow: 0 6px 18px rgba(0,0,0,.18);
+      }
+      body[data-special]::before {
+        animation: none !important;
+      }
+    }
+
+  
+/* Mobile width containment + true horizontal control strips.
+   The cards stay full-size; only the control row scrolls, never the page/card. */
+@media (max-width: 768px) {
+  html, body { width:100%; max-width:100%; overflow-x:hidden!important; }
+  .app-shell, .page-viewport, .app-page, .app-page > .glass-card {
+    box-sizing:border-box!important; width:100%!important; min-width:0!important; max-width:100%!important;
+  }
+  .app-shell { padding-left:10px!important; padding-right:10px!important; }
+  .glass-card { box-sizing:border-box!important; min-width:0!important; max-width:100%!important; }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list,
+  .glass-card:has(#preampSlider) > .ctrl-list {
+    display:flex!important; flex-direction:row!important; flex-wrap:nowrap!important;
+    justify-content:flex-start!important; align-items:stretch!important;
+    width:100%!important; min-width:0!important; max-width:100%!important;
+    box-sizing:border-box!important;
+    overflow-x:auto!important; overflow-y:hidden!important;
+    padding:8px 8px 16px!important; gap:12px!important;
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior-x:contain!important;
+    touch-action:pan-x pan-y!important;
+    scroll-snap-type:x proximity!important;
+  }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item,
+  .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item {
+    flex:0 0 160px!important; width:160px!important;
+    min-width:160px!important; max-width:160px!important;
+    box-sizing:border-box!important; min-height:300px!important;
+    height:auto!important; scroll-snap-align:start!important;
+  }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item .rotary-control,
+  .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item .rotary-control {
+    max-width:100%!important;
+  }
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item .rotary-dial,
+  .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item .rotary-dial {
+    touch-action:pan-y!important;
+  }
+}
+@media (max-width:380px) {
+  .glass-card:has(#bassBoostSlider) > .ctrl-list > .ctrl-item,
+  .glass-card:has(#preampSlider) > .ctrl-list > .ctrl-item {
+    flex-basis:148px!important; width:148px!important; min-width:148px!important; max-width:148px!important;
+  }
+}
+
+
+
+    .instrument-eq-card{border-color:rgba(77,217,188,.32)}
+    .instrument-reset-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .instrument-profile-description{font-size:12px;line-height:1.5;opacity:.76;margin:-2px 0 12px}
+  .instrument-mode-tools{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:10px}
+    .instrument-mode-tools label{font-size:.82rem;font-weight:700;color:var(--text-secondary)}
+    .instrument-mode-tools select{grid-column:1/-1;width:100%;min-height:42px}
+    .instrument-eq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .instrument-filter{min-width:0;padding:11px;border:1px solid var(--border-subtle);border-radius:13px;background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:9px}
+    .instrument-filter-head,.instrument-control-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .instrument-filter-head strong{font-size:.86rem}
+    .instrument-filter-enable{display:flex;align-items:center;gap:5px;font-size:.72rem;color:var(--text-secondary)}
+    .instrument-control{display:flex;flex-direction:column;gap:4px;min-width:0}
+    .instrument-control-line{font-size:.72rem;color:var(--text-secondary)}
+    .instrument-control output{font-size:.75rem;font-weight:800;color:#5fe4c5;font-variant-numeric:tabular-nums}
+    .instrument-control input{width:100%;min-width:0}
+    @media(max-width:520px){.instrument-eq-grid{grid-template-columns:1fr}}
+
+    /* Professional four-band parametric EQ */
+    .peq-layout{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:14px;align-items:stretch}
+    .peq-graph-wrap{min-width:0;background:#090e16;border:1px solid rgba(130,155,180,.2);border-radius:13px;overflow:hidden}
+    #peqGraph{display:block;width:100%;height:300px;touch-action:none;cursor:crosshair}
+    .peq-side{background:linear-gradient(160deg,rgba(35,48,61,.82),rgba(8,14,23,.98));border:1px solid rgba(80,210,185,.28);border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .peq-band-buttons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+    .peq-band-btn{min-height:42px;border:1px solid rgba(130,155,180,.25);border-radius:9px;background:rgba(255,255,255,.035);color:#dce7f0;font-weight:800}
+    .peq-band-btn.active{border:2px solid #4dd9bc;color:#6ff2d2;background:rgba(37,211,174,.13);box-shadow:0 0 14px rgba(37,211,174,.18)}
+    .peq-band-btn.is-off{opacity:.45}
+    .peq-control{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center}
+    .peq-control label{font-size:.78rem;color:#cbd5e1;font-weight:700}
+    .peq-control output{font-size:.82rem;color:#5fe4c5;font-weight:800;font-variant-numeric:tabular-nums}
+    .peq-control input,.peq-control select{grid-column:1/-1;width:100%}
+    .peq-control input.rotary-source{display:none!important}.peq-control .rotary-control{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:112px}.peq-control .rotary-caption{display:none}
+    .peq-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .peq-active{font-size:.72rem;color:#62e4c4;font-weight:800}
+    .peq-footnote{font-size:.72rem;color:var(--text-secondary);line-height:1.45}
+    @media(max-width:760px){.peq-layout{grid-template-columns:1fr}.peq-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.peq-band-buttons,.peq-topline,.peq-footnote{grid-column:1/-1}#peqGraph{height:240px}}
+    @media(max-width:420px){.peq-side{grid-template-columns:1fr}}
+
+  
+    /* Frequency labels: give every EQ band enough room to show the complete value. */
+    .eq-console-band {
+      flex: 0 0 50px;
+      min-width: 50px;
+      overflow: visible;
+      padding-left: 3px;
+      padding-right: 3px;
+    }
+    .eq-console-freq {
+      display: block;
+      width: 100%;
+      min-height: 19px;
+      padding: 2px 0 1px;
+      overflow: visible;
+      color: #e2edf4;
+      font-size: .68rem;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: 0;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    body[data-mode="light"] .eq-console-freq { color: #1f3444; }
+
+  
+    /* Keep EQ readouts above the vertical slider rail/thumb. */
+    .eq-console-band {
+      isolation: isolate;
+      overflow: visible;
+      flex: 0 0 50px;
+      min-width: 50px;
+    }
+    .eq-console-value,
+    .eq-console-freq {
+      position: relative;
+      z-index: 5;
+      display: block;
+      flex: 0 0 auto;
+      width: 100%;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(180deg, rgba(20,31,42,.98), rgba(13,22,32,.98));
+      border-radius: 3px;
+      padding: 2px 0;
+      overflow: visible;
+    }
+    .eq-console-value { min-height: 18px; line-height: 1.25; }
+    .eq-console-freq { min-height: 19px; line-height: 1.25; font-size: .68rem; font-weight: 800; }
+    .eq-console-track { position: relative; z-index: 1; min-width: 0; }
+    input[type="range"].eq-console-slider { z-index: 1; }
+    body[data-mode="light"] .eq-console-value,
+    body[data-mode="light"] .eq-console-freq {
+      background: rgba(235,242,247,.98);
+      color: #1f3444;
+    }
+
+  
+    /* Compact the EQ BAND / sensitivity fader so it no longer dominates the capture panel. */
+    .app-page[data-page="1"] .spectrum-sensitivity {
+      flex: 0 0 58px;
+      min-width: 58px;
+      min-height: 112px;
+      gap: 3px;
+      padding: 5px 3px;
+      border-radius: 10px;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity input[type="range"] {
+      width: 30px !important;
+      min-width: 30px;
+      height: 72px !important;
+      min-height: 72px;
+      margin: 1px auto 2px !important;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity strong {
+      min-width: 0;
+      font-size: .62rem;
+      line-height: 1.1;
+    }
+    .app-page[data-page="1"] .spectrum-sensitivity .section-note,
+    .app-page[data-page="1"] .spectrum-sensitivity label {
+      font-size: .58rem;
+      line-height: 1.1;
+    }
+
+  
+        /* NOW PLAYING: translucent glass card and framed transport controls */
+    #nowPlayingCard{background:rgba(20,24,31,.42)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 28px rgba(0,0,0,.12)!important;-webkit-backdrop-filter:blur(18px) saturate(125%);backdrop-filter:blur(18px) saturate(125%)}
+    #nowPlayingCard::before{display:none!important}
+    #nowPlayingCard .now-playing-row{background:rgba(255,255,255,.055)!important;border:1px solid rgba(255,255,255,.13)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+    #nowPlayingCard .now-playing-art{background:rgba(255,255,255,.10)!important;box-shadow:none!important;border:1px solid rgba(255,255,255,.12)}
+    #nowPlayingCard .now-playing-state{background:rgba(255,255,255,.075)!important;border:1px solid rgba(255,255,255,.14)!important;color:var(--text-primary)!important}
+    #nowPlayingCard .now-playing-transport .mini-btn,#nowPlayingCard #nowPlayingPermissionBtn{background:rgba(255,255,255,.075)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;color:var(--text-primary)!important}
+    #nowPlayingCard .now-playing-transport #nowPlayingPlayPauseBtn{min-width:56px!important;background:rgba(255,255,255,.075)!important;border-color:rgba(255,255,255,.16)!important;font-size:1.4rem!important}
+    #nowPlayingCard #nowPlayingPlayPauseBtn{background-color:rgba(255,255,255,.075)!important;background-image:none!important;border-color:rgba(255,255,255,.16)!important;color:#fff!important}
+    #nowPlayingCard .now-playing-transport .mini-btn:active,#nowPlayingCard #nowPlayingPermissionBtn:active{background:rgba(255,255,255,.19)!important}
+    body[data-mode="light"] #nowPlayingCard{background:rgba(255,255,255,.48)!important;border-color:rgba(30,40,55,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 24px rgba(20,30,45,.07)!important}
+    body[data-mode="light"] #nowPlayingCard .now-playing-row,body[data-mode="light"] #nowPlayingCard .now-playing-transport .mini-btn,body[data-mode="light"] #nowPlayingCard #nowPlayingPermissionBtn{background:rgba(255,255,255,.30)!important;border-color:rgba(30,40,55,.12)!important;color:var(--text-primary)!important}
+
+    /* Keep all Now Playing transport buttons visually identical glass controls. */
+    #nowPlayingCard #nowPlayingTransport .mini-btn,
+    #nowPlayingCard #nowPlayingTransport #nowPlayingPlayPauseBtn,
+    #nowPlayingCard #nowPlayingTransport #nowPlayingPlayPauseBtn:hover,
+    #nowPlayingCard #nowPlayingTransport #nowPlayingPlayPauseBtn:focus,
+    #nowPlayingCard #nowPlayingTransport #nowPlayingPlayPauseBtn:focus-visible {
+      min-width:54px!important;
+      min-height:44px!important;
+      padding:9px 16px!important;
+      background:rgba(255,255,255,.075)!important;
+      background-image:none!important;
+      border:1px solid rgba(255,255,255,.16)!important;
+      color:#fff!important;
+      box-shadow:none!important;
+      filter:none!important;
+      outline-color:rgba(255,255,255,.35);
+    }
+    #nowPlayingCard #nowPlayingTransport #nowPlayingPlayPauseBtn:active {
+      background:rgba(255,255,255,.19)!important;
+      background-image:none!important;
+    }
+    @media(max-width:420px){
+      #nowPlayingCard #nowPlayingTransport .mini-btn,
+      #nowPlayingCard #nowPlayingTransport #nowPlayingPlayPauseBtn {
+        min-width:48px!important;
+        min-height:42px!important;
+      }
+    }
+
+
+    #nowPlayingCard .now-playing-transport .mini-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s ease,background-color .08s ease,opacity .08s ease}
+    #nowPlayingCard .now-playing-transport .mini-btn:active,
+    #nowPlayingCard .now-playing-transport .mini-btn.np-command-active{transform:scale(.94);background:rgba(255,255,255,.20)!important}
+    #nowPlayingCard .now-playing-transport .mini-btn[aria-busy="true"]{opacity:.88}
+    #nowPlayingCard .np-pause-icon{display:inline-block;width:15px;height:19px;box-sizing:border-box;border-left:4px solid #fff;border-right:4px solid #fff;vertical-align:middle;}
+
+    #nowPlayingCard .now-playing-display-toggle{display:inline-flex;align-items:center;justify-content:flex-start;gap:10px;min-height:30px;flex:0 0 auto;white-space:nowrap}
+    #nowPlayingCard .now-playing-display-toggle .toggle-switch{position:relative;display:inline-block;flex:0 0 46px;width:46px;height:26px;min-width:46px;margin:0}
+    #nowPlayingCard .now-playing-display-toggle .section-note{display:inline-block;position:static;line-height:1.4;white-space:nowrap;margin:0}
+
+    /* Simple, touch-friendly spectrum sensitivity control */
+    #musicVisualizerCard .spectrum-tools-clean{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;margin-top:12px}
+    #musicVisualizerCard .spectrum-sensitivity-control{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:11px 13px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.045);box-sizing:border-box}
+    #musicVisualizerCard .spectrum-sensitivity-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.82rem;color:var(--text-secondary)}
+    #musicVisualizerCard .spectrum-sensitivity-heading strong{font-size:1rem;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
+    #musicVisualizerCard .spectrum-horizontal-slider{display:block!important;width:100%!important;height:34px!important;margin:0!important;padding:0!important;writing-mode:horizontal-tb!important;direction:ltr!important;appearance:none!important;-webkit-appearance:none!important;background:transparent!important;cursor:pointer;touch-action:pan-y}
+    #musicVisualizerCard .spectrum-horizontal-slider::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
+    #musicVisualizerCard .spectrum-horizontal-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:25px;height:25px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
+    #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
+
+
+    .eq-console-status{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;padding:5px 7px;border:1px solid rgba(95,150,175,.18);border-radius:8px;background:rgba(4,13,22,.58)}
+    .eq-console-status span{display:inline-flex;align-items:center;min-height:20px;padding:3px 6px;border-radius:5px;background:rgba(80,125,150,.16);color:#b9d8e4;font-size:.58rem;font-weight:800;letter-spacing:.015em;white-space:nowrap}
+    .eq-console-status [data-status-response]{color:#70e5d0}
+    .eq-console-status [data-status-signal]{margin-left:auto;color:#8fa8b7}
+    .eq-console-status [data-status-signal]:first-letter{color:#36e4bb}
+    body[data-mode="light"] .eq-console-status{background:rgba(230,239,245,.85);border-color:rgba(70,100,120,.22)}
+    body[data-mode="light"] .eq-console-status span{background:rgba(90,125,145,.12);color:#294555}
+
+    /* Graphic EQ layout correction only: preserve the existing .v-slider skin. */
+    .eq-console-track{
+      position:relative;
+      display:block;
+      width:100%;
+      min-width:0;
+      min-height:90px;
+      height:108px;
+      overflow:visible;
+    }
+    /* Spectrum LEDs sit directly on the EQ fader rail, never beside it. */
+    .eq-console-spectrum-meter{
+      position:absolute;
+      z-index:1;
+      left:50%;
+      top:50%;
+      width:5px;
+      height:calc(100% - 8px);
+      transform:translate(-50%,-50%);
+      display:flex;
+      flex-direction:column-reverse;
+      gap:1px;
+      pointer-events:none;
+    }
+    .eq-console-spectrum-segment{width:5px;min-height:1px}
+    input[type="range"].eq-console-slider{
+      position:absolute;
+      z-index:3;
+      left:50%;
+      top:50%;
+      margin:0;
+      transform:translate(-50%,-50%);
+      touch-action:pan-x;
+    }
+    /* Let the LED segments form the rail itself; keep only the draggable thumb visible. */
+    input[type="range"].eq-console-slider::-webkit-slider-runnable-track{
+      background:transparent!important;border-color:transparent!important
+    }
+    input[type="range"].eq-console-slider::-moz-range-track{
+      background:transparent!important;border-color:transparent!important
+    }
+    @media(min-width:1000px){
+      .eq-console-track{height:142px}
+    }
+    @media(max-width:520px){
+      .eq-console-track{height:108px}
+    }
+  
+    /* FULL EQ: same NORMAL controls, fitted to the visible width in one row. */
+    .eq-console-mode-toggle{flex:0 0 auto;border:1px solid rgba(91,211,190,.48);border-radius:8px;background:rgba(22,55,65,.72);color:#8be8d6;font-size:.62rem;font-weight:800;padding:6px 9px;min-height:28px;white-space:nowrap}
+    .eq-console.is-full .eq-console-scroll{
+      overflow-x:hidden;overflow-y:visible;width:100%;min-width:0
+    }
+    .eq-console.is-full .eq-console-row{
+      display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+      gap:3px;padding:4px;align-items:stretch
+    }
+    .eq-console.is-full .eq-console-channel{
+      flex:0 0 clamp(26px,3.2vw,38px);width:auto;min-width:0;min-height:0
+    }
+    .eq-console.is-full .eq-console-channel strong{font-size:clamp(.68rem,1.05vw,.95rem)}
+    .eq-console.is-full .eq-console-channel span{font-size:clamp(.34rem,.5vw,.52rem)}
+    .eq-console.is-full .eq-console-channel small{font-size:clamp(.32rem,.44vw,.46rem)}
+    .eq-console.is-full .eq-console-bank{
+      display:grid;grid-template-columns:repeat(var(--eq-band-count,31),minmax(0,1fr));
+      grid-template-rows:minmax(0,1fr);grid-auto-flow:row;gap:clamp(1px,.16vw,2px);
+      flex:1 1 0;width:0;min-width:0;max-width:100%
+    }
+    .eq-console.is-full .eq-console-band{
+      display:flex;flex:initial;width:auto;min-width:0;max-width:100%;min-height:132px;
+      box-sizing:border-box;padding:3px 0;gap:2px;overflow:hidden
+    }
+    .eq-console.is-full .eq-console-value{
+      font-size:clamp(4px,1.05vw,6px) !important;
+      letter-spacing:-.10em;
+      line-height:1;
+      overflow:hidden;
+      text-overflow:clip;
+      padding-left:0;
+      padding-right:0;
+    }
+    .eq-console.is-full .eq-console-value{
+      width:100%;font-size:clamp(5px,.58vw,8px);min-height:10px;
+      letter-spacing:-.06em;white-space:nowrap
+    }
+    .eq-console.is-full .eq-console-track{
+      width:100%;height:clamp(68px,8.6vw,104px);min-height:62px;
+      flex:1 1 auto;gap:0;overflow:visible
+    }
+    /* Preserve the live spectrum meter and original silver vertical slider skin. */
+    .eq-console.is-full .eq-console-spectrum-meter{
+      display:flex;left:50%;top:50%;width:clamp(2px,.22vw,4px);
+      height:calc(100% - 6px);max-height:100%;transform:translate(-50%,-50%);
+      gap:1px;flex:0 0 auto
+    }
+    .eq-console.is-full .eq-console-spectrum-segment{width:100%;min-height:1px}
+    .eq-console.is-full input[type="range"].eq-console-slider{
+      width:100%;height:100%;min-width:0;max-width:14px;min-height:62px;flex:1 1 auto
+    }
+    .eq-console.is-full .eq-console-slider::-webkit-slider-runnable-track{
+      width:3px;height:100%
+    }
+    /* Center the 12px thumb by its own half-width (12 / 2 = 6px). */
+    .eq-console.is-full input[type="range"].eq-console-slider::-webkit-slider-thumb{
+      width:12px;height:8px;margin-left:0;transform:translateX(-6px)
+    }
+    .eq-console.is-full input[type="range"].eq-console-slider::-moz-range-thumb{
+      width:12px;height:8px;transform:translateX(-6px)
+    }
+    .eq-console.is-full .eq-console-zero{width:100%}
+    .eq-console.is-full .eq-console-freq{
+      width:100%;font-size:clamp(5px,.56vw,8px);min-height:10px;
+      letter-spacing:-.06em;white-space:nowrap
+    }
+    @media (orientation:landscape) and (max-height:600px){
+      .eq-console.is-full .eq-console-row{padding:3px;gap:2px}
+      .eq-console.is-full .eq-console-channel{flex-basis:clamp(24px,2.8vw,32px)}
+      .eq-console.is-full .eq-console-band{min-height:118px;padding:2px 0}
+      .eq-console.is-full .eq-console-track{height:clamp(62px,9vh,88px);min-height:56px}
+      .eq-console.is-full input[type="range"].eq-console-slider{min-height:56px}
+      .eq-console.is-full .eq-console-value,.eq-console.is-full .eq-console-freq{font-size:clamp(4px,.5vw,7px)}
+    }
+    @media (max-width:520px) and (orientation:portrait){
+      .eq-console.is-full .eq-console-row{gap:1px;padding:2px}
+      .eq-console.is-full .eq-console-channel{flex-basis:22px}
+      .eq-console.is-full .eq-console-bank{gap:0}
+      .eq-console.is-full .eq-console-value,.eq-console.is-full .eq-console-freq{font-size:4px;letter-spacing:-.08em}
+      .eq-console.is-full .eq-console-band{min-height:112px}
+      .eq-console.is-full .eq-console-track{height:clamp(60px,9vw,78px);min-height:56px}
+      .eq-console.is-full input[type="range"].eq-console-slider{min-height:56px}
+      /* Keep the live beat-reactive spectrum visible in portrait FULL EQ. */
+    }
+
+    
+    /* Hardware-style EQ meter: a single uninterrupted vertical gradient bar. */
+    .eq-console .eq-console-spectrum-meter,
+    .eq-console.is-full .eq-console-spectrum-meter{
+      display:block!important;
+      position:absolute;
+      z-index:1;
+      left:50%;top:50%;
+      width:5px!important;
+      height:calc(100% - 8px)!important;
+      max-height:none!important;
+      min-height:0!important;
+      flex:none!important;
+      gap:0!important;
+      overflow:hidden;
+      transform:translate(-50%,-50%);
+      transform-origin:center;
+      pointer-events:none;
+      background:linear-gradient(to top,
+        #347bff 0%,#19bfff 18%,#20e2cf 36%,#65e66d 54%,
+        #d5ed4b 70%,#ffd044 84%,#ff853c 93%,#ff4d70 100%);
+      border:0;
+      border-radius:2px;
+      clip-path:inset(100% 0 0 0);
+      -webkit-clip-path:inset(100% 0 0 0);
+      box-shadow:none;
+    }
+    .eq-console.is-full .eq-console-spectrum-meter{width:clamp(2px,.22vw,4px)!important}
+    .eq-console .eq-console-spectrum-meter.is-active{filter:drop-shadow(0 0 3px rgba(68,220,205,.5))}
+    .eq-console .eq-console-spectrum-meter .eq-console-spectrum-segment{display:none!important}
+
+
+/* Thanadon Eq Pro — visual refresh: Instrument EQ + EQ Light only */
+.instrument-eq-card{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:18px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 34%,var(--border-subtle));
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent-primary) 15%,transparent),transparent 43%),
+    radial-gradient(ellipse at 0% 100%,rgba(34,211,238,.07),transparent 42%),
+    linear-gradient(145deg,color-mix(in srgb,var(--bg-elevated) 94%,var(--accent-primary) 6%),var(--bg-card));
+  box-shadow:0 16px 38px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.instrument-eq-card:before{
+  content:"";
+  position:absolute;z-index:-1;top:0;left:18px;right:18px;height:2px;
+  border-radius:0 0 99px 99px;
+  background:linear-gradient(90deg,transparent,var(--accent-primary),var(--accent-secondary),transparent);
+  opacity:.9;
+}
+.instrument-eq-card .section-head{align-items:flex-start;margin-bottom:16px}
+.instrument-eq-card .section-title{
+  font-size:.94rem;letter-spacing:.075em;font-weight:900;
+  background:linear-gradient(90deg,var(--text-primary),color-mix(in srgb,var(--accent-highlight) 75%,var(--text-primary)));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.instrument-eq-card .section-note{max-width:34em;line-height:1.55;margin-top:5px}
+.instrument-eq-card .peq-active{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 11px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 42%,transparent);
+  border-radius:999px;background:color-mix(in srgb,var(--accent-primary) 10%,transparent);
+  color:var(--text-primary);font-size:.72rem;font-weight:800;white-space:nowrap;
+}
+.instrument-eq-card .peq-active input{accent-color:var(--accent-primary);width:16px;height:16px;margin:0}
+.instrument-mode-tools{
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;gap:9px 12px;margin:0 0 13px;padding:12px;
+  border:1px solid var(--border-subtle);border-radius:15px;
+  background:color-mix(in srgb,var(--bg-base) 48%,transparent);
+}
+.instrument-mode-tools label{font-size:.76rem;letter-spacing:.02em}
+.instrument-mode-tools select{
+  grid-column:2;min-height:43px;padding:0 38px 0 12px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 35%,var(--border-subtle));
+  border-radius:11px;background:var(--bg-elevated);color:var(--text-primary);
+  font:700 .84rem inherit;outline:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+.instrument-mode-tools select:focus{
+  border-color:var(--accent-primary);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-primary) 15%,transparent);
+}
+.instrument-reset-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.instrument-reset-actions .mini-btn{
+  min-height:36px;padding:7px 11px;border-radius:10px;
+  font-size:.7rem;font-weight:800;letter-spacing:.01em;
+}
+.instrument-reset-actions .mini-btn.accent{
+  background:linear-gradient(120deg,var(--accent-primary),var(--accent-secondary));
+  border-color:transparent;color:#10131a;
+}
+.instrument-eq-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+.instrument-filter{
+  position:relative;overflow:hidden;padding:14px 14px 13px;
+  border:1px solid color-mix(in srgb,var(--accent-primary) 25%,var(--border-subtle));
+  border-radius:15px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary) 8%,var(--bg-elevated)),color-mix(in srgb,var(--bg-base) 88%,transparent));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055);
+}
+.instrument-filter:before{
+  content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;
+  border-radius:0 6px 6px 0;background:linear-gradient(180deg,var(--accent-primary),var(--accent-secondary));
+  opacity:.9;
+}
+.instrument-filter-head{padding-left:5px}
+.instrument-filter-head strong{font-size:.92rem;font-weight:850;letter-spacing:.01em}
+.instrument-filter-head output{
+  min-width:72px;padding:6px 9px;border-radius:9px;text-align:center;
+  background:color-mix(in srgb,var(--accent-primary) 13%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent-primary) 25%,transparent);
+  color:var(--accent-highlight);font-size:.8rem;font-weight:900;
+}
+.instrument-profile-description{margin:0 0 2px 5px;color:var(--text-secondary);font-size:.75rem;line-height:1.55}
+.instrument-control{gap:8px;padding:10px 11px 8px;margin-top:2px;border-radius:11px;background:rgba(255,255,255,.035)}
+.instrument-control-line{font-size:.75rem;font-weight:750}
+.instrument-control output{font-size:.82rem}
+.instrument-control input[type="range"]{accent-color:var(--accent-primary);height:24px;cursor:pointer}
+.instrument-eq-card .peq-footnote{
+  margin-top:10px;padding:8px 10px;border-radius:10px;
+  background:rgba(255,255,255,.025);line-height:1.55;
+}
+.instrument-eq-card #instrumentEqStatus{
+  border:1px solid color-mix(in srgb,var(--accent-primary) 24%,transparent);
+  color:var(--accent-highlight);font-weight:750;
+}
+body[data-mode="light"] .instrument-eq-card{
+  background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent-primary) 12%,transparent),transparent 44%),linear-gradient(145deg,#fff,#f3f7fb);
+  box-shadow:0 12px 30px rgba(25,45,70,.09),inset 0 1px 0 #fff;
+}
+body[data-mode="light"] .instrument-mode-tools{background:rgba(15,23,42,.035)}
+body[data-mode="light"] .instrument-filter{background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary) 7%,white),#f8fafc)}
+body[data-mode="light"] .instrument-control{background:rgba(15,23,42,.035)}
+body[data-mode="light"] .instrument-eq-card .peq-footnote{background:rgba(15,23,42,.035)}
+
+/* EQ Light: polished visualizer surface and premium mixer-console finish */
+#musicVisualizerCard{
+  position:relative;overflow:hidden;
+  border-color:color-mix(in srgb,var(--accent-highlight) 25%,var(--border-subtle));
+  background:
+    radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 10%,transparent),transparent 62%),
+    var(--bg-card);
+}
+#musicVisualizerCard .section-title{font-weight:850;letter-spacing:.015em}
+#musicVisualizerCard .music-spectrum-box{
+  position:relative;overflow:hidden;min-height:150px;
+  border:1px solid color-mix(in srgb,var(--accent-highlight) 24%,var(--border-subtle));
+  border-radius:16px;
+  background:
+    radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 19%,transparent),transparent 68%),
+    linear-gradient(180deg,#080e18,#101b2a 100%);
+  box-shadow:inset 0 0 32px rgba(0,0,0,.3),0 10px 25px rgba(0,0,0,.12);
+}
+#musicVisualizerCard .music-spectrum-box:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 23px,rgba(150,190,215,.055) 24px);
+}
+#musicVisualizerCard .music-spectrum-labels{
+  padding:7px 5px 0;color:var(--text-secondary);font-size:.64rem;font-weight:700;
+  letter-spacing:.015em;
+}
+#musicVisualizerCard .spectrum-tools-clean{
+  gap:10px;margin-top:13px;padding:12px;
+  border:1px solid var(--border-subtle);border-radius:15px;
+  background:color-mix(in srgb,var(--bg-base) 42%,transparent);
+}
+#musicVisualizerCard .spectrum-meter-mode-control{
+  gap:8px;font-size:.75rem;font-weight:800;color:var(--text-primary);
+}
+#musicVisualizerCard .spectrum-meter-mode-control select{
+  min-height:39px;max-width:none;padding:7px 34px 7px 11px;
+  border-radius:11px;border-color:color-mix(in srgb,var(--accent-primary) 35%,var(--border-subtle));
+  background:var(--bg-elevated);font-size:.76rem;font-weight:750;
+}
+#musicVisualizerCard #spectrumVisibilityBtn{
+  min-height:38px;border-radius:10px;padding:8px 12px;font-size:.72rem;font-weight:800;
+}
+#musicVisualizerCard .spectrum-sensitivity-control{
+  padding:10px 12px;border-radius:12px;
+  border:1px solid var(--border-subtle);
+  background:rgba(255,255,255,.035);
+}
+#musicVisualizerCard .spectrum-sensitivity-heading{font-size:.74rem;font-weight:750}
+#musicVisualizerCard .spectrum-sensitivity-heading strong{font-size:.9rem}
+#musicVisualizerCard .spectrum-horizontal-slider::-webkit-slider-runnable-track{
+  box-shadow:0 0 12px color-mix(in srgb,var(--accent-primary) 22%,transparent);
+}
+#musicVisualizerCard .music-actions button{
+  min-height:36px;border-radius:10px;font-weight:800;font-size:.7rem;
+}
+.eq-console{
+  position:relative;gap:10px;padding:10px;
+  border:1px solid rgba(105,175,195,.26);
+  border-radius:17px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(53,151,174,.12),transparent 55%),
+    linear-gradient(155deg,#111e2b,#09111b 75%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 12px 28px rgba(0,0,0,.2);
+}
+.eq-console-toolbar{padding:2px 2px 7px;border-bottom:1px solid rgba(135,180,200,.13)}
+.eq-console-title{font-size:.74rem;letter-spacing:.065em;font-weight:900;color:#e7f5fa}
+.eq-console-live{width:8px;height:8px;box-shadow:0 0 10px #36e4bb,0 0 18px rgba(54,228,187,.32)}
+.eq-console-link{padding:5px 8px;border-radius:999px;border:1px solid rgba(75,218,190,.24);background:rgba(44,190,160,.09);font-size:.59rem;font-weight:850;letter-spacing:.04em}
+.eq-console-mode-toggle{
+  min-height:31px;padding:6px 11px;border-radius:9px;
+  border:1px solid rgba(85,215,190,.42);
+  background:linear-gradient(135deg,rgba(30,103,104,.52),rgba(28,48,68,.75));
+  color:#a0f2df;font-size:.64rem;font-weight:900;letter-spacing:.04em;
+}
+.eq-console-row{
+  padding:6px;gap:5px;border-radius:12px;
+  border-color:rgba(135,180,200,.17);
+  background:linear-gradient(180deg,rgba(24,41,56,.84),rgba(11,22,33,.9));
+}
+.eq-console-channel{
+  border-radius:10px;border-color:rgba(115,190,195,.25);
+  background:linear-gradient(160deg,#294556,#142634 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.eq-console-channel strong{color:#70ead4;text-shadow:0 0 12px rgba(75,225,195,.22)}
+.eq-console-channel-right strong{color:#ffc08d;text-shadow:0 0 12px rgba(255,160,105,.18)}
+.eq-console-band{
+  border-radius:8px;border-color:rgba(130,180,200,.15);
+  background:linear-gradient(180deg,rgba(36,57,72,.92),rgba(12,23,34,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+}
+.eq-console-value{color:#9cebdc;font-weight:900}
+.eq-console-freq{color:#c6d8e2;font-weight:800}
+.eq-console-zero{background:linear-gradient(90deg,transparent,rgba(255,210,120,.75),transparent);height:1px}
+.eq-console-slider::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#fff,#b6d0d9 48%,#536d7c);
+  border-color:#d3e6ec;box-shadow:0 1px 5px rgba(0,0,0,.65),0 0 7px rgba(102,222,206,.12);
+}
+body[data-mode="light"] #musicVisualizerCard{
+  background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 8%,transparent),transparent 65%),linear-gradient(145deg,#fff,#f2f6fa);
+}
+body[data-mode="light"] #musicVisualizerCard .music-spectrum-box{
+  background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--accent-primary) 13%,transparent),transparent 68%),linear-gradient(180deg,#f8fbff,#e6eef6);
+  border-color:rgba(65,105,130,.2);box-shadow:inset 0 0 24px rgba(35,65,90,.07),0 8px 20px rgba(35,65,90,.07);
+}
+body[data-mode="light"] #musicVisualizerCard .spectrum-tools-clean{background:rgba(15,23,42,.035)}
+body[data-mode="light"] #musicVisualizerCard .spectrum-sensitivity-control{background:rgba(255,255,255,.72)}
+body[data-mode="light"] .eq-console{
+  background:radial-gradient(ellipse at 50% 0%,rgba(65,155,165,.09),transparent 58%),linear-gradient(155deg,#f8fbfd,#e7eef4);
+  border-color:rgba(65,105,130,.24);box-shadow:0 10px 24px rgba(35,65,90,.09),inset 0 1px 0 #fff;
+}
+body[data-mode="light"] .eq-console-title{color:#20394a}
+body[data-mode="light"] .eq-console-row{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(235,243,248,.95));border-color:rgba(65,105,130,.17)}
+body[data-mode="light"] .eq-console-channel{background:linear-gradient(160deg,#e4f0f4,#cbdde6);color:#233d4c}
+body[data-mode="light"] .eq-console-band{background:linear-gradient(180deg,#fff,#eaf1f6);border-color:rgba(65,105,130,.18)}
+body[data-mode="light"] .eq-console-value{color:#167c70}
+body[data-mode="light"] .eq-console-freq{color:#40596a}
+@media(min-width:560px){
+  .instrument-eq-grid{grid-template-columns:minmax(0,1fr)}
+  .instrument-filter{padding:16px 18px}
+}
+@media(max-width:520px){
+  .instrument-eq-card{padding:14px}
+  .instrument-eq-card .section-head{gap:10px}
+  .instrument-mode-tools{grid-template-columns:1fr;gap:7px;padding:10px}
+  .instrument-mode-tools select{grid-column:1;grid-row:auto}
+  .instrument-reset-actions{grid-column:1;display:grid;grid-template-columns:1fr 1fr}
+  .instrument-reset-actions .mini-btn{padding:7px 6px;font-size:.64rem}
+  #musicVisualizerCard .spectrum-tools-clean{padding:10px}
+  #musicVisualizerCard .spectrum-meter-mode-control{width:100%;justify-content:space-between}
+  #musicVisualizerCard .spectrum-meter-mode-control select{flex:1;min-width:0}
+  #musicVisualizerCard #spectrumVisibilityBtn{align-self:flex-start}
+  .eq-console{padding:7px;border-radius:14px}
+  .eq-console-toolbar{gap:5px}
+  .eq-console-title{font-size:.64rem}
+  .eq-console-link{font-size:.54rem;padding:4px 6px}
+}
+    
+    /* Rounded glass tubes remain visible even when playback is idle. */
+    .eq-console .eq-console-track{
+      position:relative;
+      isolation:isolate;
+    }
+    .eq-console .eq-console-spectrum-tube{
+      display:block!important;
+      position:absolute;
+      z-index:0;
+      left:50%;
+      top:50%;
+      width:9px;
+      height:calc(100% - 8px);
+      transform:translate(-50%,-50%);
+      border:1px solid rgba(170,220,244,.38);
+      border-radius:999px;
+      overflow:hidden;
+      pointer-events:none;
+      background:linear-gradient(90deg,
+        rgba(150,205,232,.16) 0%,
+        rgba(225,247,255,.055) 28%,
+        rgba(110,175,208,.075) 72%,
+        rgba(205,239,252,.13) 100%);
+      box-shadow:
+        inset 1px 0 2px rgba(220,248,255,.20),
+        inset -1px 0 2px rgba(90,160,195,.16),
+        0 0 4px rgba(105,205,235,.12);
+    }
+    .eq-console .eq-console-spectrum-tube::before{
+      content:"";
+      position:absolute;
+      left:1px;
+      top:5px;
+      bottom:5px;
+      width:1px;
+      border-radius:99px;
+      background:linear-gradient(180deg,
+        rgba(255,255,255,.56),rgba(190,235,250,.10) 45%,rgba(255,255,255,.32));
+      opacity:.72;
+    }
+    .eq-console .eq-console-spectrum-tube::after{
+      content:"";
+      position:absolute;
+      left:2px;
+      right:2px;
+      top:2px;
+      height:15%;
+      min-height:5px;
+      border-radius:99px;
+      background:linear-gradient(180deg,rgba(255,255,255,.19),transparent);
+      pointer-events:none;
+    }
+    .eq-console .eq-console-spectrum-meter,
+    .eq-console.is-full .eq-console-spectrum-meter{
+      z-index:1;
+      top:2px;
+      bottom:2px;
+      left:50%;
+      width:4px!important;
+      height:auto!important;
+      transform:translateX(-50%);
+      border-radius:999px;
+      overflow:hidden;
+      clip-path:inset(100% 0 0 0);
+      -webkit-clip-path:inset(100% 0 0 0);
+    }
+    .eq-console.is-full .eq-console-spectrum-tube{width:7px}
+    .eq-console.is-full .eq-console-spectrum-meter{width:3px!important}
+    .eq-console .eq-console-spectrum-meter.is-active{
+      filter:drop-shadow(0 0 3px rgba(68,220,235,.58));
+    }
+
+
+</style>
+
+
+
+</head>
+<body data-theme="flame">
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="glass-card topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <rect x="3" y="11" width="3.5" height="11" rx="1.75" fill="var(--accent-primary)"/>
+            <rect x="8.2" y="7" width="3.5" height="15" rx="1.75" fill="var(--accent-secondary)"/>
+            <rect x="13.4" y="4" width="3.5" height="18" rx="1.75" fill="var(--accent-highlight)"/>
+            <rect x="18.6" y="9" width="3.5" height="13" rx="1.75" fill="var(--accent-secondary)"/>
+            <rect x="23.8" y="6" width="3.5" height="16" rx="1.75" fill="var(--accent-primary)"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Thanadon Eq Pro</div>
+          <div class="brand-sub" id="sessionStatusText">Thanadon DSP • EQ ใช้กับเสียงทดสอบภายในแอป</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="pill-badge">
+          <span class="dot-live" id="engineDot"></span>
+          <span id="engineModeLabel">In-app DSP Ready</span>
+        </div>
+        <button class="power-btn" id="powerToggleBtn" type="button">ปิดใช้งาน EQ</button>
+      </div>
+    </header>
+
+    <!-- Now Playing: Android media session metadata -->
+    <section class="glass-card" id="nowPlayingCard">
+      <div class="section-head">
+        <div>
+          <div class="section-title">NOW PLAYING • กำลังเล่น</div>
+          <div class="section-note" id="nowPlayingStatus">รอข้อมูลเพลงจาก Android</div>
+        </div>
+        <span class="now-playing-state" id="nowPlayingState">พร้อมใช้งาน</span>
+      </div>
+      <div class="now-playing-row">
+        <div class="now-playing-art" aria-label="ภาพปกเพลงหรือคลิป"><img id="nowPlayingArtwork" alt="ภาพปกเพลงหรือคลิป" hidden /><span class="now-playing-art-fallback" id="nowPlayingArtworkFallback" aria-hidden="true">♫</span></div>
+        <div class="now-playing-meta">
+          <div class="now-playing-title" id="nowPlayingTitle">ยังไม่มีข้อมูลเพลง</div>
+          <div class="now-playing-sub" id="nowPlayingArtist">ศิลปิน: —</div>
+          <div class="now-playing-sub" id="nowPlayingAlbum">อัลบั้ม: —</div>
+          <div class="now-playing-sub" id="nowPlayingApp">แอป: —</div>
+          <div class="now-playing-sub" id="nowPlayingPackage">Package: —</div>
+        </div>
+      </div>
+      <div class="now-playing-transport" id="nowPlayingTransport" aria-label="ควบคุมการเล่นสื่อ">
+        <button class="mini-btn" id="nowPlayingPrevBtn" type="button" aria-label="เพลงก่อนหน้า" title="เพลงก่อนหน้า">⏮</button>
+        <button class="mini-btn" id="nowPlayingPlayPauseBtn" type="button" aria-label="เล่นหรือหยุดชั่วคราว" title="เล่น / หยุดชั่วคราว" style="background:rgba(255,255,255,.075)!important;background-image:none!important;border:1px solid rgba(255,255,255,.16)!important;color:#fff!important;box-shadow:none!important;filter:none!important;appearance:none;-webkit-appearance:none;">▶</button>
+        <button class="mini-btn" id="nowPlayingNextBtn" type="button" aria-label="เพลงถัดไป" title="เพลงถัดไป">⏭</button>
+      </div>
+      <div class="now-playing-controls">
+        <div class="now-playing-display-toggle">
+          <label class="toggle-switch" aria-label="เปิดหรือปิดการแสดงข้อมูลเพลง">
+            <input type="checkbox" id="nowPlayingToggle" checked />
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="section-note">แสดงข้อมูลเพลง</span>
+        </div>
+        <button class="mini-btn accent" id="nowPlayingPermissionBtn" type="button">อนุญาตอ่านข้อมูลเพลง</button>
+      </div>
+    </section>
+    <nav class="page-nav glass-card" aria-label="หน้าฟังก์ชัน">
+      <button class="page-tab active" type="button" data-page-target="0" aria-current="page"><span>🎚️</span> EQ หลัก</button>
+      <button class="page-tab" type="button" data-page-target="1"><span>🎧</span> เครื่องมือเสียง</button>
+      <button class="page-tab" type="button" data-page-target="2"><span>🎨</span> ธีมและตั้งค่า</button>
+    </nav>
+    <div class="page-hint" id="pageHint">ปัดซ้ายหรือขวาเพื่อเปลี่ยนหน้า</div>
+    <div class="page-viewport" id="pageViewport">
+  
+
+
+    <div class="app-page active" data-page="0">
+    <section class="glass-card instrument-eq-card" id="instrumentEqCard">
+      <div class="section-head">
+        <div><div class="section-title">INSTRUMENT EQ MODE</div><div class="section-note">ปรับ Gain ของโปรไฟล์เครื่องดนตรีที่เลือก • แยกจาก Parametric EQ</div></div>
+        <label class="peq-active"><input id="instrumentEqEnabled" type="checkbox"> Active</label>
+      </div>
+      <div class="instrument-mode-tools">
+        <label for="instrumentEqSelect">เลือกเครื่องดนตรี</label>
+        <select id="instrumentEqSelect" aria-label="เลือกเครื่องดนตรี"></select>
+        <div class="instrument-reset-actions">
+          <button class="mini-btn" id="instrumentEqReset" type="button">รีเซ็ตเครื่องดนตรีนี้</button>
+          <button class="mini-btn accent" id="instrumentEqResetAll" type="button">รีเซ็ตเครื่องดนตรีทุกชนิด</button>
+        </div>
+      </div>
+      <div class="instrument-eq-grid" id="instrumentEqControls"></div>
+      <div class="peq-footnote" id="instrumentEqStatus">Instrument EQ ปิด • ค่าที่ตั้งไว้ยังถูกเก็บ</div>
+      <div class="peq-footnote">ปรับ Gain ได้เพียงค่าเดียวต่อเครื่องดนตรี โดยใช้โค้งโทนเสียงที่ตั้งไว้ภายใน • ย่านเสียงอาจทับซ้อนกับเครื่องดนตรีอื่น</div>
+    </section>
+    <!-- Band Mode & Presets -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">โหมดแบนด์ความถี่</div>
+        <div class="seg-group" role="tablist" aria-label="เลือกจำนวนแบนด์ EQ">
+          <button class="seg-btn active" data-bands="31" type="button">31 แบนด์</button>
+          <button class="seg-btn" data-bands="15" type="button">15 แบนด์</button>
+          <button class="seg-btn" data-bands="10" type="button">10 แบนด์</button>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-bottom: 8px;">
+        <div class="section-title">พรีเซ็ตแนวเพลง (13 แนว)</div>
+        <div class="section-note" id="activePresetLabel">พรีเซ็ตปัจจุบัน: Flat</div>
+      </div>
+
+      <div class="preset-grid" id="presetGrid"></div>
+      <div class="action-row" style="margin-top:10px;"><button class="mini-btn accent" id="autoEqBtn" type="button">AUTO-EQ • ปรับ EQ อัตโนมัติให้สมดุลที่สุด</button><span class="section-note" id="autoEqStatus" role="status">ปรับกราฟ EQ 31 แบนด์อัตโนมัติ โดยไม่ต้องใช้ไมโครโฟน</span></div>
+
+      <div class="action-row">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="mini-btn accent" id="saveCustomBtn" type="button">บันทึกค่ากำหนดเอง</button>
+          <button class="mini-btn" id="resetEqBtn" type="button">รีเซ็ตทุกแบนด์ (0 dB)</button>
+        </div>
+        <div class="status-toast" id="statusToast"></div>
+      </div>
+    </section>
+
+    <!-- EQ Sliders -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">ปรับ EQ ตามย่านความถี่</div>
+        <div class="section-note">ปรับระดับเสียงแต่ละย่านได้โดยตรง</div>
+      </div>
+      <div class="bands-scroll" id="bandsContainer"></div>
+    </section>
+
+
+
+    <section class="glass-card" id="parametricEqCard">
+      <div class="section-head">
+        <div><div class="section-title">Professional Parametric EQ • 10 Bands</div><div class="section-note">ปรับ Frequency แบบ Log, Q และ Gain แยก 10 แบนด์ พร้อมกราฟ RBJ</div></div>
+        <span class="peq-active" id="peqActiveLabel">เปิดใช้งาน</span>
+      </div>
+      <div class="peq-layout">
+        <div class="peq-graph-wrap">
+          <canvas id="peqGraph" aria-label="กราฟ Parametric EQ 20 Hz ถึง 20 kHz"></canvas>
+        </div>
+        <div class="peq-side">
+          <div class="peq-topline"><strong>PARAMETRIC BANDS</strong><label class="peq-active"><input id="peqEnabled" type="checkbox" checked> Active</label></div>
+          <div class="peq-control peq-count-control"><label for="peqBandCount" data-i18n="จำนวน PARAMETRIC BANDS">จำนวน PARAMETRIC BANDS</label><output id="peqBandCountValue">10 / 10</output><select id="peqBandCount" aria-label="จำนวน PARAMETRIC BANDS"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div>
+          <div class="peq-band-buttons" id="peqBandButtons"></div>
+          <div class="peq-control"><label for="peqType">Filter Type</label><output>TYPE</output><select id="peqType"><option>Bell</option><option>Low Shelf</option><option>High Shelf</option></select></div>
+          <div class="peq-control"><label for="peqFreq">Frequency</label><output id="peqFreqValue">87.7 Hz</output><input id="peqFreq" type="range" min="0" max="1000" step="1" value="214"></div>
+          <div class="peq-control"><label for="peqQ">Q / Bandwidth</label><output id="peqQValue">1.00</output><input id="peqQ" type="range" min="0.3" max="10" step="0.05" value="1"></div>
+          <div class="peq-control"><label for="peqGain">Gain</label><output id="peqGainValue">0.0 dB</output><input id="peqGain" type="range" min="-15" max="15" step="0.1" value="0"></div>
+          <button class="mini-btn" id="peqReset" type="button">รีเซ็ตแบนด์นี้</button>
+          <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP จะสุ่มเส้นโค้ง RBJ ลง EQ 31 จุดของเครื่อง</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real device playback visualizer -->
+    <section class="glass-card" id="musicVisualizerCard">
+      <div class="section-head">
+        <div>
+          <div class="section-title">คลื่นเสียงเพลงแบบเรียลไทม์</div>
+          <div class="section-note">วิเคราะห์เสียงดิจิทัลจากแอปที่อนุญาตให้แชร์เสียงภายในเครื่อง</div>
+        </div>
+        <div class="music-status"><span class="music-status-dot" id="musicStatusDot"></span><span id="musicStatusText">ยังไม่ได้เริ่มจับเสียง</span></div>
+      </div>
+      <div id="musicSpectrumVisual">
+        <div class="music-spectrum-box"><canvas id="musicSpectrumCanvas" role="img" aria-label="กราฟสเปกตรัมเสียงเพลงแบบเรียลไทม์"></canvas></div>
+        <div class="music-spectrum-labels"><span>20 Hz</span><span>100 Hz</span><span>500 Hz</span><span>1 kHz</span><span>5 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
+      </div>
+      <div class="spectrum-tools spectrum-tools-clean">
+        <label class="spectrum-meter-mode-control" for="spectrumMeterMode">โหมดไฟ EQ
+          <select id="spectrumMeterMode" aria-label="โหมดไฟแสดงย่านเสียง">
+            <option value="all">ตามทุกย่านเสียง</option>
+            <option value="bass">เบสเท่านั้น</option>
+          </select>
+        </label>
+        <button class="mini-btn" id="spectrumVisibilityBtn" type="button" aria-pressed="true">ซ่อนคลื่นเสียง</button>
+        <div class="spectrum-sensitivity-control">
+          <div class="spectrum-sensitivity-heading">
+            <span>ความไวคลื่นเสียง</span>
+            <strong id="spectrumSensitivityValue">1.8×</strong>
+          </div>
+          <input class="spectrum-horizontal-slider" id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความไวคลื่นเสียง">
+        </div>
+      </div>
+      <div class="action-row">
+        <div class="section-note" id="musicCaptureHint">กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ</div>
+        <div class="music-actions">
+          <button class="mini-btn accent" id="startMusicCaptureBtn" type="button" aria-label="อนุญาตจับเสียง" title="กดเพื่อเปิดหน้าต่างอนุญาตจับเสียงของ Android">อนุญาตจับเสียง</button>
+          <button class="mini-btn" id="stopMusicCaptureBtn" type="button" disabled>หยุดจับเสียง</button>
+        </div>
+      </div>
+    </section>
+
+      </div>
+      <div class="app-page" data-page="1">
+    <!-- Output device, microphone and battery controls remain on their original page -->
+      <div class="audio-output-status" id="audioOutputStatus" role="status" aria-live="polite">
+        <div class="audio-output-icon" id="audioOutputIcon" aria-hidden="true">📱</div>
+        <div class="audio-output-copy">
+          <div class="audio-output-title" id="audioOutputTitle">กำลังตรวจสอบอุปกรณ์เสียง…</div>
+          <div class="audio-output-detail" id="audioOutputDetail">ตรวจสอบลำโพงมือถือ, Bluetooth และอุปกรณ์ภายนอก</div>
+        </div>
+        <span class="audio-output-indicator off" id="audioOutputIndicator" aria-hidden="true"></span>
+      </div>
+      <div class="ctrl-item" id="micMonitorPanel" style="margin-top:12px;">
+        <div class="ctrl-top">
+          <span class="ctrl-name">MIC LEVEL • ปรับเสียงไมโครโฟน</span>
+          <span class="ctrl-val" id="micGainValue">100%</span>
+        </div>
+        <div class="tool-fader-stage">
+          <div class="band-col tool-band-col">
+            <div class="band-val" id="micGainCardValue">100%</div>
+            <div class="v-slider-wrap">
+              <input class="v-slider" id="micGainSlider" type="range" min="0" max="200" step="1" value="100" aria-label="ระดับเสียงไมโครโฟน">
+            </div>
+            <div class="band-freq">MIC</div>
+          </div>
+        </div>
+        <div class="section-note">ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด</div>
+        <div class="music-actions" style="margin-top:10px;">
+          <button class="mini-btn accent" id="startMicMonitorBtn" type="button">เปิดไมโครโฟน</button>
+          <button class="mini-btn" id="stopMicMonitorBtn" type="button" disabled>ปิดไมโครโฟน</button>
+          <span class="section-note" id="micMonitorStatus" role="status">ปิดอยู่</span>
+        </div>
+      </div>
+      <div class="ctrl-item" id="bluetoothBatteryPanel" style="margin-top:10px;">
+        <div class="ctrl-top">
+          <span class="ctrl-name">BLUETOOTH BATTERY • แบตเตอรี่อุปกรณ์</span>
+          <span class="ctrl-val" id="bluetoothBatteryValue">—%</span>
+        </div>
+        <div class="audio-output-title" id="bluetoothBatteryName">กำลังตรวจสอบอุปกรณ์ Bluetooth…</div>
+        <div class="meter-track" style="margin-top:8px;"><div class="meter-fill" id="bluetoothBatteryBar" style="width:0%;"></div></div>
+        <div class="section-note" id="bluetoothBatteryDetail">จะแสดงเปอร์เซ็นต์เมื่ออุปกรณ์รองรับและอนุญาตให้อ่านข้อมูล</div>
+        <div class="section-note" id="bluetoothBatteryExtra" style="margin-top:7px;line-height:1.7;">สถานะการเชื่อมต่อ: กำลังตรวจสอบ<br>แหล่งข้อมูลแบตเตอรี่: กำลังตรวจสอบ<br>แรงดันไฟฟ้า / อุณหภูมิ / สุขภาพแบตเตอรี่: รอข้อมูลจากอุปกรณ์</div>
+        <button class="mini-btn" id="refreshBluetoothBatteryBtn" type="button" style="margin-top:8px;">ตรวจแบตเตอรี่อีกครั้ง</button>
+      </div>
+
+    <!-- Clipping Meter + Tone & Volume -->
+    <div class="grid-2">
+      <!-- Clipping Meter & Tone Boost -->
+      <section class="glass-card">
+        <div class="section-head">
+          <div class="section-title">ตัววัดระดับสัญญาณเสียงทดสอบ (Test Signal Meter)</div>
+          <button class="mini-btn" id="resetPeakBtn" type="button">รีเซ็ต Peak</button>
+        </div>
+
+        <div class="clip-stats">
+          <div class="stat-box">
+            <div class="stat-label">ระดับ Peak</div>
+            <div class="stat-num" id="peakDbVal">-60.0 dB</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">ตัวอย่างใกล้เต็มสเกล (%)</div>
+            <div class="stat-num" id="clipPctVal">0.0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Peak สูงสุด</div>
+            <div class="stat-num" id="maxPeakVal">-60.0 dB</div>
+          </div>
+        </div>
+
+        <div class="meter-track">
+          <div class="meter-fill" id="clipMeterBar"></div>
+        </div>
+
+        <div class="clip-alert" id="clipAlertBox">
+          <span>สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)</span>
+          <span id="clipCountLabel">Clipped: 0</span>
+        </div>
+
+        <div class="section-head" style="margin-top: 16px; margin-bottom: 8px;">
+          <div class="section-title">เพิ่มเสียงหลัก 3 ย่าน</div>
+        </div>
+
+        <div class="ctrl-list">
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียงเบส (Bass Boost)</span>
+              <span class="ctrl-val" id="bassBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="bassBoostSlider" type="range" min="0" max="8" step="0.5" value="0" />
+            <div class="section-note">เบสแน่นและมีแรงปะทะ • จำกัดการเร่งเพื่อช่วยลดเสียงบวม</div>
+          </div>
+
+          <div class="ctrl-item" style="border-color:var(--border-strong);">
+            <div class="ctrl-top">
+              <span class="ctrl-name">โหมดเบสแยก (Bass Character)</span>
+              <span class="ctrl-val" id="bassProfileValue">ปิด</span>
+            </div>
+            <select id="bassProfileSelect" class="h-slider" aria-label="เลือกโหมดเบส" style="height:40px;border-radius:10px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);padding:0 10px;">
+              <option value="off">ปิดโหมดเบส</option>
+              <option value="deep">เบสลึก</option>
+              <option value="soft">เบสนิ่ม</option>
+              <option value="sub">ซับนุ่มลึก (20–120 Hz)</option>
+            </select>
+            <div class="ctrl-top" style="margin-top:10px;">
+              <span class="section-note">ความเข้มของเบส</span>
+              <span class="ctrl-val" id="bassProfileAmountValue">50%</span>
+            </div>
+            <input class="h-slider" id="bassProfileAmount" type="range" min="0" max="100" step="1" value="50" />
+            <div class="section-note" id="bassProfileDescription">เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก</div>
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียงกลาง (Mid Boost)</span>
+              <span class="ctrl-val" id="midBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="midBoostSlider" type="range" min="-4" max="6" step="0.5" value="0" />
+            <div class="section-note">เน้นความชัดของเสียงร้องและเครื่องดนตรี โดยไม่ดันเสียงกลางเกินไป</div>
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียงแหลม (Treble Boost)</span>
+              <span class="ctrl-val" id="trebleBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="trebleBoostSlider" type="range" min="-4" max="6" step="0.5" value="0" />
+            <div class="section-note">เพิ่มรายละเอียดปลายเสียงอย่างนุ่มนวล ลดโอกาสเสียงแหลมบาดหู</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Preamp, Master, Balance, Device Volume, Subwoofer -->
+      <section class="glass-card">
+        <div class="section-title" style="margin-bottom: 12px;">พรีแอมป์ มาสเตอร์ สมดุลเสียง และระดับเสียง</div>
+
+        <div class="ctrl-list">
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">พรีแอมป์ (Preamp)</span>
+              <span class="ctrl-val" id="preampVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="preampSlider" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เกนหลัก (Master Gain)</span>
+              <span class="ctrl-val" id="masterGainVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="masterGainSlider" type="range" min="-12" max="12" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">เพิ่มเสียง Master (Master Boost + Limiter)</span>
+              <span class="ctrl-val" id="masterBoostVal">0.0 dB</span>
+            </div>
+            <input class="h-slider" id="masterBoostSlider" type="range" min="0" max="15" step="0.5" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">สมดุลเสียงซ้าย - ขวา (L / R Balance)</span>
+              <span class="ctrl-val" id="balanceVal">กลาง (0%)</span>
+            </div>
+            <input class="h-slider" id="balanceSlider" type="range" min="-100" max="100" step="2" value="0" />
+          </div>
+
+          <div class="ctrl-item">
+            <div class="ctrl-top">
+              <span class="ctrl-name">ระดับเสียงของอุปกรณ์ (Device Volume)</span>
+              <span class="ctrl-val" id="deviceVolVal">70%</span>
+            </div>
+            <input class="h-slider" id="deviceVolSlider" type="range" min="0" max="100" step="1" value="70" />
+          </div>
+        </div>
+
+        <!-- Subwoofer Crossover -->
+        <div class="ctrl-item" style="margin-top: 12px; border-color: var(--border-strong);">
+          <div class="ctrl-top" style="margin-bottom: 10px;">
+            <div>
+              <div class="ctrl-name">เพิ่มเลเยอร์เสียงต่ำ (Low-pass Blend)</div>
+              <div class="section-note">ปรับเสียงต่ำของสัญญาณทดสอบภายในแอป ไม่ใช่เอาต์พุตซับแยก</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="subToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="tool-fader-row">
+            <div class="band-col tool-band-col">
+              <div class="band-val" id="subCutoffVal">80 Hz</div>
+              <div class="v-slider-wrap">
+                <input class="v-slider" id="subCutoffSlider" type="range" min="40" max="120" step="5" value="80" aria-label="จุดตัดความถี่ซับวูฟเฟอร์">
+              </div>
+              <div class="band-freq">CUTOFF</div>
+            </div>
+            <div class="band-col tool-band-col">
+              <div class="band-val" id="subGainVal">+0.0 dB</div>
+              <div class="v-slider-wrap">
+                <input class="v-slider" id="subGainSlider" type="range" min="0" max="12" step="0.5" value="0" aria-label="ระดับแรงขับซับวูฟเฟอร์">
+              </div>
+              <div class="band-freq">SUB GAIN</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+
+    <!-- Live Adjustment Status -->
+    <section class="glass-card" id="adjustmentStatusCard">
+      <div class="section-head">
+        <div>
+          <div class="section-title">สถานะการปรับเสียง (Live Adjustment Status)</div>
+          <div class="section-note" id="adjustmentStatusMode">กดเพื่อแสดงสถานะ</div>
+        </div>
+        <button class="mini-btn accent" id="toggleAdjustmentStatusBtn" type="button" aria-expanded="false">กดเพื่อแสดงสถานะ</button>
+      </div>
+      <div id="adjustmentStatusContent" hidden>
+        <div class="clip-stats" id="adjustmentSummary"></div>
+        <div class="section-title" style="margin:12px 0 8px;">ค่าความถี่ EQ ทุกย่าน</div>
+        <div id="adjustmentBandStatus" class="ctrl-list"></div>
+        <div class="section-title" style="margin:14px 0 8px;">ค่าปรับเสียงอื่น ๆ</div>
+        <div id="adjustmentControlStatus" class="ctrl-list"></div>
+        <div class="section-note" style="margin-top:10px;">แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น</div>
+      </div>
+    </section>
+
+    <!-- Signal Monitor / Test Generator -->
+    <section class="glass-card test-tone-bar">
+      <div>
+        <strong style="color: var(--text-primary);">ทดสอบสัญญาณ &amp; วัดคลิปปิงในตัว:</strong>
+        มิเตอร์นี้วัดได้เฉพาะเสียงทดสอบที่สร้างภายในหน้าแอป ไม่สามารถอ่านเสียงจาก YouTube, Spotify หรือแอปอื่นได้
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="mini-btn accent" id="testToneBtn" type="button">เริ่มเสียงทดสอบ (60 Hz)</button>
+        <button class="mini-btn" id="refreshSessionBtn" type="button">อัปเดตสถานะแอปที่เล่น</button>
+      </div>
+    </section>
+
+
+
+    <!-- Speaker & Bluetooth acoustic analyzer tools -->
+    <section class="glass-card" id="speakerAnalyzerCard">
+      <div class="section-head">
+        <div class="section-title">Speaker &amp; Headphone Analyzer</div>
+        <div class="section-note">เครื่องมือวิเคราะห์เสียงจากไมโครโฟนมือถือ</div>
+      </div>
+      <div class="section-note" style="margin-bottom:10px;">เปิดไมโครโฟนแล้ววางมือถือห่างลำโพงประมาณ 30–50 ซม. ค่าที่แสดงเป็น dBFS จากไมค์ ไม่ใช่ dB SPL มาตรฐาน และขึ้นกับไมค์/ระยะ/ห้อง</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <button class="mini-btn accent" id="startSpeakerAnalyzerBtn" type="button">เริ่มวิเคราะห์ด้วยไมค์</button>
+        <button class="mini-btn" id="stopSpeakerAnalyzerBtn" type="button" disabled>หยุดวิเคราะห์</button>
+      </div>
+      <div id="speakerAnalyzerStatus" class="section-note" role="status">ปิดไมโครโฟนวิเคราะห์อยู่</div>
+      <div style="height:8px;border-radius:99px;background:rgba(128,128,128,.2);overflow:hidden;margin:10px 0;"><div id="analyzerLevelBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s;"></div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;">
+        <div class="clip-stat"><span>Mic RMS</span><strong id="analyzerRms">— dBFS</strong></div>
+        <div class="clip-stat"><span>Bass 30–250 Hz</span><strong id="analyzerBass">— dBFS</strong></div>
+        <div class="clip-stat"><span>Mid 250 Hz–4 kHz</span><strong id="analyzerMid">— dBFS</strong></div>
+        <div class="clip-stat"><span>Treble 4–16 kHz</span><strong id="analyzerTreble">— dBFS</strong></div>
+      </div>
+    </section>
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">Speaker Test Generator</div>
+        <div class="section-note">สร้างเสียงทดสอบส่งออกไปยังอุปกรณ์ที่เชื่อมต่อ</div>
+      </div>
+      <div class="section-note" style="margin-bottom:10px;">ลดระดับเสียงก่อนเริ่มทุกครั้ง • Sweep ใช้เสียงไซน์ไล่ 35 Hz–16 kHz • การทดสอบซ้าย/ขวาเป็นการฟังยืนยัน ไม่ใช่การวัดแยกช่องด้วยไมค์โมโน</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="mini-btn accent" id="startSweepBtn" type="button">Frequency Sweep 35 Hz–16 kHz</button>
+        <button class="mini-btn" id="testLeftBtn" type="button">ทดสอบซ้าย</button>
+        <button class="mini-btn" id="testRightBtn" type="button">ทดสอบขวา</button>
+        <button class="mini-btn" id="stopAnalyzerToneBtn" type="button" disabled>หยุดเสียง</button>
+      </div>
+      <div id="speakerTestStatus" class="section-note" style="margin-top:10px;" role="status">พร้อมทดสอบ • แนะนำเริ่มระดับเสียงต่ำ</div>
+    </section>
+    <section class="glass-card" id="advancedAudioAnalysis">
+      <div class="section-head">
+        <div class="section-title">Advanced Audio Analysis</div>
+        <div class="section-note">วัดจากเสียงที่ไมโครโฟนรับได้</div>
+      </div>
+      <div class="section-note" style="margin-bottom:10px;">ใช้กับลำโพงภายนอกหรือหูฟังที่เปิดเสียงทดสอบ • ค่าที่ได้เป็นการประเมินสัมพัทธ์ ขึ้นกับไมค์ ระยะ และสภาพห้อง ไม่ใช่ผลแล็บที่สอบเทียบแล้ว</div>
+      <div style="border:1px solid var(--border-subtle);border-radius:14px;padding:12px;margin-bottom:12px;">
+        <div class="section-title" style="margin-bottom:6px;">1. Frequency Response Analyzer</div>
+        <div class="section-note" style="margin-bottom:10px;">ไล่เสียงทีละความถี่และอ่านระดับที่ไมค์รับได้ เพื่อดูย่านที่เด่นหรืออ่อน</div>
+        <button class="mini-btn accent" id="frequencyResponseBtn" type="button">เริ่มวิเคราะห์ Frequency Response</button>        <div id="frequencyResponseStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม</div>
+        <canvas id="frequencyResponseCanvas" width="900" height="300" aria-label="กราฟ Frequency Response" style="display:block;width:100%;height:180px;margin-top:8px;border-radius:10px;background:rgba(0,0,0,.16);"></canvas>
+        <div id="frequencyResponseSummary" class="section-note" style="margin-top:8px;">ยังไม่มีผลการวิเคราะห์</div>
+      </div>
+      <div style="border:1px solid var(--border-subtle);border-radius:14px;padding:12px;">
+        <div class="section-title" style="margin-bottom:6px;">2. THD Analyzer • ประเมินความเพี้ยน</div>
+        <div class="section-note" style="margin-bottom:10px;">เล่นโทน 1 kHz แล้ววิเคราะห์ฮาร์มอนิกอันดับ 2–5 ที่ไมค์รับได้</div>
+        <button class="mini-btn accent" id="thdAnalyzerBtn" type="button">เริ่มวัด THD โดยประมาณ</button>
+        <div id="thdAnalyzerStatus" class="section-note" role="status" style="margin-top:9px;">พร้อมวัด • ลดเสียงก่อนเริ่ม</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px;">
+          <div class="clip-stat"><span>Estimated THD</span><strong id="thdPercent">— %</strong></div>
+          <div class="clip-stat"><span>Fundamental 1 kHz</span><strong id="thdFundamental">— dBFS</strong></div>
+        </div>
+        <div class="section-note" id="thdDetail" style="margin-top:8px;">ผลเป็นค่าประเมินจากไมค์ ไม่ใช่ค่า THD มาตรฐานของอุปกรณ์</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button class="mini-btn" id="stopAdvancedAnalysisBtn" type="button" disabled>หยุดการวิเคราะห์</button>
+      </div>
+    </section>
+      </div>
+      <div class="app-page" data-page="2">
+    <section class="glass-card" id="languageSettingsCard">
+      <div class="section-head">
+        <div class="section-title" data-i18n="languageTitle">ภาษาแอป</div>
+        <div class="section-note" data-i18n="languageHint">เลือกภาษาที่ต้องการใช้ในทุกหน้าของแอป</div>
+      </div>
+      <select id="appLanguageSelect" aria-label="เลือกภาษาแอป" style="width:100%;min-height:44px;border-radius:12px;padding:8px 12px;background:var(--bg-elevated);color:var(--text-primary);border:1px solid var(--border-subtle);">
+        <option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option>
+      </select>
+    </section>
+
+    <!-- Theme Selector (collapsed by default) -->
+    <section class="glass-card">
+      <div class="section-head" style="margin-bottom: 10px;">
+        <div class="section-title">เลือกสีธีม</div>
+        <div class="topbar-controls">
+          <div class="seg-group" role="group" aria-label="โหมดหน้าจอ"><button class="seg-btn active" id="darkModeBtn" type="button">มืด</button><button class="seg-btn" id="lightModeBtn" type="button">สว่าง</button></div>
+          <div class="seg-group" role="group" aria-label="รูปแบบพื้นผิว"><button class="seg-btn active" id="normalSurfaceBtn" type="button">ปกติ</button><button class="seg-btn" id="liquidSurfaceBtn" type="button">กระจกใส</button></div>
+          <div class="section-note" id="activeThemeLabel">ธีม: Thanadon Flame</div>
+          <button class="mini-btn accent" id="toggleThemeStripBtn" type="button" aria-expanded="false" aria-controls="themeStrip">แสดงสีธีม</button>
+        </div>
+      </div>
+      <div class="theme-strip" id="themeStrip" hidden></div>
+    </section>
+
+
+    <!-- Beat-synced running light modes -->
+    <section class="glass-card">
+      <div class="section-head">
+        <div class="section-title">โหมดสีพิเศษ • ไฟวิ่งตามจังหวะเพลง</div>
+        <div class="section-note">แสงตอบสนองตามเสียงเพลงแบบเรียลไทม์</div>
+      </div>
+      <div class="theme-strip special-mode-strip" id="specialModeStrip">
+        <button class="theme-btn" type="button" data-special-mode="flow"><span class="theme-swatch" style="background:linear-gradient(90deg,#ff3b7a,#ffcc45,#48f5c5,#36a8ff,#a56bff)"></span><span>Rainbow Flow • ไฟวิ่งไล่สี</span></button>
+        <button class="theme-btn" type="button" data-special-mode="pulse"><span class="theme-swatch" style="background:radial-gradient(circle,#fff 0%,#ff3b62 28%,#7c3aed 72%)"></span><span>Bass Pulse • ไฟเต้นตามเบส</span></button>
+        <button class="theme-btn" type="button" data-special-mode="equalizer"><span class="theme-swatch" style="background:linear-gradient(90deg,#20e3b2,#29a6ff,#a56bff)"></span><span>Edge Equalizer • ไฟแถบเสียง</span></button>
+        <button class="theme-btn" type="button" data-special-mode="comet"><span class="theme-swatch" style="background:linear-gradient(90deg,#14213d,#00e5ff,#fff)"></span><span>Neon Comet • แสงดาววิ่ง</span></button>
+        <button class="theme-btn" type="button" data-special-mode="strobe"><span class="theme-swatch" style="background:linear-gradient(135deg,#fff,#ff3b7a)"></span><span>Neon Strobe • แฟลชขอบไฟ</span></button>
+        <button class="theme-btn" type="button" data-special-mode="chase"><span class="theme-swatch" style="background:linear-gradient(90deg,#111,#ff3b7a,#fff)"></span><span>Turbo Chase • ไฟวิ่งเป็นชุด</span></button>
+        <button class="theme-btn" type="button" data-special-mode="sparkle"><span class="theme-swatch" style="background:radial-gradient(circle,#fff,#a56bff 45%,#111)"></span><span>Star Spark • ประกายดาว</span></button>
+        <button class="theme-btn" type="button" data-special-mode="off"><span class="theme-swatch" style="background:linear-gradient(135deg,#64748b,#cbd5e1)"></span><span>ปิดไฟ</span></button>
+      </div>
+      <div style="margin-top:12px;">
+        <div style="font-weight:800;margin-bottom:9px;">รูปแบบสลับสีอัตโนมัติ (4 แบบ)</div>
+        <div id="beatLightAutoColorPicker" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+          <button class="mini-btn" type="button" data-auto-color="spectrum">🌈 Rainbow Spectrum</button>
+          <button class="mini-btn" type="button" data-auto-color="cycle">🔄 Color Cycle</button>
+          <button class="mini-btn" type="button" data-auto-color="random">✨ Random Flash</button>
+          <button class="mini-btn" type="button" data-auto-color="duo">⚡ Dual Party</button>
+        </div>
+        <div class="section-note" style="margin-top:7px;">เลือกแบบสลับสีได้ หรือเลือกสีคงที่จากชุด 12 สีด้านล่าง</div>
+      </div>
+      <div style="margin-top:12px;">
+        <div style="font-weight:800;margin-bottom:9px;">เลือกสีไฟกระพริบ (12 สี)</div>
+        <div id="beatLightColorPicker" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;">
+          <button type="button" data-beat-color="#ff3158" aria-label="สีแดง" title="แดง" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#ff3158;box-shadow:0 0 13px #ff315855;"></button><button type="button" data-beat-color="#ff7a18" aria-label="สีส้ม" title="ส้ม" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#ff7a18;box-shadow:0 0 13px #ff7a1855;"></button><button type="button" data-beat-color="#ffd633" aria-label="สีเหลือง" title="เหลือง" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#ffd633;box-shadow:0 0 13px #ffd63355;"></button><button type="button" data-beat-color="#8be04e" aria-label="สีเขียวมะนาว" title="เขียวมะนาว" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#8be04e;box-shadow:0 0 13px #8be04e55;"></button><button type="button" data-beat-color="#12d6a0" aria-label="สีเขียว" title="เขียว" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#12d6a0;box-shadow:0 0 13px #12d6a055;"></button><button type="button" data-beat-color="#20d9df" aria-label="สีฟ้า" title="ฟ้า" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#20d9df;box-shadow:0 0 13px #20d9df55;"></button><button type="button" data-beat-color="#2585ff" aria-label="สีน้ำเงิน" title="น้ำเงิน" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#2585ff;box-shadow:0 0 13px #2585ff55;"></button><button type="button" data-beat-color="#684bff" aria-label="สีม่วง" title="ม่วง" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#684bff;box-shadow:0 0 13px #684bff55;"></button><button type="button" data-beat-color="#bd55ff" aria-label="สีม่วงชมพู" title="ม่วงชมพู" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#bd55ff;box-shadow:0 0 13px #bd55ff55;"></button><button type="button" data-beat-color="#ff4fc3" aria-label="สีชมพู" title="ชมพู" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#ff4fc3;box-shadow:0 0 13px #ff4fc355;"></button><button type="button" data-beat-color="#ffffff" aria-label="สีขาว" title="ขาว" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#ffffff;box-shadow:0 0 13px #ffffff55;"></button><button type="button" data-beat-color="#ff4b35" aria-label="สีแดงส้ม" title="แดงส้ม" style="height:36px;border-radius:11px;border:2px solid rgba(255,255,255,.22);background:#ff4b35;box-shadow:0 0 13px #ff4b3555;"></button>
+        </div>
+      </div>
+      <div style="margin-top:14px;padding:13px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);">
+        <div style="font-weight:800;margin-bottom:9px;">โหมดตอบสนองตามย่านเสียง</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;">
+          <button class="mini-btn accent" type="button" data-beat-response="full" aria-pressed="true">FULL SPECTRUM<br><small>ทุกย่าน 20 Hz–20 kHz</small></button>
+          <button class="mini-btn" type="button" data-beat-response="bass" aria-pressed="false">BASS ONLY<br><small>เฉพาะเบส 20–160 Hz</small></button>
+        </div>
+        <div class="section-note" style="margin-top:8px;">FULL SPECTRUM ใช้พลังงานจากทุกย่านเสียง ส่วน BASS ONLY จะไม่ใช้เสียงกลางหรือเสียงแหลมมาสั่งไฟ</div>
+      </div>
+      <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px;">
+        <button class="mini-btn accent" id="beatLightCaptureBtn" type="button" aria-label="อนุญาตจับเสียง" title="กดเพื่อเปิดหน้าต่างอนุญาตจับเสียงของ Android">อนุญาตจับเสียง</button>
+        <button class="mini-btn" id="beatLightStopCaptureBtn" type="button" disabled>หยุดจับเสียง</button>
+      </div>
+      <div class="section-note" id="beatLightStatus" style="margin-top:8px;">กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง</div>
+      <div class="beat-light-controls" style="display:grid;gap:12px;margin-top:14px;padding:13px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightSize" style="font-weight:750;">ขนาด / ความหนาของไฟ</label><output id="beatLightSizeValue" for="beatLightSize">100%</output></div>
+        <input id="beatLightSize" type="range" min="50" max="250" step="5" value="100" aria-label="ขนาดและความหนาของไฟ" style="width:100%;accent-color:#ff4f9a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightSpeed" style="font-weight:750;">ความเร็วไฟวิ่ง</label><output id="beatLightSpeedValue" for="beatLightSpeed">2.0x</output></div>
+        <input id="beatLightSpeed" type="range" min="0.5" max="4" step="0.1" value="2" aria-label="ความเร็วไฟวิ่ง" style="width:100%;accent-color:#ff4f9a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlash" style="font-weight:750;">ความแรงไฟกระพริบ</label><output id="beatLightFlashValue" for="beatLightFlash">35%</output></div>
+        <input id="beatLightFlash" type="range" min="0" max="100" step="1" value="35" aria-label="ความแรงไฟกระพริบ" style="width:100%;accent-color:#ff4f9a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlashRate" style="font-weight:750;">ความถี่การกระพริบ</label><output id="beatLightFlashRateValue" for="beatLightFlashRate">2.0 Hz</output></div>
+        <input id="beatLightFlashRate" type="range" min="0.5" max="8" step="0.5" value="2" aria-label="ความถี่การกระพริบ" style="width:100%;accent-color:#ff4f9a;">
+        <div style="font-size:11px;opacity:.68;">ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ</div>
+      </div>
+    </section>
+
+
+    <!-- Developer / Admin Contact -->
+    <section class="glass-card" aria-label="ผู้พัฒนาและผู้ดูแลระบบ">
+      <div class="section-head">
+        <div class="section-title">ผู้พัฒนา / ผู้ดูแลระบบ (Admin)</div>
+        <div class="section-note">ช่องทางติดต่อและติดตาม</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr;gap:9px;">
+        <a href="https://www.instagram.com/07__________________p?jplx=dzV0Mmt6d3dzMTh0" target="_blank" rel="noopener noreferrer"
+           style="display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:12px 16px;border-radius:14px;text-decoration:none;font-weight:800;color:#fff;background:linear-gradient(110deg,#833ab4,#fd1d1d,#fcb045);border:1px solid rgba(255,255,255,.14);">
+          <span aria-hidden="true">◎</span>
+          เปิด Instagram ผู้ดูแลระบบ
+        </a>
+        <a href="https://line.me/ti/p/_uN-t45wCX" target="_blank" rel="noopener noreferrer"
+           style="display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:12px 16px;border-radius:14px;text-decoration:none;font-weight:800;color:#fff;background:#06c755;border:1px solid rgba(255,255,255,.14);">
+          <span aria-hidden="true">LINE</span>
+          เพิ่มเพื่อนผ่าน LINE
+        </a>
+        <a href="https://www.facebook.com/share/1D289vTLc5/" target="_blank" rel="noopener noreferrer"
+           style="display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:12px 16px;border-radius:14px;text-decoration:none;font-weight:800;color:#fff;background:#1877f2;border:1px solid rgba(255,255,255,.14);">
+          <span aria-hidden="true">f</span>
+          เปิด Facebook ผู้ดูแลระบบ
+        </a>
+      </div>
+    </section>
+      </div>
+    </div>
+    <div class="page-pagination" aria-label="ตัวบอกหน้าปัจจุบัน">
+      <span class="page-dot active" data-page-dot="0"></span>
+      <span class="page-dot" data-page-dot="1"></span>
+      <span class="page-dot" data-page-dot="2"></span>
+    </div>
+
+  </div>
+
+
+<script>
+  (() => {
+    const button = document.getElementById("toggleAdjustmentStatusBtn");
+    const content = document.getElementById("adjustmentStatusContent");
+    const mode = document.getElementById("adjustmentStatusMode");
+    if (!button || !content) return;
+    button.addEventListener("click", () => {
+      const show = content.hidden;
+      content.hidden = !show;
+      button.textContent = show ? "ซ่อนสถานะ" : "กดเพื่อแสดงสถานะ";
+      button.setAttribute("aria-expanded", String(show));
+      if (mode) mode.textContent = show ? "กำลังแสดงค่าปัจจุบัน" : "กดเพื่อแสดงสถานะ";
+    });
+  })();
+</script>
+<script>
+  (() => {
+    const button = document.getElementById("toggleThemeStripBtn");
+    const themes = document.getElementById("themeStrip");
+    if (!button || !themes) return;
+    button.addEventListener("click", () => {
+      const show = themes.hidden;
+      themes.hidden = !show;
+      button.textContent = show ? "ซ่อนสีธีม" : "แสดงสีธีม";
+      button.setAttribute("aria-expanded", String(show));
+    });
+  })();
+</script>
+
+<script>
+  (() => {
+    const viewport = document.getElementById("pageViewport");
+    const pages = [...document.querySelectorAll(".app-page")];
+    const tabs = [...document.querySelectorAll("[data-page-target]")];
+    const dots = [...document.querySelectorAll("[data-page-dot]")];
+    if (!viewport || pages.length !== 3) return;
+    let current = 0, startX = 0, startY = 0, startTime = 0, trackingSwipe = false;
+    const swipeExcluded = [
+      "#bandsContainer", ".eq-console", ".eq-console-scroll", ".eq-console-row",
+      ".ctrl-list", ".ctrl-item", ".v-slider-wrap", ".peq-graph-wrap", "#peqGraph",
+      "input", "select", "textarea", "button", "label", "a",
+      "[data-no-page-swipe]", "[contenteditable='true']"
+    ].join(",");
+    function showPage(index) {
+      const next = Math.max(0, Math.min(pages.length - 1, Number(index) || 0));
+      if (next === current) return;
+      current = next;
+      pages.forEach((page, i) => page.classList.toggle("active", i === current));
+      tabs.forEach((tab, i) => {
+        const active = i === current;
+        tab.classList.toggle("active", active);
+        if (active) tab.setAttribute("aria-current", "page");
+        else tab.removeAttribute("aria-current");
+      });
+      dots.forEach((dot, i) => dot.classList.toggle("active", i === current));
+      const hint = document.getElementById("pageHint");
+      if (hint) { const key = ["หน้า 1 จาก 3 • EQ หลัก • ปัดเพื่อเปลี่ยนหน้า","หน้า 2 จาก 3 • เครื่องมือเสียง • ปัดเพื่อเปลี่ยนหน้า","หน้า 3 จาก 3 • ธีมและตั้งค่า • ปัดเพื่อเปลี่ยนหน้า"][current]; hint.textContent = window.thanadonTranslate ? window.thanadonTranslate(key) : key; }
+    }
+    tabs.forEach(tab => tab.addEventListener("click", () => showPage(Number(tab.dataset.pageTarget))));
+    viewport.addEventListener("touchstart", event => {
+      trackingSwipe = event.touches.length === 1 &&
+        !event.target.closest(swipeExcluded);
+      if (!trackingSwipe) return;
+      startX = event.touches[0].clientX;
+      startY = event.touches[0].clientY;
+      startTime = performance.now();
+    }, {passive:true});
+    viewport.addEventListener("touchend", event => {
+      if (!trackingSwipe || !event.changedTouches.length) { trackingSwipe = false; return; }
+      trackingSwipe = false;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      const elapsed = performance.now() - startTime;
+      const threshold = Math.max(190, viewport.clientWidth * 0.34);
+      // Only a deliberate, predominantly horizontal swipe on non-interactive page space changes pages.
+      if (elapsed >= 70 && elapsed <= 900 &&
+          Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 2.4) {
+        showPage(current + (dx < 0 ? 1 : -1));
+      }
+    }, {passive:true});
+    viewport.addEventListener("touchcancel", () => { trackingSwipe = false; }, {passive:true});
+    showPage(0);
+  })();
+</script>
+
+<script src="app.js" defer></script>
+</body>
+</html>
+
+
+===== FILE: ่ท =====
+{
+  "background_color": "#2c00c4",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Studio Pro EQ",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Studio Pro EQ",
+  "start_url": "/",
+  "theme_color": "#0060f0",
+  "id": "Studio Pro EQ",
+  "description": "Real-time 15-Band Audio Equalizer with Web Audio API"
+}
+
