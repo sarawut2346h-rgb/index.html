@@ -3068,6 +3068,34 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
         grid-column:1/-1!important;
       }
     }
+
+    /* Compact framed status strip for the EQ visualizer. */
+    .eq-console-status{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-wrap:wrap;
+      gap:5px 9px;
+      width:fit-content;
+      max-width:100%;
+      margin:7px auto 9px;
+      padding:6px 9px;
+      border:1px solid color-mix(in srgb,var(--accent-primary) 32%,var(--border-subtle));
+      border-radius:10px;
+      background:color-mix(in srgb,var(--bg-elevated) 78%,transparent);
+      color:var(--text-secondary);
+      font-size:clamp(8px,2.25vw,10px);
+      line-height:1.35;
+      letter-spacing:.015em;
+      text-align:center;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+    }
+    .eq-console-status>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+    .eq-console-status>span+span{padding-left:8px;border-left:1px solid var(--border-subtle)}
+    @media(max-width:420px){
+      .eq-console-status{gap:4px 7px;padding:6px 7px;font-size:8px}
+      .eq-console-status>span+span{padding-left:6px}
+    }
 </style>
 
 
