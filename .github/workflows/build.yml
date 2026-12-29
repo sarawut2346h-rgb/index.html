@@ -1555,9 +1555,10 @@ jobs:
                       service.putExtra("projectionData", result.getData());
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(service);
                       else ctx.startService(service);
-                      // Prefer Android's output-mix tap: its effect chain runs after per-player
-                      // session effects, so the PEQ background can follow the processed signal.
-                      // Keep MediaProjection alive as the compatibility fallback and for frequency mode.
+                      // Prefer a Visualizer attached to the media player's own audio session.
+                      // This is the closest available session-specific tap, but its exact position
+                      // relative to vendor DSP effects must still be verified on the target device.
+                      // Keep MediaProjection alive as the compatibility/frequency-analysis path.
                       boolean sessionVisualizerStarted = startOutputMixVisualizerInternal();
                       JSObject response = new JSObject();
                       response.put("captureMode", "media_projection");
@@ -1697,7 +1698,7 @@ jobs:
                       releaseVisualizer();
                       outputMixStatus = "error";
                       outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
-                      Log.e(TAG, "Output Mix Visualizer unavailable; MediaProjection will remain active", t);
+                      Log.e(TAG, "Audio-session Visualizer unavailable; trying the global output mix fallback", t);
                       return false;
                   }
               }
