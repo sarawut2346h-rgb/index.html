@@ -1308,7 +1308,7 @@
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       const target=active?raw:0;
       const current=peqVisualizerLevels[i];
-      peqVisualizerLevels[i]=current+(target-current)*(target>current?.48:.16);
+      peqVisualizerLevels[i]=current+(target-current)*(target > current ? 0.48 : 0.16);
       if(!active&&peqVisualizerLevels[i]<.18)peqVisualizerLevels[i]=0;
       const level=peqVisualizerLevels[i];
       peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
@@ -1316,13 +1316,13 @@
       const x=left+i*step+step*.19;
       const barW=Math.max(.8,step*.62);
       if(barHeight>0){
-        ctx.globalAlpha=active?.42:.12;
+        ctx.globalAlpha=active ? 0.42 : 0.12;
         ctx.fillStyle=gradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
       }
       if(peqVisualizerPeaks[i]>1){
         const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight*.78;
-        ctx.globalAlpha=active?.55:.16;
+        ctx.globalAlpha=active ? 0.55 : 0.16;
         ctx.fillStyle=highlight;
         ctx.fillRect(x,peakY,barW,1.2);
       }
