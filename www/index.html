@@ -1955,7 +1955,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     body[data-ui-style="rgb"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:12px}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(4){order:-2;border:1px solid #a855f7;box-shadow:0 0 24px #8b5cf633}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(2){order:-1}
-    body[data-ui-style="rgb"] #musicVisualizerCard .music-spectrum-box{height:220px;border:1px solid #00d9ff88;box-shadow:0 0 20px #00d9ff22}
+    body[data-ui-style="rgb"] .music-spectrum-box{height:220px;border:1px solid #00d9ff88;box-shadow:0 0 20px #00d9ff22}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(1){order:0}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(3){order:1}
     body[data-ui-style="rgb"] .app-page[data-page="1"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
@@ -2058,7 +2058,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       body[data-ui-style] .app-page[data-page="0"]>section{width:100%;min-width:0}
       body[data-ui-style] #nowPlayingCard{display:flex;flex-direction:column}
       body[data-ui-style] #nowPlayingCard .now-playing-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}
-      body[data-ui-style] #musicVisualizerCard #musicSpectrumVisual{order:2}
+      body[data-ui-style] #musicSpectrumVisual{order:2}
       body[data-ui-style] #musicVisualizerCard .spectrum-tools{order:3;display:grid;grid-template-columns:1fr 1fr}
       body[data-ui-style] #musicVisualizerCard .action-row{order:4}
       body[data-ui-style] .app-page[data-page="0"]>section:nth-child(1){order:1}
@@ -3087,7 +3087,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       <div class="app-page active" data-page="0">
     <!-- Band Mode & Presets -->
     <section class="glass-card">
-      <div class="section-head">
+      <div class="section-head" id="bandModeHeader">
         <div class="section-title">โหมดแบนด์ความถี่</div>
         <div class="seg-group" role="tablist" aria-label="เลือกจำนวนแบนด์ EQ">
           <button class="seg-btn active" data-bands="31" type="button">31 แบนด์</button>
