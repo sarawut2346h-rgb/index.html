@@ -9,7 +9,7 @@
   const nativeDspFrequencies = frequencies;
   const modes = {31: frequencies, 15: [25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000], 10: [31.5,63,125,250,500,1000,2000,4000,8000,16000]};
   const themes = [
-    ["thanadon","Thanadon Signature","linear-gradient(135deg,#030308 0%,#315bff 48%,#8a2bff 100%)"],
+    ["thanadon","Thanadon Signature","linear-gradient(110deg,#08c9f5 0%,#287cff 46%,#a52cff 76%,#e02be0 100%)"],
     ["flame","Thanadon Flame","#ff6a2b"],["cyber","Cyber Neon","#00e5ff"],
     ["aurora","Aurora Pulse","#10b981"],["crimson","Crimson Drift","#f43f5e"],
     ["violet","Violet Synth","#a855f7"],["solar","Solar Gold","#facc15"],
