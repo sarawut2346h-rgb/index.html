@@ -1121,7 +1121,7 @@
   function runSpectrumRenderFrame(timestamp) {
     spectrumRenderFrame = 0;
     if (!canRenderMusicSpectrum()) return;
-    if (timestamp - spectrumLastFrameAt >= 33) {
+    if (timestamp - spectrumLastFrameAt >= 16) {
       spectrumLastFrameAt = timestamp;
       drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
       drawParametricSpectrumBackground(spectrumLatestValues, spectrumLatestSignal);
@@ -1298,7 +1298,7 @@
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       const target=active?raw:0;
       const current=peqVisualizerLevels[i];
-      peqVisualizerLevels[i]=current+(target-current)*(target > current ? 0.86 : 0.42);
+      peqVisualizerLevels[i]=current+(target-current)*(target > current ? 0.90 : 0.50);
       if(!active&&peqVisualizerLevels[i]<.18)peqVisualizerLevels[i]=0;
       const level=peqVisualizerLevels[i];
       peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
@@ -1344,7 +1344,7 @@
       let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.86 : 0.42);
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.90 : 0.50);
       if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
       const x=side+position*usableW;
       const y=centerY-(spectrumCurve[i]/100)*(h*.39);
@@ -1454,7 +1454,7 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,50);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,30);
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
