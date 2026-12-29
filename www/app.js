@@ -1098,7 +1098,6 @@
     if(dot)dot.classList.toggle("live",!!live);
   }
   // Spectrum display controls: visibility and visual gain are saved locally.
-  const spectrumCurve = new Array(48).fill(0);
   let spectrumLatestValues = [];
   let spectrumLatestSignal = false;
   let spectrumDeviceVolumeScale = 1;
@@ -1107,20 +1106,14 @@
   let spectrumRenderFrame = 0;
   let spectrumLastFrameAt = 0;
   function canRenderMusicSpectrum() {
-    const musicCanvas=$("musicSpectrumCanvas");
     const peqCanvas=$("peqSpectrumBackground");
-    const musicVisible=!!musicCanvas&&musicCanvas.getClientRects().length>0;
-    const peqVisible=!!peqCanvas&&peqCanvas.getClientRects().length>0;
-    // Keep the shared playback-capture animation alive when either visualizer is on screen.
-    // The Parametric EQ background must not depend on the separate Music Spectrum panel.
-    return capturePolling&&!document.hidden&&spectrumVisible&&(musicVisible||peqVisible);
+    return capturePolling&&!document.hidden&&!!peqCanvas&&peqCanvas.getClientRects().length>0;
   }
   function runSpectrumRenderFrame(timestamp) {
     spectrumRenderFrame = 0;
     if (!canRenderMusicSpectrum()) return;
     if (timestamp - spectrumLastFrameAt >= 33) {
       spectrumLastFrameAt = timestamp;
-      drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
       drawParametricSpectrumBackground(spectrumLatestValues, spectrumLatestSignal);
     }
     spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
@@ -1144,7 +1137,6 @@
   let spectrumLatestPeakFrequencies = [];
   try { spectrumResponseMode = localStorage.getItem("thanadon-spectrum-response-mode") === "frequency" ? "frequency" : "normal"; } catch (_) {}
   try { spectrumPeaksVisible = localStorage.getItem("thanadon-spectrum-peaks-visible") === "1"; } catch (_) {}
-  let spectrumVisible = true;
   function setSpectrumMeterMode(mode){
     spectrumMeterMode=mode==="bass"?"bass":"all";
     const select=$("spectrumMeterMode");
@@ -1152,14 +1144,6 @@
     try{localStorage.setItem("thanadon-spectrum-meter-mode",spectrumMeterMode);}catch(_){}
     updateEqModeStatus(spectrumLatestSignal);
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
-  }
-  function setSpectrumVisible(visible){
-    spectrumVisible=!!visible;
-    const visual=$("musicSpectrumVisual"),button=$("spectrumVisibilityBtn"),peqBackground=$("peqSpectrumBackground");
-    if(visual)visual.hidden=!spectrumVisible;
-    if(peqBackground)peqBackground.style.visibility=spectrumVisible?"visible":"hidden";
-    if(button){button.textContent=spectrumVisible?"ซ่อนคลื่นเสียง":"แสดงคลื่นเสียง";button.setAttribute("aria-pressed",String(spectrumVisible));}
-    try{localStorage.setItem("thanadon-spectrum-visible",spectrumVisible?"1":"0");}catch(_){}
   }
   function setSpectrumSensitivity(value){
     spectrumSensitivity=Math.max(1,Math.min(3,Number(value)||1.8));
@@ -1322,75 +1306,6 @@
     ctx.globalAlpha=1;
   }
 
-  function drawMusicSpectrum(values, hasSignal) {
-    const canvas=$("musicSpectrumCanvas");
-    if(!canvas)return;
-    const rect=canvas.getBoundingClientRect();
-    if(rect.width<2||rect.height<2)return;
-    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
-    const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
-    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-    const ctx=canvas.getContext("2d");
-    if(!ctx)return;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const w=rect.width,h=rect.height;
-    ctx.clearRect(0,0,w,h);
-    const source=Array.isArray(values)?values:[];
-    const count=spectrumCurve.length;
-    const side=12,centerY=h*.53,usableW=Math.max(1,w-side*2);
-    const active=!!hasSignal&&source.length>0;
-    const points=[];
-    for(let i=0;i<count;i++){
-      const position=i/(count-1);
-      const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length-1)));
-      let raw=active?Number(source[sourceIndex])||0:0;
-      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
-      const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.86 : 0.42);
-      if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
-      const x=side+position*usableW;
-      const y=centerY-(spectrumCurve[i]/100)*(h*.39);
-      points.push({x,y});
-    }
-    // Subtle frequency guide, not the former bar-style visualizer.
-    ctx.strokeStyle="rgba(120,170,190,.13)";
-    ctx.lineWidth=1;
-    ctx.beginPath();ctx.moveTo(side,centerY);ctx.lineTo(w-side,centerY);ctx.stroke();
-    const glow=active?1:.22;
-    const drawWave=(offset,stroke,width,blur,alpha)=>{
-      ctx.save();
-      ctx.globalAlpha=alpha*glow;
-      ctx.strokeStyle=stroke;
-      ctx.lineWidth=width;
-      ctx.lineJoin="round";
-      ctx.lineCap="round";
-      ctx.shadowColor=stroke;
-      ctx.shadowBlur=blur;
-      ctx.beginPath();
-      points.forEach((p,i)=>{
-        const y=centerY+(p.y-centerY)*offset;
-        if(i===0)ctx.moveTo(p.x,y);else ctx.lineTo(p.x,y);
-      });
-      ctx.stroke();
-      ctx.restore();
-    };
-    // Neon underglow plus a crisp mint waveform, driven by live playback spectrum.
-    drawWave(1.28,"#087cff",5,18,.48);
-    drawWave(1,"#28ffd0",2.6,13,.95);
-    drawWave(.72,"#a1fff0",1.1,7,.72);
-    if(active){
-      const first=points[0],last=points[points.length-1];
-      const fill=ctx.createLinearGradient(0,0,0,h);
-      fill.addColorStop(0,"rgba(38,255,208,.20)");
-      fill.addColorStop(1,"rgba(38,255,208,0)");
-      ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=fill;
-      ctx.beginPath();ctx.moveTo(first.x,centerY);
-      points.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
-      ctx.lineTo(last.x,centerY);ctx.closePath();ctx.fill();ctx.restore();
-    }
-    const deck=document.querySelector(".eq-console");
-    if(deck)deck.classList.toggle("has-signal",active);
-  }
   async function pollPlaybackCapture() {
     if(!capturePolling)return;
     const plugin=getPlugin();
@@ -1469,7 +1384,7 @@
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
-      $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
+      const captureHint=$("musicCaptureHint");if(captureHint)captureHint.textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
       pollPlaybackCapture();
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
@@ -1483,7 +1398,7 @@
     capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
-    updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
+    updateEqSpectrumMeters([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
@@ -2492,13 +2407,10 @@
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
-    $("spectrumVisibilityBtn")?.addEventListener("click",()=>setSpectrumVisible(!spectrumVisible));
-    $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));
     $("spectrumMeterMode")?.addEventListener("change",e=>setSpectrumMeterMode(e.target.value));
     try{setSpectrumMeterMode(localStorage.getItem("thanadon-spectrum-meter-mode")||"all");}catch(_){setSpectrumMeterMode("all");}
     try{spectrumResponseMode=localStorage.getItem("thanadon-spectrum-response-mode")==="frequency"?"frequency":"normal";}catch(_){spectrumResponseMode="normal";}
     try{spectrumPeaksVisible=localStorage.getItem("thanadon-spectrum-peaks-visible")==="1";}catch(_){spectrumPeaksVisible=false;}
-    try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}
     try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
     setupMicMonitor();
