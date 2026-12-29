@@ -639,6 +639,16 @@
       cursor: pointer;
     }
 
+    /* Preset and band-count controls docked immediately above the glass EQ faders. */
+    .eq-console-preset-dock{
+      display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;
+      box-sizing:border-box;padding:9px;border:1px solid rgba(95,150,175,.24);
+      border-radius:10px;background:rgba(5,14,23,.72);
+    }
+    .eq-console-preset-dock .section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .eq-console-preset-dock .preset-grid{width:100%}
+    .eq-console-preset-dock .action-row{margin-top:0!important}
+    body[data-mode="light"] .eq-console-preset-dock{background:rgba(238,245,249,.88);border-color:rgba(65,100,120,.25)}
     /* Digital Sound Console-style linked stereo graphic EQ */
 .eq-console-capture{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 7px;margin:0 0 7px;border:1px solid rgba(95,150,175,.18);border-radius:8px;background:rgba(4,13,22,.72)}
     .eq-console-capture .music-status{font-size:.62rem;min-width:0;flex:1}
