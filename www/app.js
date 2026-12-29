@@ -675,9 +675,13 @@
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    const qControl=$("peqQ"),qValue=$("peqQValue"),qLabel=document.querySelector('label[for="peqQ"]');
+    const qApplicable=b.type==="Bell";
+    if(qControl)qControl.disabled=!qApplicable;
+    if(qLabel)qLabel.textContent=qApplicable?"Q / Bandwidth":"Q / Bandwidth (ไม่ใช้กับ Shelf)";
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
-    if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
+    if(qValue)qValue.textContent=qApplicable?b.q.toFixed(2):"N/A";
     if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
     if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
     if(refreshButtons){
