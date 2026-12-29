@@ -1281,14 +1281,9 @@
     const usableW=Math.max(1,w-left-right);
     const step=usableW/peqVisualizerBars;
     const maxHeight=Math.max(8,h-top-bottom);
-    const theme=getComputedStyle(document.body);
-    const primary=theme.getPropertyValue("--accent-primary").trim()||"#20c8ff";
-    const secondary=theme.getPropertyValue("--accent-secondary").trim()||"#8b5cf6";
-    const highlight=theme.getPropertyValue("--accent-highlight").trim()||primary;
-    const gradient=ctx.createLinearGradient(0,top,0,h-bottom);
-    gradient.addColorStop(0,highlight);
-    gradient.addColorStop(.52,primary);
-    gradient.addColorStop(1,secondary);
+    // Match the EQ glass-tube spectrum palette: blue → cyan → green → yellow → orange → pink → violet.
+    // Each frequency column keeps its own hue, just like the individual EQ tubes.
+    const highlight="#ffffff";
     for(let i=0;i<peqVisualizerBars;i++){
       const position=(i+.5)/peqVisualizerBars;
       const sample=position*Math.max(0,source.length-1);
@@ -1305,15 +1300,20 @@
       const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
       const x=left+i*step+step*.19;
       const barW=Math.max(.8,step*.62);
+      const barColor=eqSpectrumColor(position);
       if(barHeight>0){
-        ctx.globalAlpha=active ? 0.42 : 0.12;
-        ctx.fillStyle=gradient;
+        const barGradient=ctx.createLinearGradient(0,h-bottom-barHeight,0,h-bottom);
+        barGradient.addColorStop(0,"rgba(255,255,255,.88)");
+        barGradient.addColorStop(.18,barColor);
+        barGradient.addColorStop(1,barColor);
+        ctx.globalAlpha=active ? 0.46 : 0.12;
+        ctx.fillStyle=barGradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
       }
       if(peqVisualizerPeaks[i]>1){
         const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight;
-        ctx.globalAlpha=active ? 0.55 : 0.16;
-        ctx.fillStyle=highlight;
+        ctx.globalAlpha=active ? 0.62 : 0.16;
+        ctx.fillStyle=barColor;
         ctx.fillRect(x,peakY,barW,1.2);
       }
     }
