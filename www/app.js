@@ -1286,8 +1286,7 @@
     const usableW=Math.max(1,w-left-right);
     const step=usableW/peqVisualizerBars;
     const maxHeight=Math.max(8,h-top-bottom);
-    // Match the EQ glass-tube spectrum palette: blue → cyan → green → yellow → orange → pink → violet.
-    // Each frequency column keeps its own hue, just like the individual EQ tubes.
+    // Use the exact same 12-color palette and color interpolation as the glass tubes.
     const highlight="#ffffff";
     for(let i=0;i<peqVisualizerBars;i++){
       const position=(i+.5)/peqVisualizerBars;
@@ -1305,17 +1304,14 @@
       const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
       const x=left+i*step+step*.19;
       const barW=Math.max(.8,step*.62);
-      const barColor=eqSpectrumColor(position);
+      const barColor=beatLightColor(position);
       if(barHeight>0){
         // Match the glass EQ tube: each spectrum bar shades vertically from
         // a brighter highlight at the top through its hue to a deeper base.
-        const rgb=barColor.match(/\d+/g)?.slice(0,3).map(Number)||[32,201,255];
-        const tint=rgb.map(channel=>Math.round(channel+(255-channel)*.48));
-        const shade=rgb.map(channel=>Math.round(channel*.58));
-        const barGradient=ctx.createLinearGradient(0,h-bottom-barHeight,0,h-bottom);
-        barGradient.addColorStop(0,"rgb("+tint.join(",")+")");
-        barGradient.addColorStop(.22,barColor);
-        barGradient.addColorStop(1,"rgb("+shade.join(",")+")");
+        const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-barHeight);
+        barGradient.addColorStop(0,barColor);
+        barGradient.addColorStop(.62,barColor);
+        barGradient.addColorStop(1,"rgba(255,255,255,.96)");
         ctx.globalAlpha=active ? 0.46 : 0.12;
         ctx.fillStyle=barGradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
