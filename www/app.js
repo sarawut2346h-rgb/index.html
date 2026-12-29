@@ -3,10 +3,10 @@
 
   const $ = (id) => document.getElementById(id);
   const frequencies = [20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
-  // Must mirror DP_CUTOFFS in the Android bridge. DynamicsProcessing bands
-  // are configured at these cutoff frequencies, so sample the PEQ curve at
-  // the exact native control points rather than at the UI's nominal centers.
-  const nativeDspFrequencies = [22.4,28.1,35.3,44.9,56.1,70.7,89.8,112.2,140.3,179.5,224.4,280.5,353.4,448.8,561,706.9,897.6,1122,1402.5,1795.2,2244,2805,3534,4488,5610,7069,8976,11220,14025,17952,22000];
+  // DP_CUTOFFS in the Android bridge are upper band edges, not band centers.
+  // Their geometric centers align with this app's 31 standard EQ frequencies.
+  // Sample PEQ response at the actual acoustic center of each native band.
+  const nativeDspFrequencies = frequencies;
   const modes = {31: frequencies, 15: [25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000], 10: [31.5,63,125,250,500,1000,2000,4000,8000,16000]};
   const themes = [
     ["flame","Thanadon Flame","#ff6a2b"],["cyber","Cyber Neon","#00e5ff"],
