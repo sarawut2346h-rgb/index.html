@@ -711,14 +711,24 @@
   function renderBands() {
     const host = $("bandsContainer");
     if (!host) return;
-    // Keep the PEQ card and capture controls alive when Graphic EQ is rebuilt.
-    // The band selector remains in its original preset card; it must not be moved here.
+    // Preserve the PEQ, capture controls, and preset controls while rebuilding the faders.
     const parametricEqCard = $("parametricEqCard");
     const existingCaptureDock = host.querySelector(".eq-console-capture");
     const captureTools = existingCaptureDock?.querySelector(".spectrum-tools")
       || parametricEqCard?.querySelector(".spectrum-tools");
     const captureActions = existingCaptureDock?.querySelector(".action-row")
       || parametricEqCard?.querySelector("#startMusicCaptureBtn")?.closest(".action-row");
+    const existingPresetDock = host.querySelector(".eq-console-preset-dock");
+    const presetCard = $("bandModeHeader")?.closest(".glass-card")
+      || $("presetGrid")?.closest(".glass-card");
+    const presetDock = existingPresetDock || document.createElement("div");
+    if (!existingPresetDock && presetCard) {
+      presetDock.className = "eq-console-preset-dock";
+      while (presetCard.firstChild) presetDock.appendChild(presetCard.firstChild);
+      presetCard.remove();
+    } else if (existingPresetDock) {
+      existingPresetDock.remove();
+    }
     parametricEqCard?.remove();
     host.innerHTML = "";
     const list = modes[bandCount];
@@ -848,14 +858,15 @@
       return row;
     };
     scroll.append(makeRow("L"),makeRow("R"));
-    // Keep capture settings and start/stop controls in the Graphic EQ console,
-    // above the L/R faders. The separate music visualizer card is not used.
+    // Capture remains in its existing console position; band mode and all 13 presets
+    // are docked immediately above the glass L/R faders.
     const captureDock = document.createElement("div");
     captureDock.className = "eq-console-capture";
     if (captureTools) captureDock.appendChild(captureTools);
     if (captureActions) captureDock.appendChild(captureActions);
     consoleRoot.append(toolbar,modeStatus);
     if (captureTools || captureActions) consoleRoot.appendChild(captureDock);
+    if (presetDock.childNodes.length) consoleRoot.appendChild(presetDock);
     consoleRoot.appendChild(scroll);
     if (parametricEqCard) consoleRoot.appendChild(parametricEqCard);
     host.appendChild(consoleRoot);
