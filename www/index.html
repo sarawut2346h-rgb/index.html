@@ -3126,8 +3126,13 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
 
     <section class="glass-card" id="parametricEqCard">
       <div class="section-head">
-        <div><div class="section-title">Professional Parametric EQ • 10 Bands</div><div class="section-note">ปรับ Frequency แบบ Log, Q และ Gain แยก 10 แบนด์ พร้อมกราฟ RBJ</div></div>
+        <div><div class="section-title">Professional Parametric EQ • 10 Bands</div><div class="section-note">True 10-band biquad PEQ สำหรับเสียงที่เล่นภายในแอป • Global EQ ของ Android ใช้การประมาณ 31 แบนด์</div></div>
         <span class="peq-active" id="peqActiveLabel">เปิดใช้งาน</span>
+      </div>
+      <div class="peq-file-player" style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:0 0 12px;">
+        <label for="peqAudioFile" class="section-note">เล่นไฟล์เสียงผ่าน True Parametric EQ</label>
+        <input id="peqAudioFile" type="file" accept="audio/*" aria-label="เลือกไฟล์เสียงเพื่อเล่นผ่าน Parametric EQ">
+        <audio id="peqAudioPlayer" controls preload="metadata" style="width:100%;max-width:100%;height:38px;"></audio>
       </div>
       <div class="peq-layout">
         <div class="peq-graph-wrap">

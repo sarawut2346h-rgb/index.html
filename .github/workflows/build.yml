@@ -2,7 +2,7 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/true-parametric-eq-10band-hybrid" ]
   workflow_dispatch:
 
 permissions:
@@ -594,6 +594,9 @@ jobs:
 
       - name: Validate JavaScript syntax
         run: node --check www/app.js
+
+      - name: Validate RBJ Parametric EQ response and stability
+        run: node tests/peq-rbj.test.js
 
       - name: Initialize Capacitor Android project
         run: |

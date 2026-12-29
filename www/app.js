@@ -52,6 +52,7 @@
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
+  let peqMediaElementSource = null, peqMediaObjectUrl = null;
 
   let bassProfile = "off", bassProfileAmount = 50;
   const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม",sub:"ซับนุ่มลึก"};
@@ -81,7 +82,12 @@
   const EQ_RESPONSE_SCALE = 1.0;
   const TONE_RESPONSE_SCALE = 1.0;
   const SUB_RESPONSE_SCALE = 0.5;
-  const PEQ_SAMPLE_RATE = 48000;
+  // Match the active Web Audio engine. Before it starts, use the app's 48 kHz reference.
+  // Android whole-phone DSP remains a 31-band approximation and does not expose per-band Q.
+  function getPeqSampleRate() {
+    return audio && audio.state !== "closed" && Number.isFinite(audio.sampleRate) && audio.sampleRate > 0
+      ? audio.sampleRate : 48000;
+  }
   const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
   const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
 
@@ -94,8 +100,8 @@
     return 20*Math.pow(1000,p);
   }
   function peqBandCoefficients(band) {
-    const fs=PEQ_SAMPLE_RATE;
-    const f=Math.max(20,Math.min(20000,Number(band.freq)||20));
+    const fs=getPeqSampleRate();
+    const f=Math.max(20,Math.min(Math.min(20000,fs*0.499),Number(band.freq)||20));
     const q=Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(band.q)||1));
     const db=Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(band.gain)||0));
     const A=Math.pow(10,db/40), w0=2*Math.PI*f/fs;
@@ -132,7 +138,8 @@
   function peqBandResponse(band,hz) {
     if(!band || band.enabled===false || !(hz>0) || !(band.freq>0))return 0;
     const [b0,b1,b2,,a1,a2]=peqBandCoefficients(band);
-    const w=2*Math.PI*Math.min(hz,PEQ_SAMPLE_RATE*0.499)/PEQ_SAMPLE_RATE;
+    const fs=getPeqSampleRate();
+    const w=2*Math.PI*Math.min(hz,fs*0.499)/fs;
     const c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
     const nr=b0+b1*c1+b2*c2,ni=-(b1*s1+b2*s2);
     const dr=1+a1*c1+a2*c2,di=-(a1*s1+a2*s2);
@@ -668,9 +675,13 @@
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    const qControl=$("peqQ"),qValue=$("peqQValue"),qLabel=document.querySelector('label[for="peqQ"]');
+    const qApplicable=b.type==="Bell";
+    if(qControl)qControl.disabled=!qApplicable;
+    if(qLabel)qLabel.textContent=qApplicable?"Q / Bandwidth":"Q / Bandwidth (ไม่ใช้กับ Shelf)";
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
-    if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
+    if(qValue)qValue.textContent=qApplicable?b.q.toFixed(2):"N/A";
     if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
     if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
     if(refreshButtons){
@@ -1006,6 +1017,9 @@
     const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
     low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
     const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
+    // True in-app 10-band parametric stage: each band is a real Web Audio biquad.
+    // Frequency, Q, gain and filter type are applied directly to the audio path.
+    const peqFilters=DEFAULT_PEQ_BANDS.map(()=>audio.createBiquadFilter());
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
     const subGain=audio.createGain();subGain.gain.value=0;
     const mix=audio.createGain();
@@ -1014,10 +1028,11 @@
     analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
+    peqFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
     comp.connect(analyser);analyser.connect(audio.destination);
-    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
+    nodes={input,pre,low,mid,high,eqFilters,peqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
@@ -1060,6 +1075,15 @@
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
+    const nyquist = audio.sampleRate * 0.5;
+    nodes.peqFilters.forEach((filter,i)=>{
+      const band=peqBands[i] || DEFAULT_PEQ_BANDS[i];
+      const type=band.type==="Low Shelf"?"lowshelf":band.type==="High Shelf"?"highshelf":"peaking";
+      filter.type=type;
+      filter.frequency.setTargetAtTime(Math.max(20,Math.min(20000,nyquist*0.98,Number(band.freq)||20)),now,.02);
+      filter.Q.setTargetAtTime(Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(band.q)||1)),now,.02);
+      filter.gain.setTargetAtTime(on&&band.enabled!==false?Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(band.gain)||0)):0,now,.02);
+    });
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
@@ -1079,6 +1103,31 @@
     $("clipAlertBox").firstElementChild.textContent=(db>-1||near>0)?"สถานะสัญญาณ: ระดับสูง อาจเกิดคลิปปิง":"สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)";
     meterFrame=requestAnimationFrame(updateMeter);
   }
+  async function loadPeqAudioFile(file) {
+    if (!file) return;
+    const player = $("peqAudioPlayer");
+    if (!player) return;
+    try {
+      const ctx = ensureAudio();
+      await ctx.resume();
+      // A MediaElementSource routes the selected file through the same live DSP chain.
+      // It is created once per audio element and reused when another file is selected.
+      if (!peqMediaElementSource) {
+        peqMediaElementSource = ctx.createMediaElementSource(player);
+        peqMediaElementSource.connect(nodes.input);
+      }
+      if (peqMediaObjectUrl) URL.revokeObjectURL(peqMediaObjectUrl);
+      peqMediaObjectUrl = URL.createObjectURL(file);
+      player.src = peqMediaObjectUrl;
+      player.load();
+      applyAudioSettings();
+      await player.play();
+      notify("กำลังเล่นไฟล์ผ่าน True Parametric EQ 10 Bands");
+    } catch (error) {
+      notify("เปิดไฟล์เสียงไม่สำเร็จ: " + String(error?.message || error));
+    }
+  }
+
   async function toggleTone() {
     try {
       const ctx=ensureAudio();await ctx.resume();
@@ -2539,6 +2588,23 @@
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
+    $("peqAudioFile")?.addEventListener("change",event=>loadPeqAudioFile(event.target.files?.[0]));
+    $("peqAudioPlayer")?.addEventListener("play",async()=>{
+      try {
+        const ctx=ensureAudio();
+        await ctx.resume();
+        if(!peqMediaElementSource){
+          peqMediaElementSource=ctx.createMediaElementSource($("peqAudioPlayer"));
+          peqMediaElementSource.connect(nodes.input);
+        }
+        applyAudioSettings();
+      } catch(error) {
+        notify("เริ่มเล่นผ่าน PEQ ไม่สำเร็จ: "+String(error?.message||error));
+      }
+    });
+    window.addEventListener("pagehide",()=>{
+      if(peqMediaObjectUrl){URL.revokeObjectURL(peqMediaObjectUrl);peqMediaObjectUrl=null;}
+    });
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();syncNative();persist();renderAdjustmentStatus();});
     $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
