@@ -3024,6 +3024,50 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
     @media(max-width:420px){
       #nowPlayingCard .now-playing-row{--now-playing-art-size:86px}
     }
+
+
+    /* Landscape phone: keep the PEQ spectrum and response curve together
+       in one full-width graph instead of squeezing the graph beside controls. */
+    @media (orientation:landscape) and (max-height:600px) {
+      #parametricEqCard .peq-layout {
+        grid-template-columns:minmax(0,1fr)!important;
+        width:100%!important;
+        min-width:0!important;
+      }
+      #parametricEqCard .peq-graph-wrap {
+        display:block!important;
+        position:relative!important;
+        width:100%!important;
+        min-width:0!important;
+        min-height:240px!important;
+        height: min(52vh, 280px)!important;
+        box-sizing:border-box!important;
+      }
+      #parametricEqCard #peqGraph {
+        display:block!important;
+        width:100%!important;
+        height:100%!important;
+        min-height:240px!important;
+      }
+      #parametricEqCard .peq-spectrum-background {
+        position:absolute!important;
+        inset:0!important;
+        width:100%!important;
+        height:100%!important;
+      }
+      #parametricEqCard .peq-side {
+        display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        width:100%!important;
+        min-width:0!important;
+        box-sizing:border-box!important;
+      }
+      #parametricEqCard .peq-topline,
+      #parametricEqCard .peq-band-buttons,
+      #parametricEqCard .peq-footnote {
+        grid-column:1/-1!important;
+      }
+    }
 </style>
 
 
