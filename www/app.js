@@ -686,7 +686,7 @@
     if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
     const c=canvas.getContext("2d");if(!c)return;
     const l=42,r=12,t=12,b=30,pw=w-l-r,ph=h-t-b;
-    const theme=getComputedStyle(document.body);const primary=theme.getPropertyValue("--accent-primary").trim()||"#38bdf8";const secondary=theme.getPropertyValue("--accent-secondary").trim()||primary;const highlight=theme.getPropertyValue("--accent-highlight").trim()||secondary;const bg=theme.getPropertyValue("--bg-elevated").trim()||"#090e16";c.clearRect(0,0,w,h);c.fillStyle=bg;c.fillRect(0,0,w,h);
+    const theme=getComputedStyle(document.body);const primary=theme.getPropertyValue("--accent-primary").trim()||"#38bdf8";const secondary=theme.getPropertyValue("--accent-secondary").trim()||primary;const highlight=theme.getPropertyValue("--accent-highlight").trim()||secondary;const bg=theme.getPropertyValue("--bg-elevated").trim()||"#090e16";c.clearRect(0,0,w,h);
     const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((PEQ_MAX_GAIN-db)/(PEQ_MAX_GAIN-PEQ_MIN_GAIN))*ph;
     for(let db=PEQ_MIN_GAIN;db<=PEQ_MAX_GAIN;db+=5){c.strokeStyle=db===0?"rgba(220,235,245,.55)":"rgba(140,160,180,.18)";c.beginPath();c.moveTo(l,y(db));c.lineTo(w-r,y(db));c.stroke();c.fillStyle="#aab8c8";c.font=(10*dpr)+"px sans-serif";c.fillText((db>0?"+":"")+db,l-34,y(db)+3*dpr);}
     [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(hz=>{const xx=x(hz);c.strokeStyle="rgba(140,160,180,.16)";c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.fillStyle="#aab8c8";c.font=(9*dpr)+"px sans-serif";c.textAlign="center";c.fillText(hz>=1000?(hz/1000)+"k":String(hz),xx,h-9*dpr);});
@@ -1115,6 +1115,7 @@
     if (timestamp - spectrumLastFrameAt >= 33) {
       spectrumLastFrameAt = timestamp;
       drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
+      drawParametricSpectrumBackground(spectrumLatestValues, spectrumLatestSignal);
     }
     spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
   }
@@ -1144,8 +1145,9 @@
   }
   function setSpectrumVisible(visible){
     spectrumVisible=!!visible;
-    const visual=$("musicSpectrumVisual"),button=$("spectrumVisibilityBtn");
+    const visual=$("musicSpectrumVisual"),button=$("spectrumVisibilityBtn"),peqBackground=$("peqSpectrumBackground");
     if(visual)visual.hidden=!spectrumVisible;
+    if(peqBackground)peqBackground.style.visibility=spectrumVisible?"visible":"hidden";
     if(button){button.textContent=spectrumVisible?"ซ่อนคลื่นเสียง":"แสดงคลื่นเสียง";button.setAttribute("aria-pressed",String(spectrumVisible));}
     try{localStorage.setItem("thanadon-spectrum-visible",spectrumVisible?"1":"0");}catch(_){}
   }
@@ -1262,6 +1264,70 @@
       consoleRoot.dataset.signal=String(active);
       consoleRoot.classList.toggle("has-signal",active);
     }
+  }
+
+  // Independent 128-column playback spectrum rendered behind the Parametric EQ curve.
+  // It reads the existing native playback-capture data and never changes EQ controls or filter values.
+  const peqVisualizerBars = 128;
+  const peqVisualizerLevels = new Array(peqVisualizerBars).fill(0);
+  const peqVisualizerPeaks = new Array(peqVisualizerBars).fill(0);
+  function drawParametricSpectrumBackground(values, hasSignal) {
+    const canvas=$("peqSpectrumBackground");
+    if(!canvas)return;
+    const rect=canvas.getBoundingClientRect();
+    if(rect.width<2||rect.height<2)return;
+    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    const ctx=canvas.getContext("2d");
+    if(!ctx)return;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const w=rect.width,h=rect.height;
+    ctx.clearRect(0,0,w,h);
+    const source=(spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length)
+      ? spectrumLatestFrequencyValues : (Array.isArray(values)?values:[]);
+    const active=!!hasSignal&&source.length>0;
+    const left=42,right=12,top=14,bottom=34;
+    const usableW=Math.max(1,w-left-right);
+    const step=usableW/peqVisualizerBars;
+    const maxHeight=Math.max(8,h-top-bottom);
+    const theme=getComputedStyle(document.body);
+    const primary=theme.getPropertyValue("--accent-primary").trim()||"#20c8ff";
+    const secondary=theme.getPropertyValue("--accent-secondary").trim()||"#8b5cf6";
+    const highlight=theme.getPropertyValue("--accent-highlight").trim()||primary;
+    const gradient=ctx.createLinearGradient(0,top,0,h-bottom);
+    gradient.addColorStop(0,highlight);
+    gradient.addColorStop(.52,primary);
+    gradient.addColorStop(1,secondary);
+    for(let i=0;i<peqVisualizerBars;i++){
+      const position=(i+.5)/peqVisualizerBars;
+      const sample=position*Math.max(0,source.length-1);
+      const low=Math.floor(sample),high=Math.min(source.length-1,low+1);
+      const mix=sample-low;
+      let raw=active?((Number(source[low])||0)*(1-mix)+(Number(source[high])||0)*mix):0;
+      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
+      const target=active?raw:0;
+      const current=peqVisualizerLevels[i];
+      peqVisualizerLevels[i]=current+(target-current)*(target>current?.48:.16);
+      if(!active&&peqVisualizerLevels[i]<.18)peqVisualizerLevels[i]=0;
+      const level=peqVisualizerLevels[i];
+      peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
+      const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight*.78);
+      const x=left+i*step+step*.19;
+      const barW=Math.max(.8,step*.62);
+      if(barHeight>0){
+        ctx.globalAlpha=active?.42:.12;
+        ctx.fillStyle=gradient;
+        ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
+      }
+      if(peqVisualizerPeaks[i]>1){
+        const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight*.78;
+        ctx.globalAlpha=active?.55:.16;
+        ctx.fillStyle=highlight;
+        ctx.fillRect(x,peakY,barW,1.2);
+      }
+    }
+    ctx.globalAlpha=1;
   }
 
   function drawMusicSpectrum(values, hasSignal) {
