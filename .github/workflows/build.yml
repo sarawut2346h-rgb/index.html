@@ -390,6 +390,28 @@ jobs:
                 startRamp((!!T.enabled) !== prev || !T.enabled);
               } catch (e) { console.warn("[No12] no12SetFullDsp failed", e); }
             };
+            // Experimental Post-DSP probe: opt-in only; never started automatically.
+            // Output Mix may or may not include the app's session effects on a given device.
+            window.no12StartOutputMixExperiment = async function(){
+              var plugin = getPlugin();
+              if (!plugin || typeof plugin.startOutputMixVisualizerExperiment !== "function") {
+                throw new Error("Output Mix experiment is unavailable in this build");
+              }
+              await plugin.startOutputMixVisualizerExperiment();
+              return await plugin.getVisualizerData();
+            };
+            window.no12StopOutputMixExperiment = async function(){
+              var plugin = getPlugin();
+              if (!plugin || typeof plugin.stopOutputMixVisualizerExperiment !== "function") return null;
+              await plugin.stopOutputMixVisualizerExperiment();
+              return await plugin.getVisualizerData();
+            };
+            window.no12GetOutputMixExperimentData = async function(){
+              var plugin = getPlugin();
+              if (!plugin || typeof plugin.getVisualizerData !== "function") return null;
+              return await plugin.getVisualizerData();
+            };
+
             window.no12UpdateDsp = window.no12SetFullDsp;
             window.no12SetState = window.no12SetFullDsp;
             window.pushNo12DspToNative = window.no12SetFullDsp;
@@ -1779,6 +1801,21 @@ jobs:
                   ret.put("frequencySpectrum", frequencyValues);
                   ret.put("peakFrequenciesHz", peakFrequencyValues);
                   call.resolve(ret);
+              }
+
+              // Experimental-only entry point. It leaves the MediaProjection AudioRecord service
+              // running so the output-mix signal can be compared against the existing capture path.
+              @PluginMethod
+              public synchronized void startOutputMixVisualizerExperiment(PluginCall call) {
+                  startOutputMixVisualizer(call);
+              }
+
+              // Stop only the experimental output-mix tap; do not stop the existing playback capture.
+              @PluginMethod
+              public synchronized void stopOutputMixVisualizerExperiment(PluginCall call) {
+                  releaseVisualizer();
+                  outputMixStatus = "stopped";
+                  call.resolve();
               }
 
               private synchronized void releaseVisualizer() {
