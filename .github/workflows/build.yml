@@ -1374,6 +1374,7 @@ jobs:
               private static volatile double[] outputMixPeakFrequenciesHz = new double[0];
               private static volatile boolean outputMixActive = false;
               private static volatile String outputMixStatus = "idle", outputMixError = "";
+              private static volatile String lastNativeDspStatus = "not_synced";
               private static volatile int outputMixReadCount = 0;
               private static volatile double outputMixRms = 0.0;
               private static Boolean lastEnabled = null;
@@ -1727,6 +1728,7 @@ jobs:
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
                       double balance = enabled ? safeDouble(call, "balance", 0.0, -1.0, 1.0) : 0.0;
                       String dspStatus = No12EqService.apply(No12SessionReceiver.snapshot(), enabled, gainsArr, peqGainsArr, totalBass, boostMb, balance, limiter);
+                      lastNativeDspStatus = dspStatus == null ? "unknown" : dspStatus;
 
                       // Start/stop the foreground service only when the on/off state actually changes.
                       Context ctx = getContext();
@@ -1819,9 +1821,18 @@ jobs:
               @PluginMethod
               public void getSessionInfo(PluginCall call) {
                   JSObject ret = new JSObject();
+                  int[] activeSessions = No12SessionReceiver.snapshot();
+                  org.json.JSONArray sessionIds = new org.json.JSONArray();
+                  for (int sid : activeSessions) sessionIds.put(sid);
                   ret.put("sessionId", No12SessionReceiver.lastSessionId);
                   ret.put("packageName", No12SessionReceiver.lastPackageName);
-                  ret.put("sessionCount", No12SessionReceiver.snapshot().length);
+                  ret.put("sessionIds", sessionIds);
+                  ret.put("sessionCount", activeSessions.length);
+                  ret.put("nowPlayingPackage", No12MediaListenerService.packageName);
+                  ret.put("dspStatus", lastNativeDspStatus);
+                  ret.put("visualizerStatus", outputMixStatus);
+                  ret.put("visualizerReadCount", outputMixReadCount);
+                  ret.put("visualizerError", outputMixError);
                   call.resolve(ret);
               }
 
