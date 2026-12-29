@@ -711,11 +711,14 @@
   function renderBands() {
     const host = $("bandsContainer");
     if (!host) return;
-    const bandModeHeader = $("bandModeHeader");
-    // Keep the complete Professional Parametric EQ card (including its live spectrum canvas)
-    // attached across Graphic EQ rebuilds; moving the node preserves its listeners and state.
+    // Keep the PEQ card and capture controls alive when Graphic EQ is rebuilt.
+    // The band selector remains in its original preset card; it must not be moved here.
     const parametricEqCard = $("parametricEqCard");
-    bandModeHeader?.remove();
+    const existingCaptureDock = host.querySelector(".eq-console-capture");
+    const captureTools = existingCaptureDock?.querySelector(".spectrum-tools")
+      || parametricEqCard?.querySelector(".spectrum-tools");
+    const captureActions = existingCaptureDock?.querySelector(".action-row")
+      || parametricEqCard?.querySelector("#startMusicCaptureBtn")?.closest(".action-row");
     parametricEqCard?.remove();
     host.innerHTML = "";
     const list = modes[bandCount];
@@ -845,10 +848,15 @@
       return row;
     };
     scroll.append(makeRow("L"),makeRow("R"));
-    // Order: band-count selector above the glass EQ, then Professional Parametric EQ with its
-    // own live spectrum background directly beneath the glass tubes.
-    if (bandModeHeader) consoleRoot.appendChild(bandModeHeader);
-    consoleRoot.append(toolbar,modeStatus,scroll);
+    // Keep capture settings and start/stop controls in the Graphic EQ console,
+    // above the L/R faders. The separate music visualizer card is not used.
+    const captureDock = document.createElement("div");
+    captureDock.className = "eq-console-capture";
+    if (captureTools) captureDock.appendChild(captureTools);
+    if (captureActions) captureDock.appendChild(captureActions);
+    consoleRoot.append(toolbar,modeStatus);
+    if (captureTools || captureActions) consoleRoot.appendChild(captureDock);
+    consoleRoot.appendChild(scroll);
     if (parametricEqCard) consoleRoot.appendChild(parametricEqCard);
     host.appendChild(consoleRoot);
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
@@ -2408,6 +2416,7 @@
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
     $("spectrumMeterMode")?.addEventListener("change",e=>setSpectrumMeterMode(e.target.value));
+    $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));
     try{setSpectrumMeterMode(localStorage.getItem("thanadon-spectrum-meter-mode")||"all");}catch(_){setSpectrumMeterMode("all");}
     try{spectrumResponseMode=localStorage.getItem("thanadon-spectrum-response-mode")==="frequency"?"frequency":"normal";}catch(_){spectrumResponseMode="normal";}
     try{spectrumPeaksVisible=localStorage.getItem("thanadon-spectrum-peaks-visible")==="1";}catch(_){spectrumPeaksVisible=false;}
