@@ -1304,14 +1304,14 @@
       const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
       const x=left+i*step+step*.19;
       const barW=Math.max(.8,step*.62);
+      // Fixed four-color vertical gradient, ordered bottom-to-top:
+      // sky blue -> green -> yellow -> orange-red.
+      const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-maxHeight);
+      barGradient.addColorStop(0,"#38CFFF");
+      barGradient.addColorStop(.33,"#35E66B");
+      barGradient.addColorStop(.66,"#FFE34A");
+      barGradient.addColorStop(1,"#FF5638");
       if(barHeight>0){
-        // Fixed four-color vertical gradient, ordered bottom-to-top:
-        // sky blue -> green -> yellow -> orange-red.
-        const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-barHeight);
-        barGradient.addColorStop(0,"#38CFFF");
-        barGradient.addColorStop(.33,"#35E66B");
-        barGradient.addColorStop(.66,"#FFE34A");
-        barGradient.addColorStop(1,"#FF5638");
         ctx.globalAlpha=active ? 0.46 : 0.12;
         ctx.fillStyle=barGradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
@@ -1319,7 +1319,7 @@
       if(peqVisualizerPeaks[i]>1){
         const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight;
         ctx.globalAlpha=active ? 0.62 : 0.16;
-        ctx.fillStyle=barColor;
+        ctx.fillStyle=barGradient;
         ctx.fillRect(x,peakY,barW,1.2);
       }
     }
