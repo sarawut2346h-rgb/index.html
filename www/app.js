@@ -1302,7 +1302,7 @@
       if(!active&&peqVisualizerLevels[i]<.18)peqVisualizerLevels[i]=0;
       const level=peqVisualizerLevels[i];
       peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
-      const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight*.78);
+      const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
       const x=left+i*step+step*.19;
       const barW=Math.max(.8,step*.62);
       if(barHeight>0){
@@ -1311,7 +1311,7 @@
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
       }
       if(peqVisualizerPeaks[i]>1){
-        const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight*.78;
+        const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight;
         ctx.globalAlpha=active ? 0.55 : 0.16;
         ctx.fillStyle=highlight;
         ctx.fillRect(x,peakY,barW,1.2);
