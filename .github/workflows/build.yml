@@ -2,7 +2,7 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "experiment/post-dsp-visualizer-20261229" ]
   workflow_dispatch:
 
 permissions:
