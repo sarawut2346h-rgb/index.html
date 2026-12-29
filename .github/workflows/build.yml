@@ -1611,8 +1611,8 @@ jobs:
                                       // Smooth release while keeping fast attacks responsive.
                                       int target = next[i];
                                       int old = previous != null && previous.length == count ? previous[i] : 0;
-                                      next[i] = target >= old ? (int)Math.round(old * 0.25 + target * 0.75)
-                                                               : (int)Math.round(old * 0.72 + target * 0.28);
+                                      next[i] = target >= old ? (int)Math.round(old * 0.10 + target * 0.90)
+                                                               : (int)Math.round(old * 0.55 + target * 0.45);
                                   }
                                   outputMixBins = next;
                                   outputMixRms = measured > 0 ? Math.sqrt(sumPower / measured) / 128.0 : 0.0;
