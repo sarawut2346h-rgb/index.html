@@ -1741,8 +1741,9 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
 
     /* Professional four-band parametric EQ */
     .peq-layout{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:14px;align-items:stretch}
-    .peq-graph-wrap{min-width:0;background:#090e16;border:1px solid rgba(130,155,180,.2);border-radius:13px;overflow:hidden}
-    #peqGraph{display:block;width:100%;height:300px;touch-action:none;cursor:crosshair}
+    .peq-graph-wrap{position:relative;isolation:isolate;min-width:0;background:#090e16;border:1px solid rgba(130,155,180,.2);border-radius:13px;overflow:hidden}
+    .peq-spectrum-background{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none;opacity:.9}
+    #peqGraph{position:relative;z-index:1;display:block;width:100%;height:300px;background:transparent;touch-action:none;cursor:crosshair}
     .peq-side{background:linear-gradient(160deg,rgba(35,48,61,.82),rgba(8,14,23,.98));border:1px solid rgba(80,210,185,.28);border-radius:13px;padding:12px;display:flex;flex-direction:column;gap:10px}
     .peq-band-buttons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
     .peq-band-btn{min-height:42px;border:1px solid rgba(130,155,180,.25);border-radius:9px;background:rgba(255,255,255,.035);color:#dce7f0;font-weight:800}
@@ -3130,6 +3131,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       </div>
       <div class="peq-layout">
         <div class="peq-graph-wrap">
+          <canvas id="peqSpectrumBackground" class="peq-spectrum-background" aria-hidden="true"></canvas>
           <canvas id="peqGraph" aria-label="กราฟ Parametric EQ 20 Hz ถึง 20 kHz"></canvas>
         </div>
         <div class="peq-side">
