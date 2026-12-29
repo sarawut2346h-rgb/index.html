@@ -148,17 +148,46 @@
   function peqResponseAt(hz) {
     return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
+  // Build one continuous 31-point response from the currently visible Graphic EQ
+  // controls. In 10/15-band mode each slider is an anchor across the log-frequency
+  // axis; interpolating between anchors gives each control a useful, broad response
+  // instead of changing only one narrow native 1/3-octave band.
+  function getGraphicCurveValues() {
+    if (bandCount === 31) {
+      return frequencies.map((_,i)=>Number(gains[i])||0);
+    }
+    const visibleFrequencies = modes[bandCount] || frequencies;
+    const anchors = visibleFrequencies.map(freq => {
+      const index = frequencies.indexOf(freq);
+      return {freq, gain:index>=0?(Number(gains[index])||0):0};
+    }).sort((a,b)=>a.freq-b.freq);
+    if (!anchors.length) return frequencies.map((_,i)=>Number(gains[i])||0);
+    return frequencies.map(hz => {
+      if (hz <= anchors[0].freq) return anchors[0].gain;
+      const last = anchors[anchors.length-1];
+      if (hz >= last.freq) return last.gain;
+      let upper = 1;
+      while (upper < anchors.length && anchors[upper].freq < hz) upper++;
+      const lower = upper-1;
+      const a = anchors[lower], b = anchors[upper];
+      const span = Math.log(b.freq/a.freq);
+      const t = span > 0 ? Math.max(0,Math.min(1,Math.log(hz/a.freq)/span)) : 0;
+      return a.gain+(b.gain-a.gain)*t;
+    });
+  }
   function getGraphicGains() {
-    return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
-      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
+    const curve = getGraphicCurveValues();
+    return curve.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
+      value*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
     )));
   }
   function getPeqGains() {
     return nativeDspFrequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
   }
   function getEffectiveGains() {
-    return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
-      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])
+    const graphic = getGraphicGains();
+    return graphic.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
+      value + peqResponseAt(frequencies[i])
     )));
   }
   function updateBassProfileUI() {
