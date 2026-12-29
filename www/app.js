@@ -1430,7 +1430,12 @@
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
         setMusicStatus("ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง");
       } else {
-        setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal?"กำลังเล่นเพลง • พบสัญญาณเสียง":"กำลังจับเสียง • รอเพลงเล่น",signal);
+        const captureSourceLabel=result?.captureMode==="output_mix_visualizer"
+          ?"Post-DSP Output Mix"
+          :"Playback Capture (สำรอง)";
+        setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal
+          ?"กำลังเล่นเพลง • "+captureSourceLabel
+          :"กำลังจับเสียง • "+captureSourceLabel+" • รอเพลงเล่น",signal);
         if(!active && Date.now()-captureStartedAt < 8000){
           setMusicStatus("กำลังเริ่มระบบจับเสียง...");
         } else if(!active){
