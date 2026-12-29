@@ -1572,6 +1572,8 @@ jobs:
               }
 
               private volatile int lastVisualizerSessionAttempted = -1;
+              private volatile long lastVisualizerSessionAttemptAtMs = 0L;
+              private static final long SESSION_VISUALIZER_RETRY_MS = 2000L;
 
               private synchronized boolean startOutputMixVisualizerInternal() {
                   int preferredSession = No12SessionReceiver.preferredSessionId();
@@ -1585,10 +1587,17 @@ jobs:
 
               private synchronized void refreshSessionVisualizerIfNeeded() {
                   int preferredSession = No12SessionReceiver.preferredSessionId();
-                  if (preferredSession == visualizerSessionId || preferredSession == lastVisualizerSessionAttempted) return;
+                  if (preferredSession == visualizerSessionId) return;
+                  long now = android.os.SystemClock.elapsedRealtime();
+                  if (preferredSession == lastVisualizerSessionAttempted
+                      && now - lastVisualizerSessionAttemptAtMs < SESSION_VISUALIZER_RETRY_MS) return;
+
+                  // Some players announce their audio session before the native track is ready.
+                  // Retry at a low rate instead of permanently falling back after one early failure.
                   lastVisualizerSessionAttempted = preferredSession;
+                  lastVisualizerSessionAttemptAtMs = now;
                   if (preferredSession > 0 && startVisualizerForSessionInternal(preferredSession)) return;
-                  startVisualizerForSessionInternal(0);
+                  if (visualizerSessionId != 0) startVisualizerForSessionInternal(0);
               }
 
               private synchronized boolean startVisualizerForSessionInternal(final int sessionId) {
