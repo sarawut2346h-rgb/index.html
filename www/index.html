@@ -178,27 +178,18 @@
 
     /* Thanadon Signature — app-cover identity: cyan, violet and metallic silver */
     body[data-theme="thanadon"]{
-      --accent-primary:#00d9ff;
-      --accent-secondary:#8b2cff;
-      --accent-highlight:#e8f2ff;
-      --border-strong:rgba(0,217,255,.72);
-      --glow-1:rgba(0,190,255,.30);
-      --glow-2:rgba(139,44,255,.26);
-      --shadow-glow:0 0 32px rgba(0,190,255,.38),0 0 46px rgba(139,44,255,.28);
+      --bg-base:#03050b;--bg-elevated:#080c17;--bg-card:rgba(7,12,25,.94);--bg-card-hover:rgba(12,18,36,.98);
+      --accent-primary:#00bfff;--accent-secondary:#7100df;--accent-highlight:#a9b8d0;
+      --border-strong:rgba(0,191,255,.78);--glow-1:rgba(0,145,255,.22);--glow-2:rgba(113,0,223,.20);
+      --shadow-glow:0 0 26px rgba(0,145,255,.30),0 0 38px rgba(113,0,223,.24);
     }
     body[data-theme="thanadon"] .topbar,
     body[data-theme="thanadon"] .glass-card{
-      border-color:rgba(0,190,255,.42);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 0 24px rgba(0,190,255,.13),0 0 34px rgba(139,44,255,.12);
+      border-color:rgba(0,174,255,.48);background:linear-gradient(145deg,rgba(8,16,32,.96),rgba(10,7,25,.96));
+      box-shadow:inset 0 1px 0 rgba(0,191,255,.10),0 0 22px rgba(0,145,255,.16),0 0 30px rgba(113,0,223,.14);
     }
-    body[data-theme="thanadon"] .brand-mark{
-      border-color:rgba(0,217,255,.88);
-      box-shadow:0 0 18px rgba(0,217,255,.52),0 0 28px rgba(139,44,255,.42);
-    }
-    body[data-theme="thanadon"] .theme-btn.active{
-      border-color:rgba(0,217,255,.95);
-      box-shadow:0 0 0 1px rgba(161,116,255,.28),0 0 22px rgba(0,217,255,.38);
-    }
+    body[data-theme="thanadon"] .brand-mark{border-color:rgba(0,191,255,.95);box-shadow:0 0 16px rgba(0,191,255,.58),0 0 26px rgba(113,0,223,.48)}
+    body[data-theme="thanadon"] .theme-btn.active{border-color:rgba(0,191,255,.98);box-shadow:0 0 0 1px rgba(113,0,223,.42),0 0 20px rgba(0,174,255,.42)}
 
     /* Light appearance: keep the selected accent while changing the whole interface */
     body[data-mode="light"]{
