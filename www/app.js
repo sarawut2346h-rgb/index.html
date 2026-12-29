@@ -1294,7 +1294,7 @@
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       const target=active?raw:0;
       const current=peqVisualizerLevels[i];
-      peqVisualizerLevels[i]=current+(target-current)*(target > current ? 0.48 : 0.16);
+      peqVisualizerLevels[i]=current+(target-current)*(target > current ? 0.86 : 0.42);
       if(!active&&peqVisualizerLevels[i]<.18)peqVisualizerLevels[i]=0;
       const level=peqVisualizerLevels[i];
       peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
@@ -1340,7 +1340,7 @@
       let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.52 : 0.28);
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.86 : 0.42);
       if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
       const x=side+position*usableW;
       const y=centerY-(spectrumCurve[i]/100)*(h*.39);
@@ -1448,7 +1448,7 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
+    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,50);
   }
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
