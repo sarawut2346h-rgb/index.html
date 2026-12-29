@@ -390,28 +390,6 @@ jobs:
                 startRamp((!!T.enabled) !== prev || !T.enabled);
               } catch (e) { console.warn("[No12] no12SetFullDsp failed", e); }
             };
-            // Experimental Post-DSP probe: opt-in only; never started automatically.
-            // Output Mix may or may not include the app's session effects on a given device.
-            window.no12StartOutputMixExperiment = async function(){
-              var plugin = getPlugin();
-              if (!plugin || typeof plugin.startOutputMixVisualizerExperiment !== "function") {
-                throw new Error("Output Mix experiment is unavailable in this build");
-              }
-              await plugin.startOutputMixVisualizerExperiment();
-              return await plugin.getVisualizerData();
-            };
-            window.no12StopOutputMixExperiment = async function(){
-              var plugin = getPlugin();
-              if (!plugin || typeof plugin.stopOutputMixVisualizerExperiment !== "function") return null;
-              await plugin.stopOutputMixVisualizerExperiment();
-              return await plugin.getVisualizerData();
-            };
-            window.no12GetOutputMixExperimentData = async function(){
-              var plugin = getPlugin();
-              if (!plugin || typeof plugin.getVisualizerData !== "function") return null;
-              return await plugin.getVisualizerData();
-            };
-
             window.no12UpdateDsp = window.no12SetFullDsp;
             window.no12SetState = window.no12SetFullDsp;
             window.pushNo12DspToNative = window.no12SetFullDsp;
@@ -1604,13 +1582,25 @@ jobs:
                                       int first = Math.max(1, (int)Math.ceil(low / binHz));
                                       int last = Math.min(fft.length / 2 - 1, (int)Math.floor(high / binHz));
                                       double peak = 0.0;
-                                      for (int k = first; k <= last; k++) {
+                                      if (last < first) {
+                                          // Preserve a continuous 128-column display when a narrow
+                                          // low-frequency band is smaller than one FFT bin.
+                                          int k = Math.max(1, Math.min(fft.length / 2 - 1,
+                                              (int)Math.round(Math.sqrt(low * high) / binHz)));
                                           int re = fft[2 * k];
                                           int im = fft[2 * k + 1];
-                                          double magnitude = Math.sqrt(re * re + im * im);
-                                          if (magnitude > peak) peak = magnitude;
-                                          sumPower += magnitude * magnitude;
+                                          peak = Math.sqrt(re * re + im * im);
+                                          sumPower += peak * peak;
                                           measured++;
+                                      } else {
+                                          for (int k = first; k <= last; k++) {
+                                              int re = fft[2 * k];
+                                              int im = fft[2 * k + 1];
+                                              double magnitude = Math.sqrt(re * re + im * im);
+                                              if (magnitude > peak) peak = magnitude;
+                                              sumPower += magnitude * magnitude;
+                                              measured++;
+                                          }
                                       }
                                       double db = 20.0 * Math.log10(Math.max(1.0e-5, peak / 128.0));
                                       next[band] = (int)Math.max(0, Math.min(100, Math.round((db + 60.0) * (100.0 / 60.0))));
