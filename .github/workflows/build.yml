@@ -1866,6 +1866,9 @@ jobs:
                   visualizerSessionId = -1;
                   spectrum = new int[7];
                   outputMixActive = false;
+                  outputMixStatus = "idle";
+                  outputMixError = "";
+                  outputMixReadCount = 0;
                   outputMixBins = new int[128];
                   outputMixFrequencyBins = new int[0];
                   outputMixPeakFrequenciesHz = new double[0];
