@@ -1306,12 +1306,13 @@
       const barW=Math.max(.8,step*.62);
       const barColor=beatLightColor(position);
       if(barHeight>0){
-        // Match the glass EQ tube: each spectrum bar shades vertically from
-        // a brighter highlight at the top through its hue to a deeper base.
+        // Four-color spectrum gradient, ordered from the bottom upward:
+        // sky blue -> green -> yellow -> orange-red.
         const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-barHeight);
-        barGradient.addColorStop(0,barColor);
-        barGradient.addColorStop(.62,barColor);
-        barGradient.addColorStop(1,"rgba(255,255,255,.96)");
+        barGradient.addColorStop(0,"#38CFFF");
+        barGradient.addColorStop(.33,"#35E66B");
+        barGradient.addColorStop(.66,"#FFE34A");
+        barGradient.addColorStop(1,"#FF5638");
         ctx.globalAlpha=active ? 0.46 : 0.12;
         ctx.fillStyle=barGradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
