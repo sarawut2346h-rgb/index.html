@@ -1431,8 +1431,8 @@
         setMusicStatus("ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง");
       } else {
         const captureSourceLabel=result?.captureMode==="output_mix_visualizer"
-          ?"Post-DSP Output Mix"
-          :"Playback Capture (สำรอง)";
+          ?"Output Mix (ยังไม่ยืนยันตำแหน่งหลัง DSP)"
+          :"Playback Capture (สำรอง • ไม่ยืนยันหลัง DSP)";
         setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal
           ?"กำลังเล่นเพลง • "+captureSourceLabel
           :"กำลังจับเสียง • "+captureSourceLabel+" • รอเพลงเล่น",signal);
@@ -2533,7 +2533,8 @@
       try{
         if(!plugin?.getSessionInfo)throw new Error("Native session API unavailable");
         const info=await plugin.getSessionInfo();
-        $("sessionStatusText").textContent="Native session: "+(info.packageName||"ไม่ทราบแอป")+" • ID "+(info.sessionId||0)+" • "+(info.sessionCount||0)+" sessions";
+        const ids=Array.isArray(info.sessionIds)?info.sessionIds.join(","):"";
+        $("sessionStatusText").textContent="Now: "+(info.nowPlayingPackage||"ไม่มี MediaSession")+" • FX: "+(info.packageName||"ไม่มี session broadcast")+" #"+(ids||info.sessionId||0)+" • DSP: "+(info.dspStatus||"ยังไม่ sync")+" • Visualizer: "+(info.visualizerStatus||"idle")+" ("+(info.visualizerReadCount||0)+")";
         notify("อ่านสถานะเซสชัน Android แล้ว");
       }catch(_){
         $("sessionStatusText").textContent="ไม่พบข้อมูลเซสชันเสียง Android • EQ ทดสอบได้เฉพาะภายในแอป";
