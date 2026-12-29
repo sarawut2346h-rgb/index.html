@@ -176,20 +176,57 @@
     body[data-theme="icefire"]{--accent-primary:#06b6d4;--accent-secondary:#f97316;--accent-highlight:#67e8f9;--border-strong:rgba(6,182,212,.5);--glow-1:rgba(6,182,212,.19);--glow-2:rgba(249,115,22,.13);--shadow-glow:0 0 28px rgba(6,182,212,.24)}
     body[data-theme="mono"]{--accent-primary:#e5e7eb;--accent-secondary:#9ca3af;--accent-highlight:#f9fafb;--border-strong:rgba(229,231,235,.5);--glow-1:rgba(229,231,235,.13);--glow-2:rgba(156,163,175,.1);--shadow-glow:0 0 28px rgba(229,231,235,.18)}
 
-    /* Thanadon Signature — app-cover identity: cyan, violet and metallic silver */
+    /* Thanadon Signature — exact visual language from the supplied app screenshot */
     body[data-theme="thanadon"]{
-      --bg-base:#030308;--bg-elevated:#090817;--bg-card:rgba(12,8,25,.95);--bg-card-hover:rgba(20,12,38,.98);
-      --accent-primary:#315BFF;--accent-secondary:#8A2BFF;--accent-highlight:#8FA8FF;
-      --border-strong:rgba(73,91,255,.72);--glow-1:rgba(49,91,255,.22);--glow-2:rgba(138,43,255,.22);
-      --shadow-glow:0 0 26px rgba(49,91,255,.30),0 0 38px rgba(138,43,255,.26);
+      --bg-base:#020205;--bg-elevated:#080810;--bg-card:rgba(5,5,12,.97);--bg-card-hover:rgba(10,8,20,.99);
+      --accent-primary:#16c9f4;--accent-secondary:#c52bfa;--accent-highlight:#4f86ff;
+      --border-strong:rgba(39,153,255,.78);--glow-1:rgba(0,190,255,.20);--glow-2:rgba(194,35,255,.20);
+      --shadow-glow:0 0 24px rgba(0,190,255,.30),0 0 36px rgba(190,35,255,.25);
     }
     body[data-theme="thanadon"] .topbar,
     body[data-theme="thanadon"] .glass-card{
-      border-color:rgba(75,83,220,.48);background:linear-gradient(145deg,rgba(8,10,29,.97),rgba(17,7,34,.97));
-      box-shadow:inset 0 1px 0 rgba(105,112,255,.10),0 0 22px rgba(49,91,255,.17),0 0 30px rgba(138,43,255,.16);
+      border:1px solid transparent;
+      background:linear-gradient(145deg,rgba(5,5,12,.98),rgba(8,6,17,.98)) padding-box,
+        linear-gradient(110deg,#08c9f5 0%,#287cff 46%,#a52cff 76%,#e02be0 100%) border-box;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 0 17px rgba(0,183,255,.16),0 0 24px rgba(193,35,255,.14);
     }
-    body[data-theme="thanadon"] .brand-mark{border-color:rgba(73,104,255,.95);box-shadow:0 0 16px rgba(49,91,255,.58),0 0 26px rgba(138,43,255,.50)}
-    body[data-theme="thanadon"] .theme-btn.active{border-color:rgba(73,104,255,.98);box-shadow:0 0 0 1px rgba(138,43,255,.44),0 0 20px rgba(49,91,255,.44)}
+    body[data-theme="thanadon"] .brand-mark{
+      border-color:#329cff;box-shadow:0 0 14px rgba(0,183,255,.55),0 0 22px rgba(190,35,255,.42)
+    }
+    body[data-theme="thanadon"] .theme-btn.active{
+      border-color:#24baff;box-shadow:0 0 0 1px rgba(196,42,255,.58),0 0 18px rgba(0,183,255,.40),0 0 22px rgba(196,42,255,.30)
+    }
+    body[data-theme="thanadon"] .power-btn,
+    body[data-theme="thanadon"] .seg-btn.active,
+    body[data-theme="thanadon"] .preset-chip.active,
+    body[data-theme="thanadon"] .mini-btn.accent{
+      color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.55);
+      background:linear-gradient(110deg,#087fdc 0%,#315bff 48%,#bd24e8 100%);
+      border:1px solid rgba(69,190,255,.86);
+      box-shadow:0 0 13px rgba(0,181,255,.34),0 0 18px rgba(195,35,255,.26),inset 0 1px 0 rgba(255,255,255,.24)
+    }
+    body[data-theme="thanadon"] #nowPlayingCard{
+      --np-accent:#12c8f4;--np-accent-2:#d02be9;
+      border:1px solid transparent;
+      background:
+        linear-gradient(145deg,rgba(4,7,15,.96),rgba(8,5,17,.96)) padding-box,
+        linear-gradient(110deg,#08c9f5 0%,#287cff 48%,#a52cff 78%,#e02be0 100%) border-box;
+      box-shadow:0 0 17px rgba(0,183,255,.17),0 0 24px rgba(193,35,255,.15);
+    }
+    body[data-theme="thanadon"] .now-playing-row{
+      border:1px solid rgba(49,159,255,.75);
+      background:
+        linear-gradient(115deg,rgba(0,13,28,.60),rgba(9,5,18,.52)),
+        repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 5px,transparent 5px 15px),
+        linear-gradient(110deg,rgba(0,195,255,.12),rgba(190,35,255,.10));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 16px rgba(0,183,255,.18),0 0 18px rgba(193,35,255,.12)
+    }
+    body[data-theme="thanadon"] #nowPlayingCard .section-title{color:#36c9f4}
+    body[data-theme="thanadon"] .now-playing-state{
+      color:#54baff;border-color:rgba(74,118,255,.85);
+      background:linear-gradient(110deg,rgba(0,185,255,.17),rgba(174,39,255,.17));
+      box-shadow:0 0 12px rgba(0,183,255,.18),0 0 14px rgba(193,35,255,.14)
+    }
 
     /* Light appearance: keep the selected accent while changing the whole interface */
     body[data-mode="light"]{
