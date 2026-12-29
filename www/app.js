@@ -1118,8 +1118,10 @@
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
-    if(label)label.textContent=message;
-    if(dot)dot.classList.toggle("live",!!live);
+    // Avoid forcing repeated DOM writes on every 50 ms capture poll.
+    if(label&&label.textContent!==message)label.textContent=message;
+    const isLive=!!live;
+    if(dot&&dot.classList.contains("live")!==isLive)dot.classList.toggle("live",isLive);
   }
   // Spectrum display controls: visibility and visual gain are saved locally.
   let spectrumLatestValues = [];
@@ -1293,6 +1295,14 @@
     // Hard-clip every spectrum bar and peak to the canvas bounds.
     ctx.save();
     ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+    // One shared gradient per frame; creating 128 identical gradients was
+    // unnecessary canvas work and caused avoidable CPU/GPU pressure.
+    const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-maxHeight);
+    barGradient.addColorStop(0,"#38CFFF");
+    barGradient.addColorStop(.33,"#35E66B");
+    barGradient.addColorStop(.66,"#FFE34A");
+    barGradient.addColorStop(1,"#FF5638");
+    ctx.fillStyle=barGradient;
     for(let i=0;i<peqVisualizerBars;i++){
       const position=(i+.5)/peqVisualizerBars;
       const sample=position*Math.max(0,source.length-1);
@@ -1309,22 +1319,13 @@
       const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
       const barW=Math.max(.5,Math.min(step*.62,step));
       const x=Math.max(left,Math.min(w-right-barW,left+i*step+step*.19));
-      // Fixed four-color vertical gradient, ordered bottom-to-top:
-      // sky blue -> green -> yellow -> orange-red.
-      const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-maxHeight);
-      barGradient.addColorStop(0,"#38CFFF");
-      barGradient.addColorStop(.33,"#35E66B");
-      barGradient.addColorStop(.66,"#FFE34A");
-      barGradient.addColorStop(1,"#FF5638");
       if(barHeight>0){
         ctx.globalAlpha=active ? 0.46 : 0.12;
-        ctx.fillStyle=barGradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
       }
       if(peqVisualizerPeaks[i]>1){
         const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight;
         ctx.globalAlpha=active ? 0.62 : 0.16;
-        ctx.fillStyle=barGradient;
         ctx.fillRect(x,peakY,barW,1.2);
       }
     }
