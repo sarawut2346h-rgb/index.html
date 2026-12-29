@@ -52,6 +52,7 @@
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
   let subEnabled = false;
+  let peqMediaElementSource = null, peqMediaObjectUrl = null;
 
   let bassProfile = "off", bassProfileAmount = 50;
   const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม",sub:"ซับนุ่มลึก"};
@@ -1098,6 +1099,31 @@
     $("clipAlertBox").firstElementChild.textContent=(db>-1||near>0)?"สถานะสัญญาณ: ระดับสูง อาจเกิดคลิปปิง":"สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)";
     meterFrame=requestAnimationFrame(updateMeter);
   }
+  async function loadPeqAudioFile(file) {
+    if (!file) return;
+    const player = $("peqAudioPlayer");
+    if (!player) return;
+    try {
+      const ctx = ensureAudio();
+      await ctx.resume();
+      // A MediaElementSource routes the selected file through the same live DSP chain.
+      // It is created once per audio element and reused when another file is selected.
+      if (!peqMediaElementSource) {
+        peqMediaElementSource = ctx.createMediaElementSource(player);
+        peqMediaElementSource.connect(nodes.input);
+      }
+      if (peqMediaObjectUrl) URL.revokeObjectURL(peqMediaObjectUrl);
+      peqMediaObjectUrl = URL.createObjectURL(file);
+      player.src = peqMediaObjectUrl;
+      player.load();
+      applyAudioSettings();
+      await player.play();
+      notify("กำลังเล่นไฟล์ผ่าน True Parametric EQ 10 Bands");
+    } catch (error) {
+      notify("เปิดไฟล์เสียงไม่สำเร็จ: " + String(error?.message || error));
+    }
+  }
+
   async function toggleTone() {
     try {
       const ctx=ensureAudio();await ctx.resume();
@@ -2558,6 +2584,23 @@
     $("saveCustomBtn").addEventListener("click",()=>{presets["กำหนดเอง"]=gains.slice();activePreset="กำหนดเอง";renderPresets();persist();notify("บันทึกค่ากำหนดเองแล้ว");});
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
+    $("peqAudioFile")?.addEventListener("change",event=>loadPeqAudioFile(event.target.files?.[0]));
+    $("peqAudioPlayer")?.addEventListener("play",async()=>{
+      try {
+        const ctx=ensureAudio();
+        await ctx.resume();
+        if(!peqMediaElementSource){
+          peqMediaElementSource=ctx.createMediaElementSource($("peqAudioPlayer"));
+          peqMediaElementSource.connect(nodes.input);
+        }
+        applyAudioSettings();
+      } catch(error) {
+        notify("เริ่มเล่นผ่าน PEQ ไม่สำเร็จ: "+String(error?.message||error));
+      }
+    });
+    window.addEventListener("pagehide",()=>{
+      if(peqMediaObjectUrl){URL.revokeObjectURL(peqMediaObjectUrl);peqMediaObjectUrl=null;}
+    });
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();syncNative();persist();renderAdjustmentStatus();});
     $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
