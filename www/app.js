@@ -1277,7 +1277,10 @@
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
       if(meter.dataset.level!==String(level)){
         meter.dataset.level=String(level);
-        meter.style.setProperty("--meter-scale",String(level/14));
+        const percent=(level/14*100).toFixed(1)+"%";
+        // The glass-tube skin uses clip-path and reads --meter-level.
+        // Keep this legacy variable so the live fill remains visible in both layouts.
+        meter.style.setProperty("--meter-level",percent);
       }
       const isOn=active&&level>0;
       if(meter.dataset.active!==String(isOn)){
