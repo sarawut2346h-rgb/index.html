@@ -500,64 +500,23 @@ jobs:
               return outMin + clamp((v - lo) / (hi - lo), 0, 1) * (outMax - outMin);
             }
 
+            // The app's window.no12SetFullDsp(payload) is the sole source of DSP state.
+            // Never infer EQ bands or audio gains by scraping arbitrary range inputs:
+            // PEQ, visualizer, beat-light and other controls are not Graphic EQ bands.
             function scanRanges(){
-              try {
-                var all = document.querySelectorAll("input[type=range]");
-                var bands = [];
-                for (var i = 0; i < all.length; i++) {
-                  var r = all[i], k = classify(r);
-                  if (k === "volume") continue;
-                  else if (k === "balance") T.balance = normRange(r, -1, 1);
-                  else if (k === "preamp") T.preamp = normRange(r, -15, 15);
-                  else if (k === "boost") T.masterBoost = normRange(r, 0, 15);
-                  else if (k === "gain") T.masterGain = normRange(r, -15, 15);
-                  else if (k === "crossover") { T.crossover = normRange(r, 0, 1); T.subCutoff = Number(r.value) || T.subCutoff; }
-                  else if (k === "subgain") T.subGain = normRange(r, 0, 12);
-                  else if (k === "bass") T.bass = normRange(r, 0, 15);
-                  else if (k === "mid") T.mid = normRange(r, -15, 15);
-                  else if (k === "treble") T.treble = normRange(r, -15, 15);
-                  else bands.push(normRange(r, -15, 15));
-                }
-                if (bands.length > 0) T.gains = bands.slice(0, 32);
-              } catch (e) { console.warn("[No12] scanRanges failed", e); }
+              // Intentionally disabled. The application sends a complete, typed DSP payload.
             }
 
+            // Retain only the device-volume shortcut. All EQ, tone, sub and power
+            // controls are synchronized by the app through no12SetFullDsp().
             function process(t){
               try {
                 if (!t || !t.closest) return;
                 var ctrl = t.closest("input, button, select, [role=slider], [role=switch], [aria-checked], [aria-pressed], [data-no12]") || t;
-                var k = classify(ctrl);
-
-                if (ctrl.type === "range" && k === "volume") {
+                if (ctrl.type === "range" && classify(ctrl) === "volume") {
                   lastVol = null;
                   window.setNo12VolumePercent(normRange(ctrl, 0, 100));
-                  return;
                 }
-
-                if (ctrl.type === "checkbox") {
-                  if (k === "limiter") T.limiter = !!ctrl.checked;
-                  else if (k === "sub") T.subEnabled = !!ctrl.checked;
-                  else if (k === "bass") T.bass = ctrl.checked ? Math.max(8, T.bass || 0) : 0;
-                  else if (k === "mid") T.mid = ctrl.checked ? Math.max(8, T.mid || 0) : 0;
-                  else if (k === "treble") T.treble = ctrl.checked ? Math.max(8, T.treble || 0) : 0;
-                  else if (k === "boost") T.masterBoost = ctrl.checked ? Math.max(5, T.masterBoost || 0) : 0;
-                  else if (k === "power") { T.enabled = !!ctrl.checked; scanRanges(); startRamp(true); return; }
-                } else if (ctrl.tagName === "SELECT") {
-                  T.bandMode = ctrl.value || T.bandMode;
-                } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
-                  if (k === "reset") {
-                    ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
-                    T.crossover = 0.5; T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
-                    startRamp(true);
-                    return;
-                  }
-                  if (k === "power") { T.enabled = !!readActive(ctrl, T.enabled); scanRanges(); startRamp(true); return; }
-                  if (k === "limiter") T.limiter = !!readActive(ctrl, T.limiter);
-                  else if (k === "band") T.bandMode = attr(ctrl, "data-mode") || ctrl.value || (ctrl.textContent || "").trim().slice(0, 40);
-                }
-
-                scanRanges();
-                startRamp(false);
               } catch (e) { console.warn("[No12] process failed", e); }
             }
 
@@ -574,7 +533,6 @@ jobs:
             function init(){
               try {
                 hookMedia();
-                scanRanges();
                 startRamp(true);
                 if (!beatTimer) beatTimer = setInterval(updateBeat, 65);
               } catch (e) { console.warn("[No12] init failed", e); }
