@@ -3145,8 +3145,20 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
           <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP จะสุ่มเส้นโค้ง RBJ ลง EQ 31 จุดของเครื่อง</div>
         </div>
       </div>
-      <div class="action-row" style="margin-top:12px;">
-        <span class="section-note">จับเสียงภายในเพื่อให้คลื่นพื้นหลังและมิเตอร์ EQ ตอบสนองต่อเสียงเพลง</span>
+      <div class="spectrum-tools" aria-label="ตั้งค่าการตอบสนองสัญญาณ EQ">
+        <label class="spectrum-meter-mode-control" for="spectrumMeterMode">โหมดไฟ EQ
+          <select id="spectrumMeterMode" aria-label="โหมดไฟแสดงย่านเสียง">
+            <option value="all">ตามทุกย่านเสียง</option>
+            <option value="bass">เบสเท่านั้น</option>
+          </select>
+        </label>
+        <label class="spectrum-sensitivity" for="spectrumSensitivity">
+          <span>ความเข้มสัญญาณ</span>
+          <input id="spectrumSensitivity" type="range" min="1" max="3" step="0.1" value="1.8" aria-label="ความเข้มสัญญาณ">
+          <strong id="spectrumSensitivityValue">1.8×</strong>
+        </label>
+      </div>
+      <div class="action-row">
         <div class="music-actions">
           <button class="mini-btn accent" id="startMusicCaptureBtn" type="button">เริ่มจับเสียงภายใน</button>
           <button class="mini-btn" id="stopMusicCaptureBtn" type="button" disabled>หยุดจับเสียงภายใน</button>
