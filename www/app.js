@@ -373,7 +373,12 @@
   }
   function drawBeatLight(timestamp){
     beatLightFrame=0;
-    if(beatLightMode==="off"||document.hidden)return;
+    // The special visualizer is playback-reactive: do not keep a permanent
+    // animation loop running when capture is stopped or the app is backgrounded.
+    if(beatLightMode==="off"||document.hidden||!capturePolling){
+      beatLightLastTime=0;
+      return;
+    }
     if(timestamp-beatLightLastTime<30){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
     const canvas=ensureBeatLightCanvas(),rect=canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
@@ -499,7 +504,14 @@
       ctx.lineDashOffset=-beatLightPhase*(w+h)*7;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }
-    beatLightFrame=requestAnimationFrame(drawBeatLight);
+    // Let the animation sleep once the captured signal and its visual decay
+    // have settled. updateBeatLightSignal() wakes it as soon as music returns.
+    if(beatLightLevel>.012||beatLightBass>.018){
+      beatLightFrame=requestAnimationFrame(drawBeatLight);
+    }else{
+      beatLightFrame=0;
+      beatLightLastTime=0;
+    }
   }
   function updateBeatLightSignal(values,hasSignal,inputRms=0){
     const bins=Array.isArray(values)?values:[];
@@ -518,9 +530,18 @@
     const rmsLevel=Math.max(0,Math.min(100,(rmsDb+90)*1.5));
     const level=Math.max(spectrumLevel,rmsLevel*.65);
     beatLightLevel=Math.max(0,Math.min(1,(level-0.8)/42));
+    if(beatLightLevel>.012&&beatLightMode!=="off"&&capturePolling&&!document.hidden&&!beatLightFrame){
+      beatLightFrame=requestAnimationFrame(drawBeatLight);
+    }
   }
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+    if(document.hidden){
+      if(beatLightFrame)cancelAnimationFrame(beatLightFrame);
+      beatLightFrame=0;
+      beatLightLastTime=0;
+    }else if(beatLightMode!=="off"&&capturePolling&&(beatLightLevel>.012||beatLightBass>.018)&&!beatLightFrame){
+      beatLightFrame=requestAnimationFrame(drawBeatLight);
+    }
   });
   function setupBeatLightControls(){
     const autoPicker=$("beatLightAutoColorPicker");
@@ -594,7 +615,9 @@
     } else {
       document.body.dataset.special=selected;
       ensureBeatLightCanvas();
-      if(!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+      if(capturePolling&&(beatLightLevel>.012||beatLightBass>.018)&&!document.hidden&&!beatLightFrame){
+        beatLightFrame=requestAnimationFrame(drawBeatLight);
+      }
     }
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.classList.toggle("active", button.dataset.specialMode === selected);
@@ -1366,7 +1389,11 @@
       spectrumLatestPeakFrequencies = Array.isArray(result?.peakFrequenciesHz)?result.peakFrequenciesHz:[];
       spectrumLatestSignal = signal;
       updateEqSpectrumMeters(values,signal);
-      document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
+      const consoleRoot=document.querySelector(".eq-console");
+      if(consoleRoot&&consoleRoot.dataset.signal!==String(signal)){
+        consoleRoot.dataset.signal=String(signal);
+        consoleRoot.classList.toggle("has-signal",signal);
+      }
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}
@@ -1423,6 +1450,10 @@
   }
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    if(beatLightFrame)cancelAnimationFrame(beatLightFrame);
+    beatLightFrame=0;beatLightLastTime=0;beatLightBass=0;beatLightLevel=0;
+    const beatCanvas=$("beatLightCanvas");
+    if(beatCanvas){const beatContext=beatCanvas.getContext("2d");beatContext?.clearRect(0,0,beatCanvas.width,beatCanvas.height);}
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
