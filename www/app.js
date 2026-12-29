@@ -1237,26 +1237,33 @@
       }
     }
   }
+  let spectrumMeterCache = [];
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
       ? spectrumLatestFrequencyValues
       : (Array.isArray(values)?values:[]);
     const active=!!hasSignal&&source.length>0;
     updateEqModeStatus(active);
-    const bands=document.querySelectorAll(".eq-console-band");
-    for(let b=0;b<bands.length;b++){
-      const cell=bands[b],meter=cell.querySelector(".eq-console-spectrum-meter");
-      if(!meter)continue;
-      const freq=Number(cell.dataset.eqFrequency)||20;
-      const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
-      const exactBandIndex=frequencies.indexOf(freq);
-      const center=source.length?(source.length===31&&exactBandIndex>=0?exactBandIndex:position*(source.length-1)):0;
+    // Cache meter nodes and their frequency mapping; the 50 ms capture poll
+    // should not repeatedly query every EQ cell or recalculate logarithms.
+    if(!spectrumMeterCache.length||spectrumMeterCache.some(item=>!item.meter.isConnected)){
+      spectrumMeterCache=Array.from(document.querySelectorAll(".eq-console-band")).map(cell=>{
+        const freq=Number(cell.dataset.eqFrequency)||20;
+        return {
+          freq,
+          meter:cell.querySelector(".eq-console-spectrum-meter"),
+          exactBandIndex:frequencies.indexOf(freq),
+          position:Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(1000)))
+        };
+      }).filter(item=>item.meter);
+    }
+    for(let b=0;b<spectrumMeterCache.length;b++){
+      const item=spectrumMeterCache[b],meter=item.meter,freq=item.freq;
+      const center=source.length?(source.length===31&&item.exactBandIndex>=0?item.exactBandIndex:item.position*(source.length-1)):0;
       let energy=0,total=0;
       if(source.length&&spectrumResponseMode==="frequency"){
-        const exactIndex=frequencies.indexOf(freq);
-        const index=exactIndex>=0&&source.length===31?exactIndex:Math.max(0,Math.min(source.length-1,Math.round(center)));
-        energy=Math.max(0,Number(source[index])||0);
-        total=1;
+        const index=item.exactBandIndex>=0&&source.length===31?item.exactBandIndex:Math.max(0,Math.min(source.length-1,Math.round(center)));
+        energy=Math.max(0,Number(source[index])||0);total=1;
       }else if(source.length){
         const nearest=Math.round(center);
         for(let offset=-1;offset<=1;offset++){
@@ -1268,10 +1275,9 @@
       const meterEnergy=spectrumMeterMode==="bass"?(freq<=160?(total?energy/total:0):0):(total?energy/total:0);
       const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
       const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
-      const percent=(level/14*100).toFixed(1)+"%";
       if(meter.dataset.level!==String(level)){
         meter.dataset.level=String(level);
-        meter.style.setProperty("--meter-level",percent);
+        meter.style.setProperty("--meter-scale",String(level/14));
       }
       const isOn=active&&level>0;
       if(meter.dataset.active!==String(isOn)){
