@@ -1391,7 +1391,7 @@ jobs:
               private Visualizer visualizer;
               private int visualizerSessionId = -1;
               private volatile int[] spectrum = new int[7];
-              private static volatile int[] outputMixBins = new int[24];
+              private static volatile int[] outputMixBins = new int[128];
               private static volatile int[] outputMixFrequencyBins = new int[0];
               private static volatile double[] outputMixPeakFrequenciesHz = new double[0];
               private static volatile boolean outputMixActive = false;
@@ -1547,8 +1547,13 @@ jobs:
                       service.putExtra("projectionData", result.getData());
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(service);
                       else ctx.startService(service);
+                      // Prefer Android's output-mix tap: its effect chain runs after per-player
+                      // session effects, so the PEQ background can follow the processed signal.
+                      // Keep MediaProjection alive as the compatibility fallback and for frequency mode.
+                      boolean postDspVisualizerStarted = startOutputMixVisualizerInternal();
                       JSObject response = new JSObject();
                       response.put("captureMode", "media_projection");
+                      response.put("postDspVisualizer", postDspVisualizerStarted);
                       response.put("status", "starting");
                       call.resolve(response);
                   } catch (Throwable t) {
@@ -1556,14 +1561,14 @@ jobs:
                   }
               }
 
-              private synchronized void startOutputMixVisualizer(PluginCall call) {
+              private synchronized boolean startOutputMixVisualizerInternal() {
                   try {
                       releaseVisualizer();
                       outputMixStatus = "starting";
                       outputMixError = "";
                       outputMixReadCount = 0;
                       outputMixRms = 0.0;
-                      outputMixBins = new int[24];
+                      outputMixBins = new int[128];
 
                       final Visualizer v = new Visualizer(0); // 0 = device output mix
                       int[] range = Visualizer.getCaptureSizeRange();
@@ -1584,7 +1589,7 @@ jobs:
 
                           @Override public void onFftDataCapture(Visualizer effect, byte[] fft, int samplingRate) {
                               try {
-                                  final int count = 24;
+                                  final int count = 128;
                                   final double minHz = 20.0, maxHz = 20000.0;
                                   final double sampleHz = Math.max(8000.0, samplingRate / 1000.0);
                                   final double binHz = sampleHz / Math.max(2, fft.length);
@@ -1646,13 +1651,13 @@ jobs:
                       visualizerSessionId = 0;
                       outputMixActive = true;
                       outputMixStatus = "capturing";
-                      call.resolve(new JSObject());
+                      return true;
                   } catch (Throwable t) {
                       releaseVisualizer();
                       outputMixStatus = "error";
                       outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
-                      Log.e(TAG, "Output Mix Visualizer unavailable", t);
-                      call.reject("เครื่องไม่อนุญาตให้อ่านเสียงรวมโดยไม่จับคู่แอป: " + outputMixError);
+                      Log.e(TAG, "Output Mix Visualizer unavailable; MediaProjection will remain active", t);
+                      return false;
                   }
               }
 
@@ -1803,21 +1808,6 @@ jobs:
                   call.resolve(ret);
               }
 
-              // Experimental-only entry point. It leaves the MediaProjection AudioRecord service
-              // running so the output-mix signal can be compared against the existing capture path.
-              @PluginMethod
-              public synchronized void startOutputMixVisualizerExperiment(PluginCall call) {
-                  startOutputMixVisualizer(call);
-              }
-
-              // Stop only the experimental output-mix tap; do not stop the existing playback capture.
-              @PluginMethod
-              public synchronized void stopOutputMixVisualizerExperiment(PluginCall call) {
-                  releaseVisualizer();
-                  outputMixStatus = "stopped";
-                  call.resolve();
-              }
-
               private synchronized void releaseVisualizer() {
                   try {
                       if (visualizer != null) {
@@ -1830,7 +1820,7 @@ jobs:
                   visualizerSessionId = -1;
                   spectrum = new int[7];
                   outputMixActive = false;
-                  outputMixBins = new int[24];
+                  outputMixBins = new int[128];
                   outputMixFrequencyBins = new int[0];
                   outputMixPeakFrequenciesHz = new double[0];
                   outputMixRms = 0.0;
