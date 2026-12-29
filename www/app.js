@@ -1430,9 +1430,11 @@
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
         setMusicStatus("ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง");
       } else {
-        const captureSourceLabel=result?.captureMode==="output_mix_visualizer"
-          ?"Output Mix (ยังไม่ยืนยันตำแหน่งหลัง DSP)"
-          :"Playback Capture (สำรอง • ไม่ยืนยันหลัง DSP)";
+        const captureSourceLabel=result?.captureMode==="session_visualizer"
+          ?"Audio Session Tap • "+(result?.visualizerPackage||"แอปเพลง")+" • Session "+(result?.visualizerSessionId||"?")+" (ตำแหน่งเทียบ DSP ต้องยืนยัน)"
+          :result?.captureMode==="output_mix_visualizer"
+            ?"Output Mix (สำรอง • ตำแหน่งหลัง DSP ไม่รับประกัน)"
+            :"Playback Capture (สำรอง • ไม่ยืนยันหลัง DSP)";
         setMusicStatus(!active?"ระบบจับเสียงหยุดทำงาน":signal
           ?"กำลังเล่นเพลง • "+captureSourceLabel
           :"กำลังจับเสียง • "+captureSourceLabel+" • รอเพลงเล่น",signal);
