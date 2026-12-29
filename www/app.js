@@ -1091,7 +1091,6 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
-  let outputMixExperimentActive = false;
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -1168,29 +1167,6 @@
     if(label)label.textContent=spectrumSensitivity.toFixed(1)+"×";
     try{localStorage.setItem("thanadon-spectrum-sensitivity",String(spectrumSensitivity));}catch(_){}
   }
-  // Estimate the app's EQ curve for the visualizer when native capture is pre-DSP.
-  // This is a display estimate, not a microphone measurement of the speaker output.
-  function getSpectrumAdjustmentDb(hz) {
-    if(!enabled)return 0;
-    const bell=(center,width)=>Math.exp(-0.5*Math.pow(Math.log2(hz/center)/width,2));
-    const bass=(Number($("bassBoostSlider")?.value)||0)*TONE_RESPONSE_SCALE*bell(90,1.05);
-    const mid=(Number($("midBoostSlider")?.value)||0)*TONE_RESPONSE_SCALE*bell(1000,1.25);
-    const treble=(Number($("trebleBoostSlider")?.value)||0)*TONE_RESPONSE_SCALE*bell(8000,1.15);
-    const bands=getEffectiveGains();
-    let bandDb=0,total=0;
-    for(let i=0;i<Math.min(frequencies.length,bands.length);i++){
-      const weight=bell(frequencies[i],.32);
-      bandDb+=(Number(bands[i])||0)*weight;total+=weight;
-    }
-    bandDb=total?bandDb/total:0;
-    const subOn=subEnabled&&hz<=Number($("subCutoffSlider")?.value||80);
-    const subDb=subOn?(Number($("subGainSlider")?.value)||0)*SUB_RESPONSE_SCALE:0;
-    const masterDb=(Number($("preampSlider")?.value)||0)
-      +(Number($("masterGainSlider")?.value)||0)
-      +(Number($("masterBoostSlider")?.value)||0);
-    return bandDb+bass+mid+treble+subDb+masterDb;
-  }
-
   function eqSpectrumColor(position) {
     const stops=["#3978ff","#20c9ff","#20e2c2","#9be94b","#ffe04a","#ff9a35","#ff5266","#df4cff"];
     const p=Math.max(0,Math.min(1,position))*(stops.length-1);
@@ -1363,10 +1339,6 @@
       const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length-1)));
       let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
-      if(active&&enabled){
-        const hz=20*Math.pow(1000,position);
-        raw=Math.max(0,Math.min(100,raw+getSpectrumAdjustmentDb(hz)*1.2));
-      }
       const target=active?raw:0;
       spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.52 : 0.28);
       if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
@@ -1482,7 +1454,6 @@
     try {
       await plugin.startPlaybackCapture();
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
-      $("postDspProbeBtn") && ($("postDspProbeBtn").disabled=false);
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
@@ -1498,8 +1469,6 @@
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
-    outputMixExperimentActive=false;
-    const probeButton=$("postDspProbeBtn");if(probeButton){probeButton.disabled=true;probeButton.textContent="ทดสอบ Post-DSP";}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
@@ -2510,34 +2479,6 @@
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
-    $("postDspProbeBtn")?.addEventListener("click", async () => {
-      const button=$("postDspProbeBtn"),plugin=getPlugin();
-      if(!button||!plugin)return;
-      button.disabled=true;
-      try{
-        if(!outputMixExperimentActive){
-          if(typeof plugin.startOutputMixVisualizerExperiment!=="function")throw new Error("ไม่พบ Output Mix experiment ใน APK");
-          await plugin.startOutputMixVisualizerExperiment();
-          const result=await plugin.getVisualizerData();
-          if(!result?.active||result.captureMode!=="output_mix_visualizer")throw new Error(result?.captureError||"Output Mix ยังไม่ส่งสัญญาณ");
-          outputMixExperimentActive=true;
-          button.textContent="กลับไปใช้การจับเสียงเดิม";
-          setMusicStatus("ทดลอง Output Mix แล้ว • ปรับ EQ เพื่อเปรียบเทียบการตอบสนอง",true);
-        }else{
-          if(typeof plugin.stopOutputMixVisualizerExperiment==="function")await plugin.stopOutputMixVisualizerExperiment();
-          outputMixExperimentActive=false;
-          button.textContent="ทดสอบ Post-DSP";
-          setMusicStatus("กลับมาใช้การจับเสียงเดิมแล้ว",true);
-          pollPlaybackCapture();
-        }
-      }catch(err){
-        outputMixExperimentActive=false;
-        button.textContent="ทดสอบ Post-DSP";
-        const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
-        setMusicStatus("ทดลอง Output Mix ไม่สำเร็จ: "+detail);
-        notify("Post-DSP probe: "+detail);
-      }finally{button.disabled=!capturePolling;}
-    });
     $("spectrumVisibilityBtn")?.addEventListener("click",()=>setSpectrumVisible(!spectrumVisible));
     $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));
     $("spectrumMeterMode")?.addEventListener("change",e=>setSpectrumMeterMode(e.target.value));
