@@ -1106,8 +1106,13 @@
   let spectrumRenderFrame = 0;
   let spectrumLastFrameAt = 0;
   function canRenderMusicSpectrum() {
-    const canvas=$("musicSpectrumCanvas");
-    return !!canvas&&capturePolling&&!document.hidden&&spectrumVisible&&canvas.getClientRects().length>0;
+    const musicCanvas=$("musicSpectrumCanvas");
+    const peqCanvas=$("peqSpectrumBackground");
+    const musicVisible=!!musicCanvas&&musicCanvas.getClientRects().length>0;
+    const peqVisible=!!peqCanvas&&peqCanvas.getClientRects().length>0;
+    // Keep the shared playback-capture animation alive when either visualizer is on screen.
+    // The Parametric EQ background must not depend on the separate Music Spectrum panel.
+    return capturePolling&&!document.hidden&&spectrumVisible&&(musicVisible||peqVisible);
   }
   function runSpectrumRenderFrame(timestamp) {
     spectrumRenderFrame = 0;
