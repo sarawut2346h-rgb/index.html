@@ -1901,6 +1901,8 @@ jobs:
                   ret.put("visualizerError", outputMixError);
                   ret.put("visualizerSessionId", visualizerSessionId);
                   ret.put("visualizerPackage", visualizerSessionId > 0 ? No12SessionReceiver.packageForSession(visualizerSessionId) : "");
+                  ret.put("preferredSessionId", No12SessionReceiver.preferredSessionId());
+                  ret.put("lastVisualizerSessionAttempted", lastVisualizerSessionAttempted);
                   call.resolve(ret);
               }
 
