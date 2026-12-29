@@ -1125,6 +1125,10 @@
   function stopSpectrumRender() {
     if (spectrumRenderFrame) cancelAnimationFrame(spectrumRenderFrame);
     spectrumRenderFrame = 0;
+    peqVisualizerLevels.fill(0);
+    peqVisualizerPeaks.fill(0);
+    const background=$("peqSpectrumBackground");
+    if(background){const context=background.getContext("2d");context?.clearRect(0,0,background.width,background.height);}
   }
   let spectrumSensitivity = 1.8;
   let spectrumMeterMode = "all";
