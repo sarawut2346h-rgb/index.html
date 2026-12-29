@@ -1091,6 +1091,7 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
+  let outputMixExperimentActive = false;
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -1481,6 +1482,7 @@
     try {
       await plugin.startPlaybackCapture();
       captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      $("postDspProbeBtn") && ($("postDspProbeBtn").disabled=false);
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
@@ -1496,6 +1498,8 @@
   async function stopPlaybackCapture() {
     capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
+    outputMixExperimentActive=false;
+    const probeButton=$("postDspProbeBtn");if(probeButton){probeButton.disabled=true;probeButton.textContent="ทดสอบ Post-DSP";}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
     const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
@@ -2506,6 +2510,34 @@
     // Bind capture controls before the rest of the UI initializes. If another
     // optional control fails during setup, internal-audio capture must remain usable.
     $("startMusicCaptureBtn")?.addEventListener("click", startPlaybackCapture);
+    $("postDspProbeBtn")?.addEventListener("click", async () => {
+      const button=$("postDspProbeBtn"),plugin=getPlugin();
+      if(!button||!plugin)return;
+      button.disabled=true;
+      try{
+        if(!outputMixExperimentActive){
+          if(typeof plugin.startOutputMixVisualizerExperiment!=="function")throw new Error("ไม่พบ Output Mix experiment ใน APK");
+          await plugin.startOutputMixVisualizerExperiment();
+          const result=await plugin.getVisualizerData();
+          if(!result?.active||result.captureMode!=="output_mix_visualizer")throw new Error(result?.captureError||"Output Mix ยังไม่ส่งสัญญาณ");
+          outputMixExperimentActive=true;
+          button.textContent="กลับไปใช้การจับเสียงเดิม";
+          setMusicStatus("ทดลอง Output Mix แล้ว • ปรับ EQ เพื่อเปรียบเทียบการตอบสนอง",true);
+        }else{
+          if(typeof plugin.stopOutputMixVisualizerExperiment==="function")await plugin.stopOutputMixVisualizerExperiment();
+          outputMixExperimentActive=false;
+          button.textContent="ทดสอบ Post-DSP";
+          setMusicStatus("กลับมาใช้การจับเสียงเดิมแล้ว",true);
+          pollPlaybackCapture();
+        }
+      }catch(err){
+        outputMixExperimentActive=false;
+        button.textContent="ทดสอบ Post-DSP";
+        const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
+        setMusicStatus("ทดลอง Output Mix ไม่สำเร็จ: "+detail);
+        notify("Post-DSP probe: "+detail);
+      }finally{button.disabled=!capturePolling;}
+    });
     $("spectrumVisibilityBtn")?.addEventListener("click",()=>setSpectrumVisible(!spectrumVisible));
     $("spectrumSensitivity")?.addEventListener("input",e=>setSpectrumSensitivity(e.target.value));
     $("spectrumMeterMode")?.addEventListener("change",e=>setSpectrumMeterMode(e.target.value));
