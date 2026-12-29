@@ -1282,12 +1282,17 @@
     const source=(spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length)
       ? spectrumLatestFrequencyValues : (Array.isArray(values)?values:[]);
     const active=!!hasSignal&&source.length>0;
-    const left=42,right=12,top=14,bottom=34;
+    // Keep plot margins proportional so the bars stay inside the graph in either orientation.
+    const left=Math.min(42,Math.max(6,w*.12));
+    const right=Math.min(12,Math.max(4,w*.025));
+    const top=Math.min(14,Math.max(4,h*.06));
+    const bottom=Math.min(34,Math.max(10,h*.14));
     const usableW=Math.max(1,w-left-right);
     const step=usableW/peqVisualizerBars;
-    const maxHeight=Math.max(8,h-top-bottom);
-    // Use the exact same 12-color palette and color interpolation as the glass tubes.
-    const highlight="#ffffff";
+    const maxHeight=Math.max(4,h-top-bottom);
+    // Hard-clip every spectrum bar and peak to the canvas bounds.
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
     for(let i=0;i<peqVisualizerBars;i++){
       const position=(i+.5)/peqVisualizerBars;
       const sample=position*Math.max(0,source.length-1);
@@ -1302,8 +1307,8 @@
       const level=peqVisualizerLevels[i];
       peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
       const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
-      const x=left+i*step+step*.19;
-      const barW=Math.max(.8,step*.62);
+      const barW=Math.max(.5,Math.min(step*.62,step));
+      const x=Math.max(left,Math.min(w-right-barW,left+i*step+step*.19));
       // Fixed four-color vertical gradient, ordered bottom-to-top:
       // sky blue -> green -> yellow -> orange-red.
       const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-maxHeight);
@@ -1323,6 +1328,7 @@
         ctx.fillRect(x,peakY,barW,1.2);
       }
     }
+    ctx.restore();
     ctx.globalAlpha=1;
   }
 
