@@ -715,6 +715,7 @@
     // Keep the complete Professional Parametric EQ card (including its live spectrum canvas)
     // attached across Graphic EQ rebuilds; moving the node preserves its listeners and state.
     const parametricEqCard = $("parametricEqCard");
+    bandModeHeader?.remove();
     parametricEqCard?.remove();
     host.innerHTML = "";
     const list = modes[bandCount];
