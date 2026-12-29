@@ -2540,7 +2540,10 @@
         if(!plugin?.getSessionInfo)throw new Error("Native session API unavailable");
         const info=await plugin.getSessionInfo();
         const ids=Array.isArray(info.sessionIds)?info.sessionIds.join(","):"";
-        $("sessionStatusText").textContent="Now: "+(info.nowPlayingPackage||"ไม่มี MediaSession")+" • FX: "+(info.packageName||"ไม่มี session broadcast")+" #"+(ids||info.sessionId||0)+" • DSP: "+(info.dspStatus||"ยังไม่ sync")+" • Visualizer: "+(info.visualizerStatus||"idle")+" ("+(info.visualizerReadCount||0)+")";
+        const tap=Number(info.visualizerSessionId)>0
+          ?(info.visualizerPackage||"ไม่ทราบแอป")+"#"+info.visualizerSessionId
+          :"Output Mix";
+        $("sessionStatusText").textContent="Now: "+(info.nowPlayingPackage||"ไม่มี MediaSession")+" • FX: "+(info.packageName||"ไม่มี session broadcast")+" #"+(ids||info.sessionId||0)+" • DSP: "+(info.dspStatus||"ยังไม่ sync")+" • Tap: "+tap+" • VIS: "+(info.visualizerStatus||"idle")+" ("+(info.visualizerReadCount||0)+")";
         notify("อ่านสถานะเซสชัน Android แล้ว");
       }catch(_){
         $("sessionStatusText").textContent="ไม่พบข้อมูลเซสชันเสียง Android • EQ ทดสอบได้เฉพาะภายในแอป";
