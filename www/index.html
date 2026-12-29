@@ -1023,6 +1023,35 @@
     }
 
 
+    /* Balanced mobile sizing: reclaim EQ space without shrinking touch targets */
+    @media(max-width:700px){
+      #nowPlayingCard{padding:14px 14px 13px;border-radius:21px}
+      #nowPlayingCard .section-head{margin-bottom:10px}
+      #nowPlayingCard .section-title{font-size:.96rem}
+      #nowPlayingCard .section-note{font-size:.76rem}
+      .now-playing-row{gap:11px;margin:10px 0;padding:11px;min-height:0;border-radius:17px}
+      .now-playing-art{width:76px;height:76px;flex:0 0 76px;border-radius:15px;font-size:30px}
+      .now-playing-title{font-size:15px;line-height:1.32}
+      .now-playing-sub{font-size:11px;margin-top:4px;line-height:1.3}
+      .now-playing-state{font-size:10px;padding:5px 8px}
+      .now-playing-transport{gap:9px;margin:0 0 9px}
+      .now-playing-transport .mini-btn{min-width:48px;min-height:42px;padding:7px 11px;font-size:.92rem;border-radius:11px}
+      .now-playing-transport #nowPlayingPlayPauseBtn{min-width:56px}
+      #nowPlayingCard .now-playing-controls{gap:8px;padding-top:0}
+      .page-nav{gap:6px;padding:6px}
+      .page-tab{padding:8px 4px;border-radius:11px;font-size:.75rem;min-height:68px}
+      .page-tab span{font-size:.98rem;margin-bottom:2px}
+      .page-hint{font-size:.66rem;margin-top:-5px}
+    }
+    @media(max-width:420px){
+      #nowPlayingCard{padding:12px 12px 11px}
+      .now-playing-row{gap:10px;padding:10px}
+      .now-playing-art{width:70px;height:70px;flex-basis:70px}
+      .now-playing-title{font-size:14px}
+      .now-playing-sub{font-size:10.5px}
+      .page-tab{min-height:64px;padding:7px 3px}
+    }
+
     /* Mobile WebView performance: lighter glass compositing on phones */
     @media (max-width: 700px) {
       body[data-surface="liquid"] { background-attachment: scroll; }
