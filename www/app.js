@@ -718,7 +718,6 @@
     // Preserve the existing live-capture controls and spectrum canvas across EQ rebuilds.
     const existingCaptureDock = host.querySelector(".eq-console-capture");
     const captureTools = existingCaptureDock?.querySelector(".spectrum-tools") || visualizerCard?.querySelector(".spectrum-tools");
-    captureTools?.querySelector("#spectrumVisibilityBtn")?.remove();
     const captureActions = existingCaptureDock?.querySelector(".action-row") || visualizerCard?.querySelector(".action-row");
     host.innerHTML = "";
     const list = modes[bandCount];
