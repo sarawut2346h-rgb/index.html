@@ -1304,9 +1304,8 @@
       const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight);
       const x=left+i*step+step*.19;
       const barW=Math.max(.8,step*.62);
-      const barColor=beatLightColor(position);
       if(barHeight>0){
-        // Four-color spectrum gradient, ordered from the bottom upward:
+        // Fixed four-color vertical gradient, ordered bottom-to-top:
         // sky blue -> green -> yellow -> orange-red.
         const barGradient=ctx.createLinearGradient(0,h-bottom,0,h-bottom-barHeight);
         barGradient.addColorStop(0,"#38CFFF");
