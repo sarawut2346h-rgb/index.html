@@ -1073,7 +1073,9 @@
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
-    const effectiveGains = getEffectiveGains();
+    // PEQ is applied by the dedicated 10-biquad stage below; keep this stage Graphic-EQ-only.
+    // Headroom estimation still uses getEffectiveGains() so combined boosts remain protected.
+    const effectiveGains = getGraphicGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     const nyquist = audio.sampleRate * 0.5;
     nodes.peqFilters.forEach((filter,i)=>{
