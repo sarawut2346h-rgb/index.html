@@ -1898,15 +1898,15 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     #nowPlayingCard .now-playing-display-toggle .section-note{display:inline-block;position:static;line-height:1.4;white-space:nowrap;margin:0}
 
     /* Simple, touch-friendly spectrum sensitivity control */
-    #eq-console-capture .spectrum-tools-clean{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;margin-top:12px}
-    #eq-console-capture .spectrum-sensitivity-control{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:11px 13px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.045);box-sizing:border-box}
-    #eq-console-capture .spectrum-sensitivity-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.82rem;color:var(--text-secondary)}
-    #eq-console-capture .spectrum-sensitivity-heading strong{font-size:1rem;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
-    #eq-console-capture .spectrum-horizontal-slider{display:block!important;width:100%!important;height:34px!important;margin:0!important;padding:0!important;writing-mode:horizontal-tb!important;direction:ltr!important;appearance:none!important;-webkit-appearance:none!important;background:transparent!important;cursor:pointer;touch-action:pan-y}
-    #eq-console-capture .spectrum-horizontal-slider::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
-    #eq-console-capture .spectrum-horizontal-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:25px;height:25px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
-    #eq-console-capture .spectrum-horizontal-slider::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
-    #eq-console-capture .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    #musicVisualizerCard .spectrum-tools-clean{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:100%;margin-top:12px}
+    #musicVisualizerCard .spectrum-sensitivity-control{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:11px 13px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(255,255,255,.045);box-sizing:border-box}
+    #musicVisualizerCard .spectrum-sensitivity-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:.82rem;color:var(--text-secondary)}
+    #musicVisualizerCard .spectrum-sensitivity-heading strong{font-size:1rem;color:var(--accent-highlight);font-variant-numeric:tabular-nums}
+    #musicVisualizerCard .spectrum-horizontal-slider{display:block!important;width:100%!important;height:34px!important;margin:0!important;padding:0!important;writing-mode:horizontal-tb!important;direction:ltr!important;appearance:none!important;-webkit-appearance:none!important;background:transparent!important;cursor:pointer;touch-action:pan-y}
+    #musicVisualizerCard .spectrum-horizontal-slider::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
+    #musicVisualizerCard .spectrum-horizontal-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:25px;height:25px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+    #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent-primary),var(--accent-secondary));border:1px solid rgba(255,255,255,.16)}
+    #musicVisualizerCard .spectrum-horizontal-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent-primary);box-shadow:0 2px 8px rgba(0,0,0,.45)}
     #eq-console-capture #spectrumVisibilityBtn{align-self:flex-start}
 
 
@@ -1955,7 +1955,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
     body[data-ui-style="rgb"] .app-page[data-page="0"].active{display:flex;flex-direction:column;gap:12px}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(4){order:-2;border:1px solid #a855f7;box-shadow:0 0 24px #8b5cf633}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(2){order:-1}
-    body[data-ui-style="rgb"] .music-spectrum-box{height:220px;border:1px solid #00d9ff88;box-shadow:0 0 20px #00d9ff22}
+    body[data-ui-style="rgb"] #musicVisualizerCard .music-spectrum-box{height:220px;border:1px solid #00d9ff88;box-shadow:0 0 20px #00d9ff22}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(1){order:0}
     body[data-ui-style="rgb"] .app-page[data-page="0"]>section:nth-child(3){order:1}
     body[data-ui-style="rgb"] .app-page[data-page="1"].active{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
@@ -2058,7 +2058,7 @@ body[data-mode="light"] .rotary-number{color:#172033;text-shadow:none}
       body[data-ui-style] .app-page[data-page="0"]>section{width:100%;min-width:0}
       body[data-ui-style] #nowPlayingCard{display:flex;flex-direction:column}
       body[data-ui-style] #nowPlayingCard .now-playing-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}
-      body[data-ui-style] #musicSpectrumVisual{order:2}
+      body[data-ui-style] #musicVisualizerCard #musicSpectrumVisual{order:2}
       body[data-ui-style] #musicVisualizerCard .spectrum-tools{order:3;display:grid;grid-template-columns:1fr 1fr}
       body[data-ui-style] #musicVisualizerCard .action-row{order:4}
       body[data-ui-style] .app-page[data-page="0"]>section:nth-child(1){order:1}
