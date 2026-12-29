@@ -712,9 +712,11 @@
     const host = $("bandsContainer");
     if (!host) return;
     const visualizerCard = $("musicVisualizerCard");
-    // Keep capture controls alive when renderBands() rebuilds the EQ after mode/preset changes.
+    const bandModeHeader = $("bandModeHeader");
+    const visualizerHeader = visualizerCard?.querySelector(".section-head");
+    const musicSpectrumVisual = $("musicSpectrumVisual");
+    // Preserve the existing live-capture controls and spectrum canvas across EQ rebuilds.
     const existingCaptureDock = host.querySelector(".eq-console-capture");
-    const captureStatus = existingCaptureDock?.querySelector(".music-status") || $("musicStatusText")?.closest(".music-status");
     const captureTools = existingCaptureDock?.querySelector(".spectrum-tools") || visualizerCard?.querySelector(".spectrum-tools");
     captureTools?.querySelector("#spectrumVisibilityBtn")?.remove();
     const captureActions = existingCaptureDock?.querySelector(".action-row") || visualizerCard?.querySelector(".action-row");
@@ -848,11 +850,15 @@
     scroll.append(makeRow("L"),makeRow("R"));
     const captureDock = document.createElement("div");
     captureDock.className = "eq-console-capture";
-    if (captureStatus) captureDock.appendChild(captureStatus);
     if (captureTools) captureDock.appendChild(captureTools);
     if (captureActions) captureDock.appendChild(captureActions);
+    // Order: band-count selector above the glass EQ, then the live music spectrum directly below it.
+    if (bandModeHeader) consoleRoot.appendChild(bandModeHeader);
+    consoleRoot.append(toolbar,modeStatus,scroll);
+    if (musicSpectrumVisual) consoleRoot.appendChild(musicSpectrumVisual);
+    if (visualizerHeader) consoleRoot.appendChild(visualizerHeader);
+    consoleRoot.appendChild(captureDock);
     if (visualizerCard) visualizerCard.remove();
-    consoleRoot.append(toolbar,modeStatus,captureDock,scroll);
     host.appendChild(consoleRoot);
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
