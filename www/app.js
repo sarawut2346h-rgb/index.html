@@ -81,7 +81,12 @@
   const EQ_RESPONSE_SCALE = 1.0;
   const TONE_RESPONSE_SCALE = 1.0;
   const SUB_RESPONSE_SCALE = 0.5;
-  const PEQ_SAMPLE_RATE = 48000;
+  // Match the active Web Audio engine. Before it starts, use the app's 48 kHz reference.
+  // Android whole-phone DSP remains a 31-band approximation and does not expose per-band Q.
+  function getPeqSampleRate() {
+    return audio && audio.state !== "closed" && Number.isFinite(audio.sampleRate) && audio.sampleRate > 0
+      ? audio.sampleRate : 48000;
+  }
   const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
   const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
 
@@ -94,8 +99,8 @@
     return 20*Math.pow(1000,p);
   }
   function peqBandCoefficients(band) {
-    const fs=PEQ_SAMPLE_RATE;
-    const f=Math.max(20,Math.min(20000,Number(band.freq)||20));
+    const fs=getPeqSampleRate();
+    const f=Math.max(20,Math.min(Math.min(20000,fs*0.499),Number(band.freq)||20));
     const q=Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(band.q)||1));
     const db=Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(band.gain)||0));
     const A=Math.pow(10,db/40), w0=2*Math.PI*f/fs;
@@ -132,7 +137,8 @@
   function peqBandResponse(band,hz) {
     if(!band || band.enabled===false || !(hz>0) || !(band.freq>0))return 0;
     const [b0,b1,b2,,a1,a2]=peqBandCoefficients(band);
-    const w=2*Math.PI*Math.min(hz,PEQ_SAMPLE_RATE*0.499)/PEQ_SAMPLE_RATE;
+    const fs=getPeqSampleRate();
+    const w=2*Math.PI*Math.min(hz,fs*0.499)/fs;
     const c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
     const nr=b0+b1*c1+b2*c2,ni=-(b1*s1+b2*s2);
     const dr=1+a1*c1+a2*c2,di=-(a1*s1+a2*s2);
@@ -1006,6 +1012,9 @@
     const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
     low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
     const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
+    // True in-app 10-band parametric stage: each band is a real Web Audio biquad.
+    // Frequency, Q, gain and filter type are applied directly to the audio path.
+    const peqFilters=DEFAULT_PEQ_BANDS.map(()=>audio.createBiquadFilter());
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
     const subGain=audio.createGain();subGain.gain.value=0;
     const mix=audio.createGain();
@@ -1014,10 +1023,11 @@
     analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
+    peqFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
     comp.connect(analyser);analyser.connect(audio.destination);
-    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
+    nodes={input,pre,low,mid,high,eqFilters,peqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
@@ -1060,6 +1070,15 @@
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
+    const nyquist = audio.sampleRate * 0.5;
+    nodes.peqFilters.forEach((filter,i)=>{
+      const band=peqBands[i] || DEFAULT_PEQ_BANDS[i];
+      const type=band.type==="Low Shelf"?"lowshelf":band.type==="High Shelf"?"highshelf":"peaking";
+      filter.type=type;
+      filter.frequency.setTargetAtTime(Math.max(20,Math.min(20000,nyquist*0.98,Number(band.freq)||20)),now,.02);
+      filter.Q.setTargetAtTime(Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(band.q)||1)),now,.02);
+      filter.gain.setTargetAtTime(on&&band.enabled!==false?Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(band.gain)||0)):0,now,.02);
+    });
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
