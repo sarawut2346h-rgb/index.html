@@ -1120,14 +1120,35 @@ jobs:
           import android.util.Log;
 
           import java.util.LinkedHashSet;
+          import java.util.LinkedHashMap;
+          import java.util.Map;
           import java.util.Set;
 
           public class No12SessionReceiver extends BroadcastReceiver {
               private static final String TAG = "No12Eq";
               private static final int MAX_SESSIONS = 16;
               private static final Set<Integer> SESSIONS = new LinkedHashSet<>();
+              private static final Map<Integer, String> SESSION_PACKAGES = new LinkedHashMap<>();
               public static volatile int lastSessionId = 0;
               public static volatile String lastPackageName = "System Mix";
+
+              public static int preferredSessionId() {
+                  synchronized (SESSIONS) {
+                      String playingPackage = No12MediaListenerService.packageName;
+                      if (playingPackage != null && !playingPackage.trim().isEmpty()) {
+                          int match = 0;
+                          for (Map.Entry<Integer, String> entry : SESSION_PACKAGES.entrySet()) {
+                              if (playingPackage.equals(entry.getValue())) match = entry.getKey();
+                          }
+                          return match;
+                      }
+                      return lastSessionId > 0 && SESSIONS.contains(lastSessionId) ? lastSessionId : 0;
+                  }
+              }
+
+              public static String packageForSession(int sessionId) {
+                  synchronized (SESSIONS) { return SESSION_PACKAGES.get(sessionId); }
+              }
 
               public static int[] snapshot() {
                   synchronized (SESSIONS) {
@@ -1155,8 +1176,13 @@ jobs:
                                   SESSIONS.remove(first);
                               }
                               SESSIONS.add(sid);
+                              String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
+                              if (pkg != null && !pkg.trim().isEmpty()) SESSION_PACKAGES.put(sid, pkg.trim());
                           }
-                          if (evicted > 0) No12EqService.releaseSession(evicted);
+                          if (evicted > 0) {
+                              synchronized (SESSIONS) { SESSION_PACKAGES.remove(evicted); }
+                              No12EqService.releaseSession(evicted);
+                          }
                           lastSessionId = sid;
                           String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
                           if (pkg != null && !pkg.trim().isEmpty()) lastPackageName = pkg.trim();
@@ -1164,9 +1190,12 @@ jobs:
                       } else if (AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
                           synchronized (SESSIONS) {
                               SESSIONS.remove(sid);
+                              SESSION_PACKAGES.remove(sid);
                               if (lastSessionId == sid) {
                                   lastSessionId = 0;
                                   for (Integer remaining : SESSIONS) lastSessionId = remaining;
+                                  String remainingPackage = SESSION_PACKAGES.get(lastSessionId);
+                                  if (remainingPackage != null) lastPackageName = remainingPackage;
                               }
                           }
                           No12EqService.releaseSession(sid);
@@ -1529,10 +1558,11 @@ jobs:
                       // Prefer Android's output-mix tap: its effect chain runs after per-player
                       // session effects, so the PEQ background can follow the processed signal.
                       // Keep MediaProjection alive as the compatibility fallback and for frequency mode.
-                      boolean postDspVisualizerStarted = startOutputMixVisualizerInternal();
+                      boolean sessionVisualizerStarted = startOutputMixVisualizerInternal();
                       JSObject response = new JSObject();
                       response.put("captureMode", "media_projection");
-                      response.put("postDspVisualizer", postDspVisualizerStarted);
+                      response.put("sessionVisualizer", sessionVisualizerStarted);
+                      response.put("visualizerSessionId", visualizerSessionId);
                       response.put("status", "starting");
                       call.resolve(response);
                   } catch (Throwable t) {
@@ -1540,7 +1570,27 @@ jobs:
                   }
               }
 
+              private volatile int lastVisualizerSessionAttempted = -1;
+
               private synchronized boolean startOutputMixVisualizerInternal() {
+                  int preferredSession = No12SessionReceiver.preferredSessionId();
+                  if (preferredSession > 0) {
+                      lastVisualizerSessionAttempted = preferredSession;
+                      if (startVisualizerForSessionInternal(preferredSession)) return true;
+                  }
+                  lastVisualizerSessionAttempted = 0;
+                  return startVisualizerForSessionInternal(0);
+              }
+
+              private synchronized void refreshSessionVisualizerIfNeeded() {
+                  int preferredSession = No12SessionReceiver.preferredSessionId();
+                  if (preferredSession == visualizerSessionId || preferredSession == lastVisualizerSessionAttempted) return;
+                  lastVisualizerSessionAttempted = preferredSession;
+                  if (preferredSession > 0 && startVisualizerForSessionInternal(preferredSession)) return;
+                  startVisualizerForSessionInternal(0);
+              }
+
+              private synchronized boolean startVisualizerForSessionInternal(final int sessionId) {
                   try {
                       releaseVisualizer();
                       outputMixStatus = "starting";
@@ -1549,7 +1599,7 @@ jobs:
                       outputMixRms = 0.0;
                       outputMixBins = new int[128];
 
-                      final Visualizer v = new Visualizer(0); // 0 = device output mix
+                      final Visualizer v = new Visualizer(sessionId); // Prefer the exact playing app session; 0 is only the global mix fallback
                       int[] range = Visualizer.getCaptureSizeRange();
                       if (range == null || range.length < 2 || range[1] < 128) {
                           v.release();
@@ -1639,7 +1689,7 @@ jobs:
                       }
 
                       visualizer = v;
-                      visualizerSessionId = 0;
+                      visualizerSessionId = sessionId;
                       outputMixActive = true;
                       outputMixStatus = "capturing";
                       return true;
@@ -1770,8 +1820,9 @@ jobs:
                   String projectionStatus = No12PlaybackCaptureService.captureStatus();
                   boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
                   boolean frequencyMode = call.getBoolean("frequencyMode", false);
-                  // FREQUENCY analysis requires the 16,384-sample capture path.
-                  // The short Android Output Mix FFT cannot resolve the narrow bass bands reliably.
+                  // For the PEQ background, prefer the Visualizer attached to the exact media-player
+                  // audio session. MediaProjection remains the compatibility/frequency-analysis path.
+                  if (!frequencyMode) refreshSessionVisualizerIfNeeded();
                   boolean outputMixSelected = !frequencyMode && outputMixActive && "capturing".equals(outputMixStatus);
                   if (projectionWasRequested && !outputMixSelected) {
                       for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
@@ -1792,7 +1843,9 @@ jobs:
                       ret.put("captureError", outputMixError);
                       ret.put("readCount", outputMixReadCount);
                       ret.put("inputRms", outputMixRms);
-                      ret.put("captureMode", "output_mix_visualizer");
+                      ret.put("captureMode", visualizerSessionId > 0 ? "session_visualizer" : "output_mix_visualizer");
+                      ret.put("visualizerSessionId", visualizerSessionId);
+                      ret.put("visualizerPackage", visualizerSessionId > 0 ? No12SessionReceiver.packageForSession(visualizerSessionId) : "");
                   }
                   ret.put("spectrum", values);
                   ret.put("frequencySpectrum", frequencyValues);
@@ -1833,6 +1886,8 @@ jobs:
                   ret.put("visualizerStatus", outputMixStatus);
                   ret.put("visualizerReadCount", outputMixReadCount);
                   ret.put("visualizerError", outputMixError);
+                  ret.put("visualizerSessionId", visualizerSessionId);
+                  ret.put("visualizerPackage", visualizerSessionId > 0 ? No12SessionReceiver.packageForSession(visualizerSessionId) : "");
                   call.resolve(ret);
               }
 
