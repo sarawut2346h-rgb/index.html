@@ -725,7 +725,12 @@
     if (!existingPresetDock && presetCard) {
       presetDock.className = "eq-console-preset-dock";
       while (presetCard.firstChild) presetDock.appendChild(presetCard.firstChild);
-      presetCard.remove();
+      // Keep the original page slot so theme layouts using section nth-child stay stable.
+      const presetSlot = document.createElement("section");
+      presetSlot.className = "glass-card";
+      presetSlot.hidden = true;
+      presetSlot.setAttribute("aria-hidden", "true");
+      presetCard.replaceWith(presetSlot);
     } else if (existingPresetDock) {
       existingPresetDock.remove();
     }
