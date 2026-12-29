@@ -1299,10 +1299,15 @@
       const barW=Math.max(.8,step*.62);
       const barColor=eqSpectrumColor(position);
       if(barHeight>0){
+        // Match the glass EQ tube: each spectrum bar shades vertically from
+        // a brighter highlight at the top through its hue to a deeper base.
+        const rgb=barColor.match(/\d+/g)?.slice(0,3).map(Number)||[32,201,255];
+        const tint=rgb.map(channel=>Math.round(channel+(255-channel)*.48));
+        const shade=rgb.map(channel=>Math.round(channel*.58));
         const barGradient=ctx.createLinearGradient(0,h-bottom-barHeight,0,h-bottom);
-        barGradient.addColorStop(0,"rgba(255,255,255,.88)");
-        barGradient.addColorStop(.18,barColor);
-        barGradient.addColorStop(1,barColor);
+        barGradient.addColorStop(0,"rgb("+tint.join(",")+")");
+        barGradient.addColorStop(.22,barColor);
+        barGradient.addColorStop(1,"rgb("+shade.join(",")+")");
         ctx.globalAlpha=active ? 0.46 : 0.12;
         ctx.fillStyle=barGradient;
         ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
