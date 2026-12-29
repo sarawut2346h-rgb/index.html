@@ -711,14 +711,11 @@
   function renderBands() {
     const host = $("bandsContainer");
     if (!host) return;
-    const visualizerCard = $("musicVisualizerCard");
     const bandModeHeader = $("bandModeHeader");
-    const visualizerHeader = visualizerCard?.querySelector(".section-head");
-    const musicSpectrumVisual = $("musicSpectrumVisual");
-    // Preserve the existing live-capture controls and spectrum canvas across EQ rebuilds.
-    const existingCaptureDock = host.querySelector(".eq-console-capture");
-    const captureTools = existingCaptureDock?.querySelector(".spectrum-tools") || visualizerCard?.querySelector(".spectrum-tools");
-    const captureActions = existingCaptureDock?.querySelector(".action-row") || visualizerCard?.querySelector(".action-row");
+    // Keep the complete Professional Parametric EQ card (including its live spectrum canvas)
+    // attached across Graphic EQ rebuilds; moving the node preserves its listeners and state.
+    const parametricEqCard = $("parametricEqCard");
+    parametricEqCard?.remove();
     host.innerHTML = "";
     const list = modes[bandCount];
     const consoleRoot = document.createElement("div");
@@ -847,17 +844,11 @@
       return row;
     };
     scroll.append(makeRow("L"),makeRow("R"));
-    const captureDock = document.createElement("div");
-    captureDock.className = "eq-console-capture";
-    if (captureTools) captureDock.appendChild(captureTools);
-    if (captureActions) captureDock.appendChild(captureActions);
-    // Order: band-count selector above the glass EQ, then the live music spectrum directly below it.
+    // Order: band-count selector above the glass EQ, then Professional Parametric EQ with its
+    // own live spectrum background directly beneath the glass tubes.
     if (bandModeHeader) consoleRoot.appendChild(bandModeHeader);
     consoleRoot.append(toolbar,modeStatus,scroll);
-    if (musicSpectrumVisual) consoleRoot.appendChild(musicSpectrumVisual);
-    if (visualizerHeader) consoleRoot.appendChild(visualizerHeader);
-    consoleRoot.appendChild(captureDock);
-    if (visualizerCard) visualizerCard.remove();
+    if (parametricEqCard) consoleRoot.appendChild(parametricEqCard);
     host.appendChild(consoleRoot);
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
