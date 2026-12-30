@@ -927,7 +927,7 @@ jobs:
                               fx.boost.setEnabled(false);
                           } else {
                               fx.boost.setEnabled(true);
-                              fx.boost.setTargetGain(Math.max(0, Math.min(15000, boostMb)));
+                              fx.boost.setTargetGain(Math.max(0, Math.min(limiterEnabled ? 600 : 1500, boostMb)));
                           }
                       } catch (Throwable t) {
                           Log.w(TAG, "LoudnessEnhancer failed on session " + sid, t);
@@ -1088,14 +1088,16 @@ jobs:
           import android.os.SystemClock;
           import android.util.Log;
 
+          import java.util.HashMap;
           import java.util.LinkedHashSet;
+          import java.util.Map;
           import java.util.Set;
 
           public class No12SessionReceiver extends BroadcastReceiver {
               private static final String TAG = "No12Eq";
               private static final int MAX_SESSIONS = 16;
               private static final Set<Integer> SESSIONS = new LinkedHashSet<>();
-              private static long lastBroadcastAtMs = 0L;
+              private static final Map<String, Long> LAST_BROADCASTS = new HashMap<>();
               public static volatile int lastSessionId = 0;
               public static volatile String lastPackageName = "System Mix";
 
@@ -1108,7 +1110,7 @@ jobs:
                   }
               }
 
-              private boolean allowBroadcast(Context context, Intent intent) {
+              private boolean allowBroadcast(Context context, Intent intent, String action, int sessionId) {
                   String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
                   if (Build.VERSION.SDK_INT >= 34) {
                       int senderUid = getSentFromUid();
@@ -1124,10 +1126,15 @@ jobs:
                           if (!packageMatches) return false;
                       }
                   }
+                  // Throttle duplicate actions for the same session without dropping
+                  // legitimate opens/closes from other media players.
                   long now = SystemClock.elapsedRealtime();
+                  String key = action + ":" + sessionId;
                   synchronized (SESSIONS) {
-                      if (now - lastBroadcastAtMs < 10L) return false;
-                      lastBroadcastAtMs = now;
+                      Long previous = LAST_BROADCASTS.get(key);
+                      if (previous != null && now - previous < 75L) return false;
+                      if (LAST_BROADCASTS.size() >= 64) LAST_BROADCASTS.clear();
+                      LAST_BROADCASTS.put(key, now);
                   }
                   return true;
               }
@@ -1139,12 +1146,12 @@ jobs:
                       String act = intent.getAction();
                       if (!AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
                               && !AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) return;
-                      if (!allowBroadcast(context, intent)) {
-                          Log.w(TAG, "Rejected invalid or rate-limited audio session broadcast");
-                          return;
-                      }
                       int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
                       if (sid <= 0) return;
+                      if (!allowBroadcast(context, intent, act, sid)) {
+                          Log.w(TAG, "Rejected invalid or duplicate audio session broadcast");
+                          return;
+                      }
 
                       if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
                           int evicted = 0;
@@ -1577,7 +1584,7 @@ jobs:
                   try {
                       boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
                       boolean limiter = Boolean.TRUE.equals(call.getBoolean("limiter", true));
-                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, 15.0) : 0.0;
+                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, limiter ? 6.0 : 15.0) : 0.0;
                       double bassVal = enabled ? safeDouble(call, "bass", 0.0, 0.0, 15.0) : 0.0;
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
 
@@ -2150,7 +2157,7 @@ jobs:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
           # Disable Android cloud backup for local audio and preference state.
-          application_match = re.search(r'<application\\b[^>]*>', s)
+          application_match = re.search(r'<application\b[^>]*>', s)
           if application_match:
               app_tag = application_match.group(0)
               if 'android:allowBackup=' in app_tag:
@@ -2209,7 +2216,7 @@ jobs:
               return match.group(1) + body + match.group(3)
 
           manifest, panel_count = re.subn(
-              r'(<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\\s\\S]*?)(</activity>)',
+              r'(<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\s\S]*?)(</activity>)',
               add_effect_panel, manifest, count=1, flags=re.S
           )
           if panel_count != 1:
