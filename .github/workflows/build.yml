@@ -2250,6 +2250,79 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace || (sleep 10 && ./gradlew assembleDebug --no-daemon --stacktrace)
 
+      - name: Verify generated APK manifest
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          test -x "$APKANALYZER" || { echo "apkanalyzer is unavailable"; exit 1; }
+          "$APKANALYZER" manifest print "$APK" > "$RUNNER_TEMP/t-equalizer-manifest.xml"
+          python3 - "$RUNNER_TEMP/t-equalizer-manifest.xml" <<'PY_MANIFEST'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          path = sys.argv[1]
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(path).getroot()
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("APK has no application element")
+          if app.get(android + "allowBackup") != "false":
+              raise SystemExit("APK application backup must be disabled")
+
+          permissions = {}
+          for item in root.findall("uses-permission"):
+              name = item.get(android + "name")
+              if name:
+                  permissions[name] = item.get(android + "maxSdkVersion")
+          required = [
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.BLUETOOTH_CONNECT",
+              "android.permission.BLUETOOTH",
+              "android.permission.BLUETOOTH_ADMIN",
+          ]
+          missing = [name for name in required if name not in permissions]
+          if missing:
+              raise SystemExit("APK missing required permissions: " + ", ".join(missing))
+          for name in ("android.permission.BLUETOOTH", "android.permission.BLUETOOTH_ADMIN"):
+              if permissions[name] != "30":
+                  raise SystemExit(name + " must be limited to maxSdkVersion=30")
+
+          receiver = next((node for node in app.findall("receiver")
+                           if (node.get(android + "name") or "").endswith("No12SessionReceiver")), None)
+          if receiver is None:
+              raise SystemExit("No12SessionReceiver is missing")
+          if receiver.get(android + "exported") != "true":
+              raise SystemExit("No12SessionReceiver must be exported for platform session broadcasts")
+          if receiver.get(android + "permission") != "android.permission.MODIFY_AUDIO_SETTINGS":
+              raise SystemExit("No12SessionReceiver is not protected by MODIFY_AUDIO_SETTINGS")
+
+          activity = next((node for node in app.findall("activity")
+                           if (node.get(android + "name") or "").endswith("MainActivity")), None)
+          if activity is None:
+              raise SystemExit("MainActivity is missing")
+          actions = [action.get(android + "name")
+                     for intent in activity.findall("intent-filter")
+                     for action in intent.findall("action")]
+          expected = "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL"
+          if expected not in actions:
+              raise SystemExit("MainActivity is missing the audio-effect control-panel intent filter")
+          print("APK manifest validation passed: backup disabled, permissions scoped, receiver protected, audio-effect panel registered.")
+          PY_MANIFEST
+
+          PACKAGE="$("$APKANALYZER" manifest application-id "$APK")"
+          VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK")"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK")"
+          test "$PACKAGE" = "com.no12.equalizer" || { echo "Unexpected APK package: $PACKAGE"; exit 1; }
+          test "$TARGET_SDK" -ge 29 || { echo "Target SDK is too old: $TARGET_SDK"; exit 1; }
+          echo "APK metadata: package=$PACKAGE versionCode=$VERSION_CODE targetSdk=$TARGET_SDK"
+
       - name: Build and verify signed Release APK
         if: steps.release_signing.outputs.available == 'true'
         env:
