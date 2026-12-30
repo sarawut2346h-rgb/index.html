@@ -120,6 +120,8 @@ jobs:
             var sending = false, pending = false, lastSig = "", lastVol = null;
             var audioCtx = null, panner = null, analyser = null, freqData = null;
             var hooked = new WeakSet();
+            // The app supplies an explicit, complete DSP payload. Disable the legacy DOM scanner once it is used.
+            var explicitDspApiUsed = false;
 
             function clamp(v, lo, hi){
               var n = Number(v);
@@ -375,6 +377,7 @@ jobs:
 
             /* ---------- Public API ---------- */
             window.no12SetFullDsp = function(patch){
+              explicitDspApiUsed = true;
               try {
                 var prev = !!T.enabled;
                 if (patch && typeof patch === "object") {
@@ -497,6 +500,7 @@ jobs:
             }
 
             function scanRanges(){
+              if (explicitDspApiUsed) return;
               try {
                 var all = document.querySelectorAll("input[type=range]");
                 var bands = [];
@@ -519,6 +523,7 @@ jobs:
             }
 
             function process(t){
+              if (explicitDspApiUsed) return;
               try {
                 if (!t || !t.closest) return;
                 var ctrl = t.closest("input, button, select, [role=slider], [role=switch], [aria-checked], [aria-pressed], [data-no12]") || t;
