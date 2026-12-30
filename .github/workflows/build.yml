@@ -2132,6 +2132,7 @@ jobs:
           JAVA_EOF
 
           python3 - << 'PY_EOF'
+          import re
           p = "android/app/src/main/AndroidManifest.xml"
           with open(p, "r", encoding="utf-8", errors="replace") as f:
               s = f.read()
