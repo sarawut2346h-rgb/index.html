@@ -1080,7 +1080,16 @@ jobs:
                       if (sid <= 0 || !(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
                               || AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act))) return;
                       String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
-                      if (pkg == null || pkg.trim().isEmpty() || pkg.length() > 255) return;
+                      if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
+                          if (pkg == null || pkg.trim().isEmpty() || pkg.length() > 255) return;
+                          try {
+                              context.getPackageManager().getApplicationInfo(pkg.trim(), 0);
+                          } catch (Throwable unknownPackage) {
+                              return;
+                          }
+                      } else if (pkg != null && pkg.length() > 255) {
+                          return;
+                      }
                       long now = android.os.SystemClock.elapsedRealtime();
                       synchronized (SESSIONS) {
                           Long previous = LAST_SESSION_EVENT.get(sid);
