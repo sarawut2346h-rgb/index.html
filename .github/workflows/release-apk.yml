@@ -24,8 +24,13 @@ jobs:
           RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           BUILD_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BUILD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
+          if [ "$BUILD_BRANCH" != "main" ]; then
+            echo "::notice::Build came from branch '$BUILD_BRANCH'; only main is allowed to publish a release."
+            exit 0
+          fi
           if [ "$BUILD_CONCLUSION" != "success" ]; then
             echo "::notice::Source Build did not succeed; skipping publication."
             exit 0
