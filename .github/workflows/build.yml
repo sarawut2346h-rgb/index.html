@@ -2335,7 +2335,7 @@ jobs:
               return tag
 
           manifest, count = re.subn(
-              r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>',
+              r'<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>',
               patch_activity, manifest, count=1, flags=re.S
           )
           if count != 1:
