@@ -1570,7 +1570,6 @@ jobs:
                   } catch (Throwable t) {
                       Log.w(TAG, "Could not stop playback capture service", t);
                   }
-                  outputMixStatus = "stopped";
                   call.resolve();
               }
               @PluginMethod
