@@ -843,8 +843,9 @@
             const t = span > 0 ? Math.max(0, Math.min(1, Math.log(freq / frequencies[lower]) / span)) : 0;
             const current = interpolateGain(freq);
             const delta = requested - current;
-            gains[lower] = Math.max(-12, Math.min(12, gains[lower] + delta * (1 - t)));
-            gains[upper] = Math.max(-12, Math.min(12, gains[upper] + delta * t));
+            const weightNorm = Math.max(1e-9, (1 - t) * (1 - t) + t * t);
+            gains[lower] = Math.max(-12, Math.min(12, gains[lower] + delta * (1 - t) / weightNorm));
+            gains[upper] = Math.max(-12, Math.min(12, gains[upper] + delta * t / weightNorm));
           }
           const displayed = exactIndex >= 0 ? gains[exactIndex] : interpolateGain(freq);
           document.querySelectorAll('.eq-console-slider[data-eq-frequency="'+freq+'"]').forEach(peer => {
@@ -887,9 +888,19 @@
     renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
-    let best = 0, dist = Infinity;
-    frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
-    return gains[best] || 0;
+    const hz=Number(freq);
+    if(!Number.isFinite(hz)||frequencies.length===0)return 0;
+    if(hz<=frequencies[0])return Number(gains[0])||0;
+    const last=frequencies.length-1;
+    if(hz>=frequencies[last])return Number(gains[last])||0;
+    let upper=1;
+    while(upper<last&&frequencies[upper]<hz)upper++;
+    const lower=upper-1;
+    const lo=frequencies[lower],hi=frequencies[upper];
+    const span=Math.log(hi/lo);
+    const t=span>0?Math.max(0,Math.min(1,Math.log(hz/lo)/span)):0;
+    const a=Number(gains[lower])||0,b=Number(gains[upper])||0;
+    return a+(b-a)*t;
   }
   function renderAdjustmentStatus() {
     const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
