@@ -670,7 +670,9 @@
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
-    if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
+    const shelfFilter=b.type==="Low Shelf"||b.type==="High Shelf";
+    if($("peqQ"))$("peqQ").disabled=shelfFilter;
+    if($("peqQValue"))$("peqQValue").textContent=shelfFilter?"ไม่ใช้กับ Shelf":b.q.toFixed(2);
     if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
     if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
     if(refreshButtons){
