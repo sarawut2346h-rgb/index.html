@@ -671,6 +671,7 @@
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    if($("peqQ"))$("peqQ").disabled=b.type==="Low Shelf"||b.type==="High Shelf";
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
     if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
