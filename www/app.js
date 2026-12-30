@@ -1028,6 +1028,8 @@
     analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
+    // Parallel low-pass sub path. Feeding the sub branch from mix would create
+    // a feedback cycle and could destabilize or mute the Web Audio graph.
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
     comp.connect(analyser);analyser.connect(audio.destination);
@@ -1075,7 +1077,11 @@
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
-    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
+    if(nodes.panner)nodes.panner.pan.setTargetAtTime(on?Number($("balanceSlider").value)/100:0,now,.05);
+    // A bypass must not continue applying the in-app compressor.
+    nodes.comp.threshold.setTargetAtTime(on?-6:0,now,.05);
+    nodes.comp.knee.setTargetAtTime(on?3:0,now,.05);
+    nodes.comp.ratio.setTargetAtTime(on?16:1,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20):0,now,.05);
   }
