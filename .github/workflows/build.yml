@@ -501,7 +501,16 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > android/app/release-key.jks
           test -s android/app/release-key.jks
           CERT_EXPECTED="$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-          if ! printf '%s' "$CERT_EXPECTED" | grep -Eq '^[0-9A-F]{64}
+          if ! printf '%s' "$CERT_EXPECTED" | grep -Eq '^[0-9A-F]{64}$'; then
+            echo "::error::RELEASE_CERT_SHA256 must be a 64-character SHA-256 certificate fingerprint."
+            exit 1
+          fi
+          KEY_CERT="$(keytool -list -v -keystore android/app/release-key.jks -alias "$RELEASE_KEY_ALIAS" -storepass "$RELEASE_KEYSTORE_PASSWORD" | awk -F': ' '/SHA256:/ {print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if [ -z "$KEY_CERT" ] || [ "$KEY_CERT" != "$CERT_EXPECTED" ]; then
+            echo "::error::Configured release certificate fingerprint does not match the decoded keystore and alias."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - name: Require release signing configuration on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release_signing.outputs.configured != 'true'
