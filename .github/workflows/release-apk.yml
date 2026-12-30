@@ -1,20 +1,24 @@
 name: Publish APK Release
 on:
   workflow_run:
-    workflows: ["Build Thanadon Eq Pro APK"]
+    workflows: ["Build T Equalizer Pro APK"]
     types: [completed]
 permissions:
   actions: read
   contents: write
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Set up Android SDK tools for APK signature verification
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'build-tools;35.0.0'
       - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: Thanadon-Eq-Pro-apk
+          name: T-Equalizer-Pro-apk
           path: ./release
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
@@ -23,9 +27,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_CERT_SHA256: ${{ secrets.RELEASE_CERT_SHA256 }}
         run: |
           set -e
           APK="$(find ./release -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          test -x "$AAPT"
+          CERT_INFO="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\n' "$CERT_INFO"
+          EXPECTED_CERT="$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          ACTUAL_CERT="$(printf '%s\n' "$CERT_INFO" | sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          if ! printf '%s' "$EXPECTED_CERT" | grep -Eq '^[0-9A-F]{64}$'; then
+            echo "::error::RELEASE_CERT_SHA256 is missing or malformed."
+            exit 1
+          fi
+          if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
+            echo "::error::APK signing certificate does not match the configured trusted SHA-256 fingerprint."
+            exit 1
+          fi
+          BADGING="$("$AAPT" dump badging "$APK")"
+          if printf '%s\n' "$BADGING" | grep -q 'application-debuggable'; then
+            echo "::error::Refusing to publish an APK marked debuggable."
+            exit 1
+          fi
           TAG="apk-build-${RUN_NUMBER}"
-          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
+          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --target "$SHA" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
