@@ -994,7 +994,7 @@
     const status=$("engineModeLabel");
     if(status){
       status.textContent=detail.success
-        ? (enabled?"DSP พร้อมทำงาน":"EQ Bypassed")
+        ? (detail.partial?"DSP ทำงานบางส่วน • "+String(detail.status||"").slice(0,70):(enabled?"DSP พร้อมทำงาน":"EQ Bypassed"))
         : "DSP มีข้อผิดพลาด • "+String(detail.status||"ไม่ทราบสาเหตุ").slice(0,90);
       status.classList.toggle("off",!detail.success);
     }
