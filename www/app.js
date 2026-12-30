@@ -147,17 +147,32 @@
   function peqResponseAt(hz) {
     return peqBands.reduce((sum,band)=>sum+peqBandResponse(band,hz),0);
   }
+  function getToneResponseAtHz(hz) {
+    const bass=Number($("bassBoostSlider")?.value)||0;
+    const mid=Number($("midBoostSlider")?.value)||0;
+    const treble=Number($("trebleBoostSlider")?.value)||0;
+    return peqBandResponse({enabled:true,type:"Low Shelf",freq:120,q:1,gain:bass},hz)
+      + peqBandResponse({enabled:true,type:"Bell",freq:1000,q:0.8,gain:mid},hz)
+      + peqBandResponse({enabled:true,type:"High Shelf",freq:5000,q:1,gain:treble},hz);
+  }
+  function getSubResponseAtHz(hz) {
+    if(!subEnabled)return 0;
+    const cutoff=Math.max(40,Math.min(120,Number($("subCutoffSlider")?.value)||80));
+    const gain=Math.max(0,Number($("subGainSlider")?.value)||0)*SUB_RESPONSE_SCALE;
+    return gain/(1+Math.pow(hz/cutoff,4));
+  }
   function getGraphicGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
       (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
+        + getToneResponseAtHz(frequencies[i]) + getSubResponseAtHz(frequencies[i])
     )));
   }
   function getPeqGains() {
     return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
   }
   function getEffectiveGains() {
-    return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
-      (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i]) + peqResponseAt(frequencies[i])
+    return getGraphicGains().map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
+      value + peqResponseAt(frequencies[i])
     )));
   }
   function updateBassProfileUI() {
@@ -213,7 +228,9 @@
       enabled,
       gains: getGraphicGains(),
       peqGains: getPeqGains(),
-      bass: Number($("bassBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
+      // Tone controls are folded into the frequency-calibrated gains array.
+      // Sending zero prevents a second native BassBoost stage from doubling bass.
+      bass: 0,
       mid: Number($("midBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       treble: Number($("trebleBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       preamp: Number($("preampSlider")?.value || 0),
@@ -1045,9 +1062,6 @@
     // Estimate the largest combined boost across the audible spectrum.
     // This is used only for output headroom, not to alter the EQ curve.
     let peakDb = 0;
-    const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
-    const mid = Math.max(0, Number($("midBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
-    const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
     const effectiveGains = getEffectiveGains();
     for (let i = 0; i < frequencies.length; i++) {
       const hz = frequencies[i];
@@ -1057,11 +1071,7 @@
         const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
         bandDb += (Number(effectiveGains[j]) || 0) * weight;
       }
-      // Approximate the three broad tone controls at this frequency.
-      const bassWeight = 1 / (1 + Math.pow(hz / 150, 2));
-      const midWeight = Math.exp(-0.5 * Math.pow(Math.log2(hz / 1000) / 1.15, 2));
-      const trebleWeight = 1 / (1 + Math.pow(3500 / hz, 2));
-      const combined = bandDb + bass * bassWeight + mid * midWeight + treble * trebleWeight;
+      const combined = bandDb;
       peakDb = Math.max(peakDb, combined);
     }
     return peakDb;
@@ -1076,15 +1086,18 @@
     const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
     const safePreampDb = manualPreamp - autoHeadroomDb;
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
-    nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
-    nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
-    nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
+    // Bass/Mid/Treble are already included in the shared frequency-response curve.
+    // Keep the legacy broad filters at unity to prevent double application.
+    nodes.low.gain.setTargetAtTime(0,now,.05);
+    nodes.mid.gain.setTargetAtTime(0,now,.05);
+    nodes.high.gain.setTargetAtTime(0,now,.05);
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
-    nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20):0,now,.05);
+    // Sub boost is part of the shared EQ curve, not a second parallel low-pass path.
+    nodes.subGain.gain.setTargetAtTime(0,now,.05);
   }
   function updateMeter() {
     if(!nodes||!toneOn)return;
@@ -1383,10 +1396,6 @@
       const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length-1)));
       let raw=active?Number(source[sourceIndex])||0:0;
       raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
-      if(active&&enabled){
-        const hz=20*Math.pow(1000,position);
-        raw=Math.max(0,Math.min(100,raw+getSpectrumAdjustmentDb(hz)*1.2));
-      }
       const target=active?raw:0;
       spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.52 : 0.28);
       if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
@@ -2178,11 +2187,9 @@
       const warmth=-.85*gaussian(hz,280,.72);
       const vocal=.85*gaussian(hz,1250,.9);
       const air=.65*gaussian(hz,8500,1.05);
-      const toneBass=Math.max(-2,Math.min(2,bass*.22))*gaussian(hz,85,1.0);
-      const toneMid=Math.max(-1.5,Math.min(1.5,mid*.2))*gaussian(hz,1100,1.05);
-      const toneTreble=Math.max(-1.5,Math.min(1.5,treble*.18))*gaussian(hz,7000,1.0);
       const subsonic=hz<=25?-1.0:0;
-      return Math.max(-6,Math.min(5,lowShelf+warmth+vocal+air+toneBass+toneMid+toneTreble+subsonic));
+      // Tone sliders remain active as live controls; do not bake them into AUTO-EQ twice.
+      return Math.max(-6,Math.min(5,lowShelf+warmth+vocal+air+subsonic));
     });
     gains=curve;
     presets["กำหนดเอง"]=gains.slice();
