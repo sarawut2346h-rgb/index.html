@@ -1451,6 +1451,9 @@
         }catch(_){}
       }
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
+      // Share the same capture result with the compact beat visualizer; do not
+      // start a second native polling loop in the injected bridge.
+      if(typeof window.no12SetSpectrum==="function")window.no12SetSpectrum(values);
       // Keep native capture alive at 0% volume; only mute the visual signal.
       const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
