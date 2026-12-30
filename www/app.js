@@ -376,7 +376,7 @@
     if(timestamp-beatLightLastTime<30){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
     const canvas=ensureBeatLightCanvas(),rect=canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
-    const dpr=Math.min(2,window.devicePixelRatio||1),w=rect.width,h=rect.height;
+    const dpr=Math.min(1.5,window.devicePixelRatio||1),w=rect.width,h=rect.height;
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
     const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
