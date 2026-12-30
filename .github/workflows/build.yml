@@ -454,6 +454,15 @@ jobs:
           [ -d "android" ] || npx cap add android
           npx cap sync android
 
+      - name: Upload resolved npm lockfile for reproducible install
+        if: hashFiles('package-lock.json') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: resolved-npm-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Set unique Android version code
         env:
           APP_VERSION_CODE: ${{ github.run_number }}
