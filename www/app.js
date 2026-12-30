@@ -82,6 +82,13 @@
   const TONE_RESPONSE_SCALE = 1.0;
   const SUB_RESPONSE_SCALE = 0.5;
   const PEQ_SAMPLE_RATE = 48000;
+  // Must match No12AudioPlugin.DP_CUTOFFS: DynamicsProcessing EqBand
+  // cutoffFrequency is the TOP edge of each band, not its center frequency.
+  const PEQ_NATIVE_TOP_EDGES = [
+    22.4,28.1,35.3,44.9,56.1,70.7,89.8,112.2,140.3,179.5,
+    224.4,280.5,353.4,448.8,561,706.9,897.6,1122,1402.5,1795.2,
+    2244,2805,3534,4488,5610,7069,8976,11220,14025,17952,22000
+  ];
   const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
   const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
 
@@ -150,7 +157,26 @@
     )));
   }
   function getPeqGains() {
-    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
+    // A native DynamicsProcessing EqBand controls only enabled/cutoff/gain;
+    // it cannot represent the PEQ band's Q. Each native band covers the range
+    // between the previous and current TOP edges. Use the log-frequency mean
+    // of the requested RBJ response across that whole interval rather than
+    // sampling only one center point (which overstates narrow high-Q peaks).
+    const samplesPerBand = 12;
+    return frequencies.map((_, index) => {
+      const low = index === 0 ? 20 : PEQ_NATIVE_TOP_EDGES[index - 1];
+      const high = Math.min(20000, PEQ_NATIVE_TOP_EDGES[index]);
+      if (!(high > low)) return 0;
+      const logLow = Math.log(low), logSpan = Math.log(high) - logLow;
+      let sum = 0;
+      for (let sample = 0; sample < samplesPerBand; sample++) {
+        const fraction = (sample + 0.5) / samplesPerBand;
+        const hz = Math.exp(logLow + logSpan * fraction);
+        sum += peqResponseAt(hz);
+      }
+      const meanDb = sum / samplesPerBand;
+      return Math.max(PEQ_MIN_GAIN, Math.min(PEQ_MAX_GAIN, meanDb));
+    });
   }
   function getEffectiveGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
