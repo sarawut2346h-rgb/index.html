@@ -280,7 +280,7 @@ jobs:
                   window.dispatchEvent(new CustomEvent("no12:dsp-status", {detail:{success:false,status:dspResult.status||"unknown"}}));
                   throw dspError;
                 }
-                window.dispatchEvent(new CustomEvent("no12:dsp-status", {detail:{success:true,status:dspResult?.status||"DSP command accepted"}}));
+                window.dispatchEvent(new CustomEvent("no12:dsp-status", {detail:{success:true,partial:!!dspResult?.partial,status:dspResult?.status||"DSP command accepted"}}));
                 lastSig = sig;
               } catch (e) {
                 console.error("[No12] syncGlobalDsp failed", e);
@@ -450,7 +450,7 @@ jobs:
         run: |
           set -e
           [ -f "package.json" ] || npm init -y
-          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-audit --no-fund @capacitor/core@6.2.1 @capacitor/cli@6.2.1 @capacitor/android@6.2.1
           printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "T Equalizer Pro",\n  "webDir": "www"\n}\n' > capacitor.config.json
           [ -d "android" ] || npx cap add android
           npx cap sync android
@@ -1695,7 +1695,10 @@ jobs:
                       }
                       lastEnabled = enabled;
                       JSObject result = new JSObject();
-                      result.put("success", dspStatus != null && dspStatus.contains("failed=0") && dspStatus.contains("partial=0"));
+                      boolean partial = dspStatus != null && !dspStatus.contains("partial=0");
+                      boolean coreEqOk = !enabled || (dspStatus != null && dspStatus.contains("failed=0") && !dspStatus.contains(";eq=0;"));
+                      result.put("success", dspStatus != null && dspStatus.contains("failed=0") && coreEqOk);
+                      result.put("partial", partial);
                       result.put("status", dspStatus == null ? "unknown" : dspStatus);
                       result.put("enabled", enabled);
                       result.put("sessionCount", No12SessionReceiver.snapshot().length);
