@@ -1373,9 +1373,10 @@ jobs:
                   if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
                 bins=out;
-                // FREQUENCY mode follows energy measured inside each exact EQ band.
-                frequencyBins=out.clone();
-                peakFrequenciesHz=bandCenterHz;
+                // NORMAL mode reports integrated band energy. FREQUENCY mode reports
+                // only detected local peaks and their interpolated peak frequencies.
+                frequencyBins=peakOut;
+                peakFrequenciesHz=peakHzOut;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
