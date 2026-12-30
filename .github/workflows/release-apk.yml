@@ -27,5 +27,13 @@ jobs:
           set -e
           APK="$(find ./release -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          CERT_INFO="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\n' "$CERT_INFO"
+          if printf '%s\n' "$CERT_INFO" | grep -Eiq 'CN=Android Debug|Android Debug'; then
+            echo "::error::Refusing to publish a debug-signed APK. Configure a persistent release keystore before publishing."
+            exit 1
+          fi
           TAG="apk-build-${RUN_NUMBER}"
           gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --target "$SHA" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
