@@ -2,7 +2,9 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls", "audit/dsp-bridge-corrections" ]
+    branches: [ "main", "fix/full-dsp-controls" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
@@ -218,7 +220,7 @@ jobs:
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
+                var midW = Math.exp(-Math.pow(Math.log(Math.max(20, hz) / 1000) / 1.105, 2));
                 var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
                 var hz = EQ_FREQS[i] !== undefined ? EQ_FREQS[i] : 20 * Math.pow(1000, pos);
                 var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
