@@ -2263,7 +2263,7 @@ jobs:
               raise SystemExit("Could not locate generated MainActivity manifest entry")
           if "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" not in manifest:
               activity = re.search(
-                  r'(<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\\s\\S]*?)(</activity>)',
+                  r'(<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\s\S]*?)(</activity>)',
                   manifest, flags=re.S
               )
               if not activity:
@@ -2303,7 +2303,21 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --verbose --print-certs --min-sdk-version 23 "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          if printf '%s' "$BADGING" | grep -q 'application-debuggable'; then
+            echo "::error::Release APK is marked debuggable."
+            exit 1
+          fi
+          EXPECTED_CERT="$(keytool -list -v -keystore keystore/release.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
+          ACTUAL_CERT="$(printf '%s' "$("$APKSIGNER" verify --print-certs "$APK")" | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}')"
+          test -n "$EXPECTED_CERT" && test -n "$ACTUAL_CERT"
+          if [ "$EXPECTED_CERT" != "$ACTUAL_CERT" ]; then
+            echo "::error::APK signing certificate does not match the configured release keystore."
+            exit 1
+          fi
           sha256sum "$APK"
 
       - name: Remove temporary signing key
