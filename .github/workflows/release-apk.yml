@@ -8,7 +8,6 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download signed Release APK artifact
@@ -24,8 +23,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
+          if [ "$BUILD_CONCLUSION" != "success" ]; then
+            echo "::notice::Source Build did not succeed; skipping publication."
+            exit 0
+          fi
           APK="$(find ./release -type f -name 'app-release.apk' -print -quit || true)"
           if [ -z "$APK" ]; then
             echo "::notice::No signed Release APK artifact was produced. Skipping publication; Debug APKs are never published as production releases."
