@@ -2104,21 +2104,39 @@
   const responseFrequencies=[40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,12500];
   let measurementStream=null,measurementContext=null,measurementSource=null,measurementAnalyser=null;
   let measurementOscillator=null,measurementGain=null,measurementRunId=0,measurementBusy=false;
+  let measurementPreparing=false,measurementCancelPending=false;
   const measurementSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function prepareMeasurement(){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
     const Ctx=window.AudioContext||window.webkitAudioContext;
     if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const ctx=new Ctx();
+    measurementPreparing=true;
+    let stream=null,ctx=null;
     try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(measurementCancelPending)throw new Error("ยกเลิกการวิเคราะห์แล้ว");
+      ctx=new Ctx();
       if(ctx.state!=="running")await ctx.resume();
+      if(measurementCancelPending)throw new Error("ยกเลิกการวิเคราะห์แล้ว");
       const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
       analyser.fftSize=8192;analyser.smoothingTimeConstant=0;
       source.connect(analyser);
       measurementStream=stream;measurementContext=ctx;measurementSource=source;measurementAnalyser=analyser;
       return {ctx,analyser};
-    }catch(err){stream.getTracks().forEach(t=>t.stop());try{await ctx.close();}catch(_){}throw err;}
+    }catch(err){
+      if(stream)stream.getTracks().forEach(t=>t.stop());
+      if(ctx&&ctx.state!=="closed"){try{await ctx.close();}catch(_){}}
+      throw err;
+    }finally{
+      measurementPreparing=false;
+      if(measurementCancelPending){
+        measurementCancelPending=false;
+        measurementBusy=false;
+        if($("stopAdvancedAnalysisBtn"))$("stopAdvancedAnalysisBtn").disabled=true;
+        if($("frequencyResponseBtn"))$("frequencyResponseBtn").disabled=false;
+        if($("thdAnalyzerBtn"))$("thdAnalyzerBtn").disabled=false;
+      }
+    }
   }
   function readMeasurementDb(analyser,frequency){
     const data=new Float32Array(analyser.frequencyBinCount);
@@ -2162,6 +2180,14 @@
   }
   async function stopAdvancedMeasurement(){
     ++measurementRunId;
+    if(measurementPreparing){
+      // Keep the analyzer busy until the Android permission prompt resolves;
+      // prepareMeasurement will stop any stream granted after cancellation.
+      measurementCancelPending=true;
+      if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="ยกเลิกคำขอไมโครโฟนแล้ว • กำลังปิดคำขอ";
+      if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="ยกเลิกคำขอไมโครโฟนแล้ว • กำลังปิดคำขอ";
+      return;
+    }
     await releaseMeasurement();
     if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="หยุดการวิเคราะห์แล้ว";
     if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="หยุดการวิเคราะห์แล้ว";
