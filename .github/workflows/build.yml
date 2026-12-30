@@ -2394,7 +2394,20 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$VERIFY_OUTPUT"
+          EXPECTED_CERT="$(keytool -list -v -keystore keystore/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | awk -F'SHA256: ' '/SHA256:/{gsub(":","",$2); gsub(/[[:space:]]/,"",$2); print toupper($2); exit}')"
+          ACTUAL_CERT="$(printf '%s\\n' "$VERIFY_OUTPUT" | awk -F'certificate SHA-256 digest: ' '/certificate SHA-256 digest:/{gsub(":","",$2); gsub(/[[:space:]]/,"",$2); print toupper($2); exit}')"
+          test -n "$EXPECTED_CERT" && test -n "$ACTUAL_CERT"
+          test "$EXPECTED_CERT" = "$ACTUAL_CERT" || { echo "APK signer does not match configured keystore alias"; exit 1; }
+
+          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
+          DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK")"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK")"
+          test "$DEBUGGABLE" = "false" || { echo "Release APK is debuggable"; exit 1; }
+          test "$TARGET_SDK" -ge 29 || { echo "Release APK target SDK is too old"; exit 1; }
+          echo "APK signature, configured certificate, non-debuggable state and target SDK verified."
           sha256sum "$APK"
 
       - name: Remove temporary signing key
