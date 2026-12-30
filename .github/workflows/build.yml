@@ -984,10 +984,25 @@ jobs:
 
               /** Apply the most recent settings when another app opens a new playback session. */
               public static void applySession(int sid) {
-                  if (sid <= 0) return;
+                  if (sid < 0) return;
                   synchronized (FX_LOCK) {
                       if (!lastEnabled) return;
-                      applyOne(sid, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                      if (sid > 0) {
+                          Fx global = FX.remove(0);
+                          if (global != null) global.release();
+                          applyOne(sid, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                          return;
+                      }
+                      if (No12SessionReceiver.snapshot().length > 0) return;
+                      Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
+                      while (it.hasNext()) {
+                          Map.Entry<Integer, Fx> entry = it.next();
+                          if (entry.getKey() != 0) {
+                              entry.getValue().release();
+                              it.remove();
+                          }
+                      }
+                      applyOne(0, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
                   }
               }
 
@@ -1025,6 +1040,9 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.media.audiofx.AudioEffect;
+          import android.os.Build;
+          import android.os.Process;
+          import android.os.SystemClock;
           import android.util.Log;
 
           import java.util.LinkedHashSet;
@@ -1034,6 +1052,7 @@ jobs:
               private static final String TAG = "No12Eq";
               private static final int MAX_SESSIONS = 16;
               private static final Set<Integer> SESSIONS = new LinkedHashSet<>();
+              private static long lastBroadcastAtMs = 0L;
               public static volatile int lastSessionId = 0;
               public static volatile String lastPackageName = "System Mix";
 
@@ -1046,11 +1065,41 @@ jobs:
                   }
               }
 
+              private boolean allowBroadcast(Context context, Intent intent) {
+                  String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      int senderUid = getSentFromUid();
+                      if (senderUid != Process.SYSTEM_UID) {
+                          if (senderUid <= 0 || pkg == null || pkg.trim().isEmpty()) return false;
+                          String[] senderPackages = context.getPackageManager().getPackagesForUid(senderUid);
+                          boolean packageMatches = false;
+                          if (senderPackages != null) {
+                              for (String senderPackage : senderPackages) {
+                                  if (pkg.equals(senderPackage)) { packageMatches = true; break; }
+                              }
+                          }
+                          if (!packageMatches) return false;
+                      }
+                  }
+                  long now = SystemClock.elapsedRealtime();
+                  synchronized (SESSIONS) {
+                      if (now - lastBroadcastAtMs < 10L) return false;
+                      lastBroadcastAtMs = now;
+                  }
+                  return true;
+              }
+
               @Override
               public void onReceive(Context context, Intent intent) {
                   try {
                       if (intent == null) return;
                       String act = intent.getAction();
+                      if (!AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
+                              && !AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) return;
+                      if (!allowBroadcast(context, intent)) {
+                          Log.w(TAG, "Rejected invalid or rate-limited audio session broadcast");
+                          return;
+                      }
                       int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
                       if (sid <= 0) return;
 
@@ -1078,6 +1127,10 @@ jobs:
                               }
                           }
                           No12EqService.releaseSession(sid);
+                          if (SESSIONS.isEmpty()) {
+                              lastPackageName = "System Mix";
+                              No12EqService.applySession(0);
+                          }
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Session receiver failed", t);
