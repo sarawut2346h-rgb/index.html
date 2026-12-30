@@ -1025,44 +1025,54 @@
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
-    // Estimate the largest combined boost across the audible spectrum.
-    // This is used only for output headroom, not to alter the EQ curve.
-    let peakDb = 0;
-    const bass = Math.max(0, Number($("bassBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
-    const mid = Math.max(0, Number($("midBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
-    const treble = Math.max(0, Number($("trebleBoostSlider")?.value || 0)) * TONE_RESPONSE_SCALE;
-    const graphicGains = getGraphicGains();
-    // Dense logarithmic sampling is needed to see narrow, high-Q PEQ peaks
-    // between the 31 Graphic EQ center frequencies.
-    const sampleCount = 512;
+    // Measure the actual Web Audio BiquadFilterNode responses, including
+    // the parallel subwoofer branch. This avoids underestimating stacked EQ.
+    if (!nodes || !audio) return 0;
+    const nyquist = audio.sampleRate / 2;
+    const maxHz = Math.min(20000, nyquist * 0.999);
+    const sampleCount = 2048;
+    const hzValues = new Float32Array(sampleCount);
+    const magnitude = new Float32Array(sampleCount);
+    const phase = new Float32Array(sampleCount);
     for (let i = 0; i < sampleCount; i++) {
-      const hz = 20 * Math.pow(1000, i / (sampleCount - 1));
-      let graphicDb = 0;
-      for (let j = 0; j < frequencies.length; j++) {
-        const octaveDistance = Math.log2(hz / frequencies[j]);
-        const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
-        graphicDb += (Number(graphicGains[j]) || 0) * weight;
+      hzValues[i] = 20 * Math.pow(maxHz / 20, i / (sampleCount - 1));
+    }
+
+    const serialFilters = [nodes.low, nodes.mid, nodes.high, ...nodes.eqFilters, ...nodes.peqFilters];
+    let chainMagnitude = new Float64Array(sampleCount).fill(1);
+    let chainPhase = new Float64Array(sampleCount);
+    for (const filter of serialFilters) {
+      filter.getFrequencyResponse(hzValues, magnitude, phase);
+      for (let i = 0; i < sampleCount; i++) {
+        chainMagnitude[i] *= magnitude[i];
+        chainPhase[i] += phase[i];
       }
-      // Include the exact RBJ PEQ response at each sample, not a 31-point approximation.
-      const peqDb = peqResponseAt(hz);
-      const bassWeight = 1 / (1 + Math.pow(hz / 150, 2));
-      const midWeight = Math.exp(-0.5 * Math.pow(Math.log2(hz / 1000) / 1.15, 2));
-      const trebleWeight = 1 / (1 + Math.pow(3500 / hz, 2));
-      const combined = graphicDb + peqDb + bass * bassWeight + mid * midWeight + treble * trebleWeight;
-      peakDb = Math.max(peakDb, combined);
+    }
+
+    nodes.sub.getFrequencyResponse(hzValues, magnitude, phase);
+    const subLinearGain = enabled && subEnabled
+      ? Math.pow(10, (Number($("subGainSlider").value) * SUB_RESPONSE_SCALE) / 20)
+      : 0;
+    let peakDb = 0;
+    for (let i = 0; i < sampleCount; i++) {
+      const subMagnitude = magnitude[i] * subLinearGain;
+      // Dry signal and low-pass sub signal meet in parallel at the mix node.
+      const parallelReal = 1 + subMagnitude * Math.cos(phase[i]);
+      const parallelImag = subMagnitude * Math.sin(phase[i]);
+      const totalMagnitude = chainMagnitude[i] * Math.hypot(parallelReal, parallelImag);
+      const db = totalMagnitude > 0 ? 20 * Math.log10(totalMagnitude) : -120;
+      if (Number.isFinite(db)) peakDb = Math.max(peakDb, db);
     }
     return peakDb;
   }
+
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
     const manualPreamp = Number($("preampSlider").value) || 0;
     const masterDb = (Number($("masterGainSlider").value) || 0) + (Number($("masterBoostSlider").value) || 0);
-    // Leave 1.5 dB of safety margin after the strongest combined EQ boost.
-    // The preamp is reduced automatically so stronger EQ settings do not clip.
-    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
-    const safePreampDb = manualPreamp - autoHeadroomDb;
-    nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
+
+    // Update every EQ filter before measuring its real frequency response.
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     nodes.mid.gain.setTargetAtTime(on?Number($("midBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
     nodes.high.gain.setTargetAtTime(on?Number($("trebleBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
@@ -1075,10 +1085,15 @@
       filter.Q.setTargetAtTime(Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(band.q)||1)),now,.05);
       filter.gain.setTargetAtTime(on&&band.enabled!==false?Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(band.gain)||0)):0,now,.05);
     });
-    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
-    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20):0,now,.05);
+
+    // Leave 1.5 dB of safety margin after the measured combined EQ response.
+    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
+    const safePreampDb = manualPreamp - autoHeadroomDb;
+    nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
+    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
+    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
   }
   function updateMeter() {
     if(!nodes||!toneOn)return;
