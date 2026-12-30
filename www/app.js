@@ -646,7 +646,7 @@
     toggle.addEventListener("change",()=>update("enabled",toggle.checked));
     $("peqReset")?.addEventListener("click",()=>{
       peqBands[peqSelectedBand]={...peqBands[peqSelectedBand],gain:0,q:1,type:"Bell"};
-      updateParametricEqUI();applyAudioSettings();flushSmoothChanges();
+      updateParametricEqUI();applyAudioSettings();syncNative();persist();flushSmoothChanges();
     });
     const canvas=$("peqGraph");
     if(canvas){
