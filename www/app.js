@@ -1023,45 +1023,48 @@
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
     comp.connect(analyser);analyser.connect(audio.destination);
-    nodes={input,pre,low,mid,high,eqFilters,peqFilters,sub,subGain,mix,panner,comp,analyser};
+    const headroomSampleCount=2048;
+    const headroomFrequencies=new Float32Array(headroomSampleCount);
+    const headroomMaxHz=Math.min(20000,audio.sampleRate*0.499);
+    for(let i=0;i<headroomSampleCount;i++)headroomFrequencies[i]=20*Math.pow(headroomMaxHz/20,i/(headroomSampleCount-1));
+    nodes={input,pre,low,mid,high,eqFilters,peqFilters,sub,subGain,mix,panner,comp,analyser,
+      headroomFrequencies,headroomMagnitude:new Float32Array(headroomSampleCount),
+      headroomPhase:new Float32Array(headroomSampleCount),
+      headroomChainMagnitude:new Float64Array(headroomSampleCount),
+      headroomChainPhase:new Float64Array(headroomSampleCount)};
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
     // Measure the actual Web Audio BiquadFilterNode responses, including
     // the parallel subwoofer branch. This avoids underestimating stacked EQ.
     if (!nodes || !audio) return 0;
-    const nyquist = audio.sampleRate / 2;
-    const maxHz = Math.min(20000, nyquist * 0.999);
-    const sampleCount = 2048;
-    const hzValues = new Float32Array(sampleCount);
-    const magnitude = new Float32Array(sampleCount);
-    const phase = new Float32Array(sampleCount);
-    for (let i = 0; i < sampleCount; i++) {
-      hzValues[i] = 20 * Math.pow(maxHz / 20, i / (sampleCount - 1));
-    }
-
-    const serialFilters = [nodes.low, nodes.mid, nodes.high, ...nodes.eqFilters, ...nodes.peqFilters];
-    let chainMagnitude = new Float64Array(sampleCount).fill(1);
-    let chainPhase = new Float64Array(sampleCount);
-    for (const filter of serialFilters) {
-      filter.getFrequencyResponse(hzValues, magnitude, phase);
-      for (let i = 0; i < sampleCount; i++) {
-        chainMagnitude[i] *= magnitude[i];
-        chainPhase[i] += phase[i];
+    const hzValues=nodes.headroomFrequencies;
+    const magnitude=nodes.headroomMagnitude;
+    const phase=nodes.headroomPhase;
+    const chainMagnitude=nodes.headroomChainMagnitude;
+    const chainPhase=nodes.headroomChainPhase;
+    chainMagnitude.fill(1);
+    chainPhase.fill(0);
+    const sampleCount=hzValues.length;
+    const serialFilters=[nodes.low,nodes.mid,nodes.high,...nodes.eqFilters,...nodes.peqFilters];
+    for(const filter of serialFilters){
+      filter.getFrequencyResponse(hzValues,magnitude,phase);
+      for(let i=0;i<sampleCount;i++){
+        chainMagnitude[i]*=magnitude[i];
+        chainPhase[i]+=phase[i];
       }
     }
-
-    nodes.sub.getFrequencyResponse(hzValues, magnitude, phase);
-    const subLinearGain = enabled && subEnabled
-      ? Math.pow(10, (Number($("subGainSlider").value) * SUB_RESPONSE_SCALE) / 20)
-      : 0;
-    let peakDb = 0;
-    for (let i = 0; i < sampleCount; i++) {
-      const subMagnitude = magnitude[i] * subLinearGain;
+    nodes.sub.getFrequencyResponse(hzValues,magnitude,phase);
+    const subLinearGain=enabled&&subEnabled
+      ?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20)
+      :0;
+    let peakDb=0;
+    for(let i=0;i<sampleCount;i++){
+      const subMagnitude=magnitude[i]*subLinearGain;
       // Dry signal and low-pass sub signal meet in parallel at the mix node.
-      const parallelReal = 1 + subMagnitude * Math.cos(phase[i]);
-      const parallelImag = subMagnitude * Math.sin(phase[i]);
-      const totalMagnitude = chainMagnitude[i] * Math.hypot(parallelReal, parallelImag);
+      const parallelReal=1+subMagnitude*Math.cos(phase[i]);
+      const parallelImag=subMagnitude*Math.sin(phase[i]);
+      const totalMagnitude=chainMagnitude[i]*Math.hypot(parallelReal,parallelImag);
       const db = totalMagnitude > 0 ? 20 * Math.log10(totalMagnitude) : -120;
       if (Number.isFinite(db)) peakDb = Math.max(peakDb, db);
     }
