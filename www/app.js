@@ -1455,7 +1455,7 @@
     captureTimer=0;
     if(!capturePolling||document.hidden||epoch!==capturePollEpoch)return;
     if(capturePollBusy){
-      captureTimer=setTimeout(()=>pollPlaybackCapture(epoch),120);
+      if(!captureTimer)captureTimer=setTimeout(()=>pollPlaybackCapture(epoch),120);
       return;
     }
     capturePollBusy=true;
@@ -1537,27 +1537,37 @@
   });
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
+    const startEpoch=++capturePollEpoch;
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
     const plugin=getPlugin();
     if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
+      if(startEpoch!==capturePollEpoch){
+        try{if(plugin.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(_){}
+        return;
+      }
       captureStartedAt=Date.now();capturePollEpoch++;capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
       pollPlaybackCapture(capturePollEpoch);
     } catch(err) {
-      $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
-      const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
-      setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
-      notify("จับเสียงภายในไม่สำเร็จ: "+detail);
-      console.error("[No12] startPlaybackCapture failed",err);
-    } finally {captureStarting=false;}
+      if(startEpoch===capturePollEpoch){
+        $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+        const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
+        setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
+        notify("จับเสียงภายในไม่สำเร็จ: "+detail);
+        console.error("[No12] startPlaybackCapture failed",err);
+      }
+    } finally {
+      if(startEpoch===capturePollEpoch)captureStarting=false;
+    }
   }
   async function stopPlaybackCapture() {
     capturePollEpoch++;
+    captureStarting=false;
     capturePolling=false;
     if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
     stopSpectrumRender();
