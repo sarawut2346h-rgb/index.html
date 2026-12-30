@@ -197,8 +197,21 @@
     }, 220);
   }
   function flushSmoothChanges() {
-    if (smoothNativeTimer) { clearTimeout(smoothNativeTimer); smoothNativeTimer = 0; syncNative(); }
-    if (smoothPersistTimer) { clearTimeout(smoothPersistTimer); smoothPersistTimer = 0; persist(); }
+    let synced = false, persisted = false;
+    if (smoothNativeTimer) {
+      clearTimeout(smoothNativeTimer);
+      smoothNativeTimer = 0;
+      syncNative();
+      synced = true;
+    }
+    if (smoothPersistTimer) {
+      clearTimeout(smoothPersistTimer);
+      smoothPersistTimer = 0;
+      persist();
+      persisted = true;
+    }
+    if (!synced) syncNative();
+    if (!persisted) persist();
     renderAdjustmentStatus();
   }
   function getPlugin() {
@@ -651,7 +664,10 @@
     const canvas=$("peqGraph");
     if(canvas){
       const point=(ev)=>{
-        const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left-42)/Math.max(1,rect.width-54),y=(ev.clientY-rect.top-12)/Math.max(1,rect.height-42);
+        const rect=canvas.getBoundingClientRect();
+        const px=(ev.clientX-rect.left)*(canvas.width/Math.max(1,rect.width));
+        const py=(ev.clientY-rect.top)*(canvas.height/Math.max(1,rect.height));
+        const x=(px-42)/Math.max(1,canvas.width-54),y=(py-12)/Math.max(1,canvas.height-42);
         const freq=20*Math.pow(1000,Math.max(0,Math.min(1,x)));
         const db=PEQ_MAX_GAIN-(Math.max(0,Math.min(1,y))*(PEQ_MAX_GAIN-PEQ_MIN_GAIN));
         const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
@@ -668,6 +684,11 @@
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    const qControl=$("peqQ");
+    if(qControl) {
+      qControl.disabled=b.type==="Low Shelf"||b.type==="High Shelf";
+      qControl.title=qControl.disabled?"ค่า Q ไม่มีผลกับฟิลเตอร์ Shelf":"ปรับความกว้างของแถบความถี่";
+    }
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
     if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
@@ -784,11 +805,8 @@
       bank.className = "eq-console-bank";
       bank.style.setProperty("--eq-band-count", String(list.length));
       list.forEach(freq => {
-        let index = frequencies.indexOf(freq);
+        const index = frequencies.indexOf(freq);
         const value = index >= 0 ? gains[index] : interpolateGain(freq);
-        if (index < 0) {
-          index = frequencies.reduce((best,f,i) => Math.abs(Math.log(f/freq)) < Math.abs(Math.log(frequencies[best]/freq)) ? i : best,0);
-        }
         const cell = document.createElement("div");
         cell.className = "eq-console-band";
         cell.dataset.eqFrequency = String(freq);
@@ -809,15 +827,31 @@
         slider.max = "12";
         slider.step = "0.5";
         slider.value = String(value);
-        slider.dataset.eqIndex = String(index);
+        slider.dataset.eqIndex = index >= 0 ? String(index) : "";
+        slider.dataset.eqFrequency = String(freq);
         slider.setAttribute("aria-label", channel+" channel "+freq+" Hz EQ");
         slider.addEventListener("input", () => {
-          const v = Number(slider.value);
-          gains[index] = v;
-          document.querySelectorAll('.eq-console-slider[data-eq-index="'+index+'"]').forEach(peer => {
-            peer.value = String(v);
+          const requested = Number(slider.value);
+          const exactIndex = frequencies.indexOf(freq);
+          if (exactIndex >= 0) {
+            gains[exactIndex] = requested;
+          } else {
+            let lower = 0;
+            while (lower < frequencies.length - 2 && frequencies[lower + 1] < freq) lower++;
+            const upper = lower + 1;
+            const span = Math.log(frequencies[upper] / frequencies[lower]);
+            const t = span > 0 ? Math.max(0, Math.min(1, Math.log(freq / frequencies[lower]) / span)) : 0;
+            const current = interpolateGain(freq);
+            const delta = requested - current;
+            const weightNorm = Math.max(1e-9, (1 - t) * (1 - t) + t * t);
+            gains[lower] = Math.max(-12, Math.min(12, gains[lower] + delta * (1 - t) / weightNorm));
+            gains[upper] = Math.max(-12, Math.min(12, gains[upper] + delta * t / weightNorm));
+          }
+          const displayed = exactIndex >= 0 ? gains[exactIndex] : interpolateGain(freq);
+          document.querySelectorAll('.eq-console-slider[data-eq-frequency="'+freq+'"]').forEach(peer => {
+            peer.value = String(displayed);
             const peerValue = peer.closest(".eq-console-band")?.querySelector(".eq-console-value");
-            if (peerValue) peerValue.textContent = dbText(v);
+            if (peerValue) peerValue.textContent = dbText(displayed);
           });
           activePreset = "กำหนดเอง";
           const presetLabel = $("activePresetLabel");
@@ -854,9 +888,19 @@
     renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
-    let best = 0, dist = Infinity;
-    frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
-    return gains[best] || 0;
+    const hz=Number(freq);
+    if(!Number.isFinite(hz)||frequencies.length===0)return 0;
+    if(hz<=frequencies[0])return Number(gains[0])||0;
+    const last=frequencies.length-1;
+    if(hz>=frequencies[last])return Number(gains[last])||0;
+    let upper=1;
+    while(upper<last&&frequencies[upper]<hz)upper++;
+    const lower=upper-1;
+    const lo=frequencies[lower],hi=frequencies[upper];
+    const span=Math.log(hi/lo);
+    const t=span>0?Math.max(0,Math.min(1,Math.log(hz/lo)/span)):0;
+    const a=Number(gains[lower])||0,b=Number(gains[upper])||0;
+    return a+(b-a)*t;
   }
   function renderAdjustmentStatus() {
     const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
@@ -969,8 +1013,10 @@
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
-      const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
+      const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
+      const boostControl=$("masterBoostSlider");
+      if(boostControl&&s.boost!==undefined)boostControl.value=String(Math.max(0,Math.min(Number(boostControl.max)||6,Number(s.boost)||0)));
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
     } catch (_) {}
   }
@@ -978,13 +1024,17 @@
   window.addEventListener("no12:dsp-status",ev=>{
     const detail=ev?.detail||{};
     const status=$("engineModeLabel");
+    const resultText=String(detail.status||"");
+    const isPartial=!detail.success&&/failed=0/.test(resultText)&&/partial=[1-9]/.test(resultText);
     if(status){
       status.textContent=detail.success
         ? (enabled?"DSP พร้อมทำงาน":"EQ Bypassed")
-        : "DSP มีข้อผิดพลาด • "+String(detail.status||"ไม่ทราบสาเหตุ").slice(0,90);
-      status.classList.toggle("off",!detail.success);
+        : isPartial
+          ? "DSP ทำงานบางส่วน • "+resultText.slice(0,70)
+          : "DSP มีข้อผิดพลาด • "+resultText.slice(0,90);
+      status.classList.toggle("off",!detail.success&&!isPartial);
     }
-    if(!detail.success)console.error("[T Equalizer Pro] DSP status:",detail.status);
+    if(!detail.success&&!isPartial)console.error("[T Equalizer Pro] DSP status:",detail.status);
   });
   function updatePower() {
     const b=$("powerToggleBtn");b.classList.toggle("off",!enabled);b.textContent=enabled?"ปิดใช้งาน EQ":"เปิดใช้งาน EQ";
@@ -1003,7 +1053,8 @@
     if(audio && audio.state!=="closed") return audio;
     const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error("เบราว์เซอร์ไม่รองรับ Web Audio");
     audio=new Ctx();
-    const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
+    const input=audio.createGain(), dry=audio.createGain(), wet=audio.createGain(), output=audio.createGain();
+    const pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
     low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
     const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
@@ -1012,12 +1063,13 @@
     const panner=typeof audio.createStereoPanner==="function"?audio.createStereoPanner():null;
     const comp=audio.createDynamicsCompressor(), analyser=audio.createAnalyser();
     analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
+    input.connect(dry);dry.connect(output);
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
-    comp.connect(analyser);analyser.connect(audio.destination);
-    nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
+    comp.connect(analyser);analyser.connect(wet);wet.connect(output);output.connect(audio.destination);
+    nodes={input,dry,wet,output,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
@@ -1030,17 +1082,12 @@
     const effectiveGains = getEffectiveGains();
     for (let i = 0; i < frequencies.length; i++) {
       const hz = frequencies[i];
-      let bandDb = 0;
-      for (let j = 0; j < frequencies.length; j++) {
-        const octaveDistance = Math.log2(hz / frequencies[j]);
-        const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
-        bandDb += (Number(effectiveGains[j]) || 0) * weight;
-      }
-      // Approximate the three broad tone controls at this frequency.
+      // getEffectiveGains() already contains sampled Graphic EQ, PEQ and
+      // bass-profile response; do not sum neighboring bands a second time.
       const bassWeight = 1 / (1 + Math.pow(hz / 150, 2));
       const midWeight = Math.exp(-0.5 * Math.pow(Math.log2(hz / 1000) / 1.15, 2));
       const trebleWeight = 1 / (1 + Math.pow(3500 / hz, 2));
-      const combined = bandDb + bass * bassWeight + mid * midWeight + treble * trebleWeight;
+      const combined = (Number(effectiveGains[i]) || 0) + bass * bassWeight + mid * midWeight + treble * trebleWeight;
       peakDb = Math.max(peakDb, combined);
     }
     return peakDb;
@@ -1048,11 +1095,14 @@
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
+    nodes.dry.gain.setTargetAtTime(on?0:1,now,.01);
+    nodes.wet.gain.setTargetAtTime(on?1:0,now,.01);
+    if(nodes.panner)nodes.panner.pan.setTargetAtTime(on?Number($("balanceSlider").value)/100:0,now,.05);
     const manualPreamp = Number($("preampSlider").value) || 0;
     const masterDb = (Number($("masterGainSlider").value) || 0) + (Number($("masterBoostSlider").value) || 0);
     // Leave 1.5 dB of safety margin after the strongest combined EQ boost.
     // The preamp is reduced automatically so stronger EQ settings do not clip.
-    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
+    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + 1.5);
     const safePreampDb = manualPreamp - autoHeadroomDb;
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
@@ -1061,7 +1111,6 @@
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
-    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20):0,now,.05);
   }
@@ -1091,6 +1140,7 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
+  let capturePollBusy = false, capturePollEpoch = 0;
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -1412,25 +1462,36 @@
     const deck=document.querySelector(".eq-console");
     if(deck)deck.classList.toggle("has-signal",active);
   }
-  async function pollPlaybackCapture() {
-    if(!capturePolling)return;
+  async function pollPlaybackCapture(epoch=capturePollEpoch) {
+    captureTimer=0;
+    if(!capturePolling||document.hidden||epoch!==capturePollEpoch)return;
+    if(capturePollBusy){
+      if(!captureTimer)captureTimer=setTimeout(()=>pollPlaybackCapture(epoch),120);
+      return;
+    }
+    capturePollBusy=true;
     const plugin=getPlugin();
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
-      const result=await plugin.getVisualizerData({frequencyMode:spectrumResponseMode==="frequency"});
+      const frequencyMode=spectrumResponseMode==="frequency";
+      const result=await plugin.getVisualizerData({frequencyMode});
+      if(epoch!==capturePollEpoch||!capturePolling)return;
       // Playback capture can be pre-device-volume; read Android's actual output
       // level periodically so the visualizer follows hardware volume keys too.
       if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
         spectrumVolumeLastReadAt=Date.now();
         try{
           const volume=await plugin.getDeviceVolume();
+          if(epoch!==capturePollEpoch||!capturePolling)return;
           if(volume?.available&&Number.isFinite(Number(volume.percent))){
             spectrumDeviceVolumePercent=Math.max(0,Math.min(100,Number(volume.percent)));
             spectrumDeviceVolumeScale=Math.pow(spectrumDeviceVolumePercent/100,1.35);
           }
         }catch(_){}
       }
-      const values=Array.isArray(result?.spectrum)?result.spectrum:[];
+      const rawSpectrum=Array.isArray(result?.spectrum)?result.spectrum:[];
+      const frequencySpectrum=Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
+      const values=frequencyMode&&frequencySpectrum.length?frequencySpectrum:rawSpectrum;
       // Keep native capture alive at 0% volume; only mute the visual signal.
       const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
@@ -1440,8 +1501,8 @@
       const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
-      spectrumLatestValues = values;
-      spectrumLatestFrequencyValues = Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
+      spectrumLatestValues = rawSpectrum;
+      spectrumLatestFrequencyValues = frequencySpectrum;
       spectrumLatestPeakFrequencies = Array.isArray(result?.peakFrequenciesHz)?result.peakFrequenciesHz:[];
       spectrumLatestSignal = signal;
       updateEqSpectrumMeters(values,signal);
@@ -1451,7 +1512,9 @@
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}
       startSpectrumRender();
       if(nativeFailed){
-        capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+        capturePolling=false;
+        if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
+        stopSpectrumRender();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
@@ -1467,34 +1530,65 @@
         }
       }
     } catch(err) {
-      setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
-      console.warn("[No12] Visualizer polling failed",err);
+      if(epoch===capturePollEpoch){
+        setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
+        console.warn("[No12] Visualizer polling failed",err);
+      }
+    } finally {
+      capturePollBusy=false;
+      if(epoch===capturePollEpoch&&capturePolling&&!document.hidden&&!captureTimer){
+        captureTimer=setTimeout(()=>pollPlaybackCapture(epoch),120);
+      }
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
   }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
+      stopSpectrumRender();
+    }else if(capturePolling&&!captureTimer){
+      pollPlaybackCapture(capturePollEpoch);
+    }
+  });
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
+    const startEpoch=++capturePollEpoch;
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
     const plugin=getPlugin();
     if(!plugin?.startPlaybackCapture){captureStarting=false;$("startMusicCaptureBtn").disabled=false;setMusicStatus("ไม่พบระบบจับเสียงภายในใน APK นี้");notify("ไม่พบ Native Internal Audio Capture");return;}
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
-      captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      if(startEpoch!==capturePollEpoch){
+        // Stop only the capture requested by this stale permission result.
+        // A later start owns a newer epoch and must never be stopped here.
+        if(capturePollEpoch===startEpoch+1&&plugin.stopPlaybackCapture){
+          try{await plugin.stopPlaybackCapture();}catch(_){}
+        }
+        return;
+      }
+      captureStartedAt=Date.now();capturePollEpoch++;capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
-      pollPlaybackCapture();
+      pollPlaybackCapture(capturePollEpoch);
     } catch(err) {
-      $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
-      const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
-      setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
-      notify("จับเสียงภายในไม่สำเร็จ: "+detail);
-      console.error("[No12] startPlaybackCapture failed",err);
-    } finally {captureStarting=false;}
+      if(startEpoch===capturePollEpoch){
+        $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
+        const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
+        setMusicStatus("เริ่มจับเสียงไม่สำเร็จ: "+detail);
+        notify("จับเสียงภายในไม่สำเร็จ: "+detail);
+        console.error("[No12] startPlaybackCapture failed",err);
+      }
+    } finally {
+      if(startEpoch===capturePollEpoch)captureStarting=false;
+    }
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    capturePollEpoch++;
+    captureStarting=false;
+    capturePolling=false;
+    if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
+    stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
@@ -2082,20 +2176,27 @@
   let measurementStream=null,measurementContext=null,measurementSource=null,measurementAnalyser=null;
   let measurementOscillator=null,measurementGain=null,measurementRunId=0,measurementBusy=false;
   const measurementSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  async function prepareMeasurement(){
+  async function prepareMeasurement(runId){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
     const Ctx=window.AudioContext||window.webkitAudioContext;
     if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const ctx=new Ctx();
+    let ctx=null;
     try{
+      if(runId!==measurementRunId)throw new DOMException("Measurement cancelled","AbortError");
+      ctx=new Ctx();
       if(ctx.state!=="running")await ctx.resume();
+      if(runId!==measurementRunId)throw new DOMException("Measurement cancelled","AbortError");
       const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
       analyser.fftSize=8192;analyser.smoothingTimeConstant=0;
       source.connect(analyser);
       measurementStream=stream;measurementContext=ctx;measurementSource=source;measurementAnalyser=analyser;
       return {ctx,analyser};
-    }catch(err){stream.getTracks().forEach(t=>t.stop());try{await ctx.close();}catch(_){}throw err;}
+    }catch(err){
+      stream.getTracks().forEach(track=>track.stop());
+      if(ctx&&ctx.state!=="closed"){try{await ctx.close();}catch(_){}}
+      throw err;
+    }
   }
   function readMeasurementDb(analyser,frequency){
     const data=new Float32Array(analyser.frequencyBinCount);
@@ -2177,7 +2278,7 @@
     $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
     $("frequencyResponseStatus").textContent="กำลังขอสิทธิ์ไมโครโฟน…";
     try{
-      const {ctx,analyser}=await prepareMeasurement();
+      const {ctx,analyser}=await prepareMeasurement(run);
       if(run!==measurementRunId){await releaseMeasurement();return;}
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type="sine";osc.frequency.value=responseFrequencies[0];gain.gain.value=0;
@@ -2212,7 +2313,7 @@
     $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
     $("thdAnalyzerStatus").textContent="กำลังเตรียมไมโครโฟนและโทนทดสอบ…";
     try{
-      const {ctx,analyser}=await prepareMeasurement();
+      const {ctx,analyser}=await prepareMeasurement(run);
       if(run!==measurementRunId)return;
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type="sine";osc.frequency.value=1000;gain.gain.value=.025;

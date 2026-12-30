@@ -2,7 +2,7 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/complete-29-audit" ]
   workflow_dispatch:
 
 permissions:
@@ -16,14 +16,18 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "20"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: "17"
@@ -116,7 +120,6 @@ jobs:
                       subEnabled:false, subGain:0, subCutoff:80, gains:[], peqGains:[] };
 
             var rampTimer = null, beatTimer = null;
-            var nativeBins = null, nativePollBusy = false;
             var sending = false, pending = false, lastSig = "", lastVol = null;
             var audioCtx = null, panner = null, analyser = null, freqData = null;
             var hooked = new WeakSet();
@@ -218,15 +221,16 @@ jobs:
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
-                var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
                 var hz = EQ_FREQS[i] !== undefined ? EQ_FREQS[i] : 20 * Math.pow(1000, pos);
+                var midOctaves = Math.log2(hz / 1000);
+                var midW = Math.exp(-0.5 * Math.pow(midOctaves / 1.15, 2));
+                var highW = 1 / (1 + Math.pow(3500 / hz, 2));
                 var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
 
                 var g = raw + preDb + masterDb
                       + midDb * midW + trebleDb * highW + subDb * subW;
 
-                g = T.limiter ? softCap(g, 9, -12, 3) : clamp(g, -15, 15);
+                g = T.limiter ? clamp(g, -12, 12) : clamp(g, -15, 15);
                 out.push(Number.isFinite(g) ? Number(g.toFixed(2)) : 0);
               }
               return out;
@@ -356,16 +360,6 @@ jobs:
                     for (var b = 0; b < bars.length; b++) bins.push(freqData[Math.min(freqData.length - 1, b * step)] / 255);
                   }
                 }
-                var plugin = getPlugin();
-                if (plugin && typeof plugin.getVisualizerData === "function" && !nativePollBusy) {
-                  nativePollBusy = true;
-                  plugin.getVisualizerData().then(function(result) {
-                    if (result && result.active && Array.isArray(result.spectrum) && result.spectrum.length) {
-                      nativeBins = result.spectrum.map(function(v){ return clamp(Number(v) / 100, 0, 1); });
-                    }
-                  }).catch(function(){}).finally(function(){ nativePollBusy = false; });
-                }
-                if (nativeBins && nativeBins.length) { bins = nativeBins.slice(0, bars.length); real = true; }
                 for (var k = 0; k < bars.length; k++) {
                   var n = real && bins[k] !== undefined ? clamp(bins[k], 0.05, 1) : 0.05;
                   bars[k].style.height = Math.round(5 + n * 17) + "px";
@@ -416,166 +410,26 @@ jobs:
               } catch (e) { return null; }
             };
 
-            /* ---------- DOM control detection ---------- */
-            function attr(el, k){
-              try { return (el.getAttribute && el.getAttribute(k)) || ""; } catch (e) { return ""; }
-            }
-
-            function labelText(el){
-              try {
-                var txt = "";
-                if (el.id) {
-                  var l = document.querySelector('label[for="' + String(el.id).replace(/"/g, "") + '"]');
-                  if (l) txt += " " + l.textContent;
-                }
-                var wrap = el.closest && el.closest("label");
-                if (wrap) txt += " " + wrap.textContent;
-                return txt.slice(0, 80);
-              } catch (e) { return ""; }
-            }
-
-            function ownText(el){
-              return [
-                el.id || "", el.name || "",
-                typeof el.className === "string" ? el.className : "",
-                attr(el, "aria-label"), attr(el, "title"),
-                attr(el, "data-role"), attr(el, "data-type"), attr(el, "data-band"), attr(el, "data-param"),
-                (el.tagName === "BUTTON" && el.textContent) ? el.textContent.slice(0, 40) : "",
-                labelText(el)
-              ].join(" ").toLowerCase();
-            }
-
-            var RX = [
-              ["volume",    /\bvol|ระดับเสียง/],
-              ["balance",   /balance|สมดุล|\b[lr]\s*\/\s*[lr]\b/],
-              ["preamp",    /preamp|พรีแอมป์/],
-              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf|subcutoff|จุดตัดความถี่/],
-              ["subgain", /sub.?gain|ระดับแรงขับซับ/],
-              ["sub", /\bsub|ซับ/],
-              ["bass",      /\bbass|เบส/],
-              ["mid",       /\bmid|กลาง/],
-              ["treble",    /treble|แหลม/],
-              ["limiter",   /limiter|ลิมิต/],
-              ["reset",     /reset|รีเซ็ต|\bflat/],
-              ["boost",     /master.?boost|\bboost|เพิ่มเสียงหลัก|บูสต์หลัก/],
-              ["gain",      /master|เกนหลัก|\bgain/],
-              ["power",     /\b(power|bypass|equalizer)\b|\beq[-_ ]?(on|off|toggle|switch|enable|power)\b|เปิด|ปิด|ใช้งาน/]
-            ];
-
-            function classify(el){
-              if (!el) return "";
-              var tag = attr(el, "data-no12");
-              if (!tag && el.closest) {
-                var host = el.closest("[data-no12]");
-                if (host) tag = attr(host, "data-no12");
+            /* ---------- Bridge lifecycle ---------- */
+            function startBeatTimer(){
+              if (!document.hidden && !beatTimer && document.getElementById("no12-beat-pulse")) {
+                beatTimer = setInterval(updateBeat, 65);
               }
-              if (tag) return tag.toLowerCase();
-              var s = ownText(el);
-              for (var i = 0; i < RX.length; i++) if (RX[i][1].test(s)) return RX[i][0];
-              return "";
             }
-
-            function readActive(el, current){
-              try {
-                if (typeof el.checked === "boolean") return el.checked;
-                var ac = attr(el, "aria-checked"); if (ac === "true") return true; if (ac === "false") return false;
-                var ap = attr(el, "aria-pressed"); if (ap === "true") return true; if (ap === "false") return false;
-                var cls = (typeof el.className === "string" ? el.className : "").toLowerCase();
-                var offC = /\b(off|disabled|inactive)\b/.test(cls), onC = /\b(active|enabled|on)\b/.test(cls);
-                if (offC && !onC) return false;
-                if (onC && !offC) return true;
-                return !current;
-              } catch (e) { return !current; }
+            function stopBeatTimer(){
+              if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
             }
-
-            function normRange(el, outMin, outMax){
-              var raw = parseFloat(el.value);
-              var lo = parseFloat(el.min); if (!Number.isFinite(lo)) lo = 0;
-              var hi = parseFloat(el.max); if (!Number.isFinite(hi) || hi <= lo) hi = 100;
-              var v = Number.isFinite(raw) ? raw : lo;
-              return outMin + clamp((v - lo) / (hi - lo), 0, 1) * (outMax - outMin);
-            }
-
-            function scanRanges(){
-              try {
-                var all = document.querySelectorAll("input[type=range]");
-                var bands = [];
-                for (var i = 0; i < all.length; i++) {
-                  var r = all[i], k = classify(r);
-                  if (k === "volume") continue;
-                  else if (k === "balance") T.balance = normRange(r, -1, 1);
-                  else if (k === "preamp") T.preamp = normRange(r, -15, 15);
-                  else if (k === "boost") T.masterBoost = normRange(r, 0, 15);
-                  else if (k === "gain") T.masterGain = normRange(r, -15, 15);
-                  else if (k === "crossover") { T.crossover = normRange(r, 0, 1); T.subCutoff = Number(r.value) || T.subCutoff; }
-                  else if (k === "subgain") T.subGain = normRange(r, 0, 12);
-                  else if (k === "bass") T.bass = normRange(r, 0, 15);
-                  else if (k === "mid") T.mid = normRange(r, -15, 15);
-                  else if (k === "treble") T.treble = normRange(r, -15, 15);
-                  else bands.push(normRange(r, -15, 15));
-                }
-                if (bands.length > 0) T.gains = bands.slice(0, 32);
-              } catch (e) { console.warn("[No12] scanRanges failed", e); }
-            }
-
-            function process(t){
-              try {
-                if (!t || !t.closest) return;
-                var ctrl = t.closest("input, button, select, [role=slider], [role=switch], [aria-checked], [aria-pressed], [data-no12]") || t;
-                var k = classify(ctrl);
-
-                if (ctrl.type === "range" && k === "volume") {
-                  lastVol = null;
-                  window.setNo12VolumePercent(normRange(ctrl, 0, 100));
-                  return;
-                }
-
-                if (ctrl.type === "checkbox") {
-                  if (k === "limiter") T.limiter = !!ctrl.checked;
-                  else if (k === "sub") T.subEnabled = !!ctrl.checked;
-                  else if (k === "bass") T.bass = ctrl.checked ? Math.max(8, T.bass || 0) : 0;
-                  else if (k === "mid") T.mid = ctrl.checked ? Math.max(8, T.mid || 0) : 0;
-                  else if (k === "treble") T.treble = ctrl.checked ? Math.max(8, T.treble || 0) : 0;
-                  else if (k === "boost") T.masterBoost = ctrl.checked ? Math.max(5, T.masterBoost || 0) : 0;
-                  else if (k === "power") { T.enabled = !!ctrl.checked; scanRanges(); startRamp(true); return; }
-                } else if (ctrl.tagName === "SELECT") {
-                  T.bandMode = ctrl.value || T.bandMode;
-                } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
-                  if (k === "reset") {
-                    ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
-                    T.crossover = 0.5; T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
-                    startRamp(true);
-                    return;
-                  }
-                  if (k === "power") { T.enabled = !!readActive(ctrl, T.enabled); scanRanges(); startRamp(true); return; }
-                  if (k === "limiter") T.limiter = !!readActive(ctrl, T.limiter);
-                  else if (k === "band") T.bandMode = attr(ctrl, "data-mode") || ctrl.value || (ctrl.textContent || "").trim().slice(0, 40);
-                }
-
-                scanRanges();
-                startRamp(false);
-              } catch (e) { console.warn("[No12] process failed", e); }
-            }
-
-            // Deferred so the page's own handlers (class/aria changes) run first and we read the NEW state.
-            function onEvent(ev){
-              var t = ev && ev.target;
-              setTimeout(function(){ process(t); }, 0);
-            }
-
-            document.addEventListener("input", onEvent, true);
-            document.addEventListener("change", onEvent, true);
-            document.addEventListener("click", onEvent, true);
-
             function init(){
               try {
                 hookMedia();
-                scanRanges();
-                startRamp(true);
-                if (!beatTimer) beatTimer = setInterval(updateBeat, 65);
+                startBeatTimer();
               } catch (e) { console.warn("[No12] init failed", e); }
             }
-            if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", init);
+            document.addEventListener("visibilitychange", function(){
+              if (document.hidden) stopBeatTimer();
+              else startBeatTimer();
+            });
+            if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", init, {once:true});
             else init();
           })();
           </script>
@@ -599,10 +453,57 @@ jobs:
         run: |
           set -e
           [ -f "package.json" ] || npm init -y
-          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          if [ ! -f package-lock.json ]; then
+            echo "package-lock.json is required for deterministic builds"
+            exit 1
+          fi
+          npm ci --no-audit --no-fund
           printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "T Equalizer Pro",\n  "webDir": "www"\n}\n' > capacitor.config.json
           [ -d "android" ] || npx cap add android
           npx cap sync android
+
+      - name: Set unique Android version code
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -e
+          python3 - <<'PY_VERSION'
+          import json, os
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle")
+          package = json.loads(Path("package.json").read_text(encoding="utf-8"))
+          if not gradle.is_file():
+              raise SystemExit("Generated app/build.gradle not found")
+          code = int(os.environ.get("APP_VERSION_CODE", "0"))
+          if code < 1:
+              raise SystemExit("Invalid GitHub Actions run number")
+          lines = gradle.read_text(encoding="utf-8").splitlines()
+          starts = [i for i, line in enumerate(lines) if line.strip() == "defaultConfig {"]
+          if len(starts) != 1:
+              raise SystemExit("Could not locate a unique defaultConfig block")
+          start = starts[0]
+          end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == "}"), -1)
+          if end < 0:
+              raise SystemExit("defaultConfig block is not closed")
+          values = {
+              "versionCode": str(code),
+              "versionName": "'" + str(package.get("version", "1.0.0")).replace("'", "") + "'"
+          }
+          for key, value in values.items():
+              found = False
+              for i in range(start + 1, end):
+                  if lines[i].strip().startswith(key + " "):
+                      indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+                      lines[i] = indent + key + " " + value
+                      found = True
+                      break
+              if not found:
+                  lines.insert(end, "        " + key + " " + value)
+                  end += 1
+          gradle.write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+          print("Android versionCode set to", code, "versionName", package.get("version", "1.0.0"))
+          PY_VERSION
 
       - name: Configure optional Release signing
         id: release_signing
@@ -911,7 +812,7 @@ jobs:
                               graphicBand.setCutoffFrequency(DP_CUTOFFS[bandIndex]);
                               double gain = gains != null && bandIndex < gains.length ? gains[bandIndex] : 0.0;
                               if (Double.isNaN(gain) || Double.isInfinite(gain)) gain = 0.0;
-                              double bassDb = Math.min(10.0, Math.max(0.0, bassStr / 100.0));
+                              double bassDb = Math.min(12.0, Math.max(0.0, bassStr / 100.0));
                               double bassWeight = 1.0 / (1.0 + Math.pow(DP_CUTOFFS[bandIndex] / 150.0, 2.0));
                               gain += bassDb * bassWeight;
                               graphicBand.setGain((float)Math.max(-15.0, Math.min(15.0, gain)));
@@ -924,7 +825,7 @@ jobs:
                               : (balance < 0.0 ? 1.0 + balance : 1.0);
                           float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
                           // Master Boost is placed before the DynamicsProcessing limiter, not after it.
-                          float boostDb = (float)(Math.max(0, Math.min(15000, boostMb)) / 1000.0);
+                          float boostDb = (float)(Math.max(0, Math.min(limiterEnabled ? 600 : 1500, boostMb)) / 100.0);
                           fx.dynamics.setInputGainbyChannel(channel, balanceDb + boostDb);
 
                           DynamicsProcessing.Limiter limiter = fx.dynamics.getLimiterByChannelIndex(channel);
@@ -969,7 +870,10 @@ jobs:
                       FX.put(sid, fx);
                   }
 
-                  boolean dynamicsOk = applyDynamics(fx, sid, enabled, gains, peqGains, balance, limiterEnabled, bassStr, boostMb);
+                  boolean dynamicsOk = enabled && Build.VERSION.SDK_INT >= 28
+                      && fx.fail[3] < MAX_FAILS
+                      && applyDynamics(fx, sid, true, gains, peqGains, balance, limiterEnabled, bassStr, boostMb);
+                  if (dynamicsOk) fx.fail[3] = 0;
                   double[] fallbackGains = combineGains(gains, peqGains);
                   if (dynamicsOk) {
                       if (fx.eq != null) {
@@ -1008,7 +912,8 @@ jobs:
                           } else {
                               fx.bass.setEnabled(true);
                               if (fx.bass.getStrengthSupported()) {
-                                  fx.bass.setStrength((short) Math.max(0, Math.min(1000, bassStr)));
+                                  int strength = (int)Math.round(Math.max(0, Math.min(1200, bassStr)) * (1000.0 / 1200.0));
+                                  fx.bass.setStrength((short)strength);
                               }
                           }
                       } catch (Throwable t) {
@@ -1030,7 +935,7 @@ jobs:
                               fx.boost.setEnabled(false);
                           } else {
                               fx.boost.setEnabled(true);
-                              fx.boost.setTargetGain(Math.max(0, Math.min(15000, boostMb)));
+                              fx.boost.setTargetGain(Math.max(0, Math.min(limiterEnabled ? 600 : 1500, boostMb)));
                           }
                       } catch (Throwable t) {
                           Log.w(TAG, "LoudnessEnhancer failed on session " + sid, t);
@@ -1130,10 +1035,25 @@ jobs:
 
               /** Apply the most recent settings when another app opens a new playback session. */
               public static void applySession(int sid) {
-                  if (sid <= 0) return;
+                  if (sid < 0) return;
                   synchronized (FX_LOCK) {
                       if (!lastEnabled) return;
-                      applyOne(sid, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                      if (sid > 0) {
+                          Fx global = FX.remove(0);
+                          if (global != null) global.release();
+                          applyOne(sid, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
+                          return;
+                      }
+                      if (No12SessionReceiver.snapshot().length > 0) return;
+                      Iterator<Map.Entry<Integer, Fx>> it = FX.entrySet().iterator();
+                      while (it.hasNext()) {
+                          Map.Entry<Integer, Fx> entry = it.next();
+                          if (entry.getKey() != 0) {
+                              entry.getValue().release();
+                              it.remove();
+                          }
+                      }
+                      applyOne(0, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
                   }
               }
 
@@ -1171,15 +1091,21 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.media.audiofx.AudioEffect;
+          import android.os.Build;
+          import android.os.Process;
+          import android.os.SystemClock;
           import android.util.Log;
 
+          import java.util.HashMap;
           import java.util.LinkedHashSet;
+          import java.util.Map;
           import java.util.Set;
 
           public class No12SessionReceiver extends BroadcastReceiver {
               private static final String TAG = "No12Eq";
               private static final int MAX_SESSIONS = 16;
               private static final Set<Integer> SESSIONS = new LinkedHashSet<>();
+              private static final Map<String, Long> LAST_BROADCASTS = new HashMap<>();
               public static volatile int lastSessionId = 0;
               public static volatile String lastPackageName = "System Mix";
 
@@ -1192,13 +1118,48 @@ jobs:
                   }
               }
 
+              private boolean allowBroadcast(Context context, Intent intent, String action, int sessionId) {
+                  String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      int senderUid = getSentFromUid();
+                      if (senderUid != Process.SYSTEM_UID) {
+                          if (senderUid <= 0 || pkg == null || pkg.trim().isEmpty()) return false;
+                          String[] senderPackages = context.getPackageManager().getPackagesForUid(senderUid);
+                          boolean packageMatches = false;
+                          if (senderPackages != null) {
+                              for (String senderPackage : senderPackages) {
+                                  if (pkg.equals(senderPackage)) { packageMatches = true; break; }
+                              }
+                          }
+                          if (!packageMatches) return false;
+                      }
+                  }
+                  // Throttle duplicate actions for the same session without dropping
+                  // legitimate opens/closes from other media players.
+                  long now = SystemClock.elapsedRealtime();
+                  String key = action + ":" + sessionId;
+                  synchronized (SESSIONS) {
+                      Long previous = LAST_BROADCASTS.get(key);
+                      if (previous != null && now - previous < 75L) return false;
+                      if (LAST_BROADCASTS.size() >= 64) LAST_BROADCASTS.clear();
+                      LAST_BROADCASTS.put(key, now);
+                  }
+                  return true;
+              }
+
               @Override
               public void onReceive(Context context, Intent intent) {
                   try {
                       if (intent == null) return;
                       String act = intent.getAction();
+                      if (!AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
+                              && !AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) return;
                       int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
                       if (sid <= 0) return;
+                      if (!allowBroadcast(context, intent, act, sid)) {
+                          Log.w(TAG, "Rejected invalid or duplicate audio session broadcast");
+                          return;
+                      }
 
                       if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
                           int evicted = 0;
@@ -1224,6 +1185,10 @@ jobs:
                               }
                           }
                           No12EqService.releaseSession(sid);
+                          if (SESSIONS.isEmpty()) {
+                              lastPackageName = "System Mix";
+                              No12EqService.applySession(0);
+                          }
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Session receiver failed", t);
@@ -1241,14 +1206,23 @@ jobs:
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","T Equalizer Pro Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
-              captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];
+              stopCapture();
+              captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];
               int result=i.getIntExtra("resultCode",0); Intent data=i.getParcelableExtra("projectionData");
               Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12internal"):new Notification.Builder(this);
               Notification n=b.setContentTitle("T Equalizer Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
               if(Build.VERSION.SDK_INT>=29)startForeground(1208,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(1208,n);
               try{if(Build.VERSION.SDK_INT<29)throw new Exception("Internal audio capture requires Android 10 or later");if(data==null)throw new Exception("Permission data missing");
-                MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);projection=m.getMediaProjection(result,data);if(projection==null)throw new Exception("MediaProjection unavailable");
-                projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopCapture();stopForeground(true);stopSelf();}},new Handler(Looper.getMainLooper()));
+                MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                final MediaProjection currentProjection=m.getMediaProjection(result,data);
+                if(currentProjection==null)throw new Exception("MediaProjection unavailable");
+                projection=currentProjection;
+                currentProjection.registerCallback(new MediaProjection.Callback(){
+                  @Override public void onStop(){
+                    if(projection!=currentProjection)return;
+                    stopCapture();stopForeground(true);stopSelf();
+                  }
+                },new Handler(Looper.getMainLooper()));
                 startCapture();
               }catch(Throwable t){Log.e("No12Capture","internal capture start failed",t);stopCapture();captureStatus="error";captureError=t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage());stopForeground(true);stopSelf();}
               return START_NOT_STICKY;
@@ -1277,6 +1251,7 @@ jobs:
               short[] readChunk=new short[1024];
               int writePosition=0;
               long samplesCollected=0;
+              int samplesSinceAnalysis=0;
               double[] re=new double[size],im=new double[size];
               double windowSum=0;
               for(int i=0;i<size;i++)windowSum+=0.5-0.5*Math.cos(2*Math.PI*i/(size-1));
@@ -1292,6 +1267,9 @@ jobs:
                 }
                 samplesCollected+=n;
                 if(samplesCollected<size)continue;
+                samplesSinceAnalysis+=n;
+                if(samplesSinceAnalysis<4096)continue;
+                samplesSinceAnalysis=0;
                 double rms=0;
                 for(int i=0;i<size;i++){double v=samples[(writePosition+i)%size]/32768.0;rms+=v*v;}
                 rms=Math.sqrt(rms/size);inputRms=rms;
@@ -1375,13 +1353,13 @@ jobs:
                   if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
                 bins=out;
-                // FREQUENCY mode follows energy measured inside each exact EQ band.
-                frequencyBins=out.clone();
-                peakFrequenciesHz=bandCenterHz;
+                // FREQUENCY mode reports isolated FFT peaks and interpolated peak frequencies.
+                frequencyBins=peakOut;
+                peakFrequenciesHz=peakHzOut;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}MediaProjection oldProjection=projection;projection=null;if(oldProjection!=null){try{oldProjection.stop();}catch(Throwable ignored){}}bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1395,7 +1373,6 @@ jobs:
           import android.content.pm.PackageManager;
           import androidx.core.content.ContextCompat;
           import android.media.AudioManager;
-          import android.media.audiofx.Visualizer;
           import android.media.projection.MediaProjectionManager;
           import androidx.activity.result.ActivityResult;
           import com.getcapacitor.annotation.ActivityCallback;
@@ -1420,16 +1397,6 @@ jobs:
               private static final String TAG = "No12Eq";
               private final java.util.concurrent.ConcurrentHashMap<String, Integer> reportedBluetoothBattery = new java.util.concurrent.ConcurrentHashMap<>();
               private android.content.BroadcastReceiver bluetoothBatteryReceiver;
-              private Visualizer visualizer;
-              private int visualizerSessionId = -1;
-              private volatile int[] spectrum = new int[7];
-              private static volatile int[] outputMixBins = new int[24];
-              private static volatile int[] outputMixFrequencyBins = new int[0];
-              private static volatile double[] outputMixPeakFrequenciesHz = new double[0];
-              private static volatile boolean outputMixActive = false;
-              private static volatile String outputMixStatus = "idle", outputMixError = "";
-              private static volatile int outputMixReadCount = 0;
-              private static volatile double outputMixRms = 0.0;
               private static Boolean lastEnabled = null;
 
               @Override
@@ -1454,6 +1421,29 @@ jobs:
                   } catch (Throwable t) {
                       Log.w(TAG, "Bluetooth battery receiver unavailable", t);
                   }
+              }
+
+              @Override
+              protected void handleOnDestroy() {
+                  try {
+                      if (bluetoothBatteryReceiver != null && getContext() != null) {
+                          getContext().unregisterReceiver(bluetoothBatteryReceiver);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Bluetooth battery receiver cleanup failed", t);
+                  }
+                  bluetoothBatteryReceiver = null;
+                  try {
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
+                          stop.setAction("STOP");
+                          ctx.stopService(stop);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Playback capture cleanup failed", t);
+                  }
+                  super.handleOnDestroy();
               }
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
@@ -1556,7 +1546,6 @@ jobs:
 
               private void requestPlaybackProjection(PluginCall call) {
                   try {
-                      releaseVisualizer();
                       MediaProjectionManager manager = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                       if (manager == null) throw new IllegalStateException("MediaProjection service unavailable");
                       startActivityForResult(call, manager.createScreenCaptureIntent(), "playbackCapturePermissionResult");
@@ -1588,120 +1577,18 @@ jobs:
                   }
               }
 
-              private synchronized void startOutputMixVisualizer(PluginCall call) {
-                  try {
-                      releaseVisualizer();
-                      outputMixStatus = "starting";
-                      outputMixError = "";
-                      outputMixReadCount = 0;
-                      outputMixRms = 0.0;
-                      outputMixBins = new int[24];
-
-                      final Visualizer v = new Visualizer(0); // 0 = device output mix
-                      int[] range = Visualizer.getCaptureSizeRange();
-                      if (range == null || range.length < 2 || range[1] < 128) {
-                          v.release();
-                          throw new IllegalStateException("อุปกรณ์ไม่รองรับ Output Mix Visualizer");
-                      }
-                      int captureSize = range[1];
-                      int sizeResult = v.setCaptureSize(captureSize);
-                      if (sizeResult != Visualizer.SUCCESS) {
-                          v.release();
-                          throw new IllegalStateException("ตั้งค่าขนาด FFT ไม่สำเร็จ (" + sizeResult + ")");
-                      }
-
-                      int captureRate = Math.min(20000, Visualizer.getMaxCaptureRate());
-                      int listenerResult = v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
-                          @Override public void onWaveFormDataCapture(Visualizer effect, byte[] waveform, int samplingRate) {}
-
-                          @Override public void onFftDataCapture(Visualizer effect, byte[] fft, int samplingRate) {
-                              try {
-                                  final int count = 24;
-                                  final double minHz = 20.0, maxHz = 20000.0;
-                                  final double sampleHz = Math.max(8000.0, samplingRate / 1000.0);
-                                  final double binHz = sampleHz / Math.max(2, fft.length);
-                                  final double ratio = Math.pow(maxHz / minHz, 1.0 / count);
-                                  int[] next = new int[count];
-                                  double sumPower = 0.0;
-                                  int measured = 0;
-
-                                  for (int band = 0; band < count; band++) {
-                                      double low = minHz * Math.pow(ratio, band);
-                                      double high = minHz * Math.pow(ratio, band + 1);
-                                      int first = Math.max(1, (int)Math.ceil(low / binHz));
-                                      int last = Math.min(fft.length / 2 - 1, (int)Math.floor(high / binHz));
-                                      double peak = 0.0;
-                                      for (int k = first; k <= last; k++) {
-                                          int re = fft[2 * k];
-                                          int im = fft[2 * k + 1];
-                                          double magnitude = Math.sqrt(re * re + im * im);
-                                          if (magnitude > peak) peak = magnitude;
-                                          sumPower += magnitude * magnitude;
-                                          measured++;
-                                      }
-                                      double db = 20.0 * Math.log10(Math.max(1.0e-5, peak / 128.0));
-                                      next[band] = (int)Math.max(0, Math.min(100, Math.round((db + 60.0) * (100.0 / 60.0))));
-                                  }
-
-                                  int[] previous = outputMixBins;
-                                  for (int i = 0; i < count; i++) {
-                                      // Smooth release while keeping fast attacks responsive.
-                                      int target = next[i];
-                                      int old = previous != null && previous.length == count ? previous[i] : 0;
-                                      next[i] = target >= old ? (int)Math.round(old * 0.25 + target * 0.75)
-                                                               : (int)Math.round(old * 0.72 + target * 0.28);
-                                  }
-                                  outputMixBins = next;
-                                  outputMixRms = measured > 0 ? Math.sqrt(sumPower / measured) / 128.0 : 0.0;
-                                  outputMixReadCount++;
-                                  outputMixActive = true;
-                                  outputMixStatus = "capturing";
-                              } catch (Throwable t) {
-                                  outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
-                                  outputMixStatus = "error";
-                                  Log.w(TAG, "Output mix FFT processing failed", t);
-                              }
-                          }
-                      }, captureRate, false, true);
-                      if (listenerResult != Visualizer.SUCCESS) {
-                          v.release();
-                          throw new IllegalStateException("เริ่มอ่าน FFT ไม่สำเร็จ (" + listenerResult + ")");
-                      }
-
-                      int enableResult = v.setEnabled(true);
-                      if (enableResult != Visualizer.SUCCESS) {
-                          v.release();
-                          throw new IllegalStateException("เปิด Output Mix Visualizer ไม่สำเร็จ (" + enableResult + ")");
-                      }
-
-                      visualizer = v;
-                      visualizerSessionId = 0;
-                      outputMixActive = true;
-                      outputMixStatus = "capturing";
-                      call.resolve(new JSObject());
-                  } catch (Throwable t) {
-                      releaseVisualizer();
-                      outputMixStatus = "error";
-                      outputMixError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
-                      Log.e(TAG, "Output Mix Visualizer unavailable", t);
-                      call.reject("เครื่องไม่อนุญาตให้อ่านเสียงรวมโดยไม่จับคู่แอป: " + outputMixError);
-                  }
-              }
-
               @PluginMethod
               public synchronized void stopPlaybackCapture(PluginCall call) {
-                  releaseVisualizer();
                   try {
                       Context ctx = getContext();
                       if (ctx != null) {
                           Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
                           stop.setAction("STOP");
-                          ctx.startService(stop);
+                          ctx.stopService(stop);
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Could not stop playback capture service", t);
                   }
-                  outputMixStatus = "stopped";
                   call.resolve();
               }
               @PluginMethod
@@ -1709,7 +1596,7 @@ jobs:
                   try {
                       boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
                       boolean limiter = Boolean.TRUE.equals(call.getBoolean("limiter", true));
-                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, 15.0) : 0.0;
+                      double masterBoost = enabled ? safeDouble(call, "masterBoost", 0.0, 0.0, limiter ? 6.0 : 15.0) : 0.0;
                       double bassVal = enabled ? safeDouble(call, "bass", 0.0, 0.0, 15.0) : 0.0;
                       double crossover = safeDouble(call, "crossover", 0.5, 0.0, 1.0);
 
@@ -1750,15 +1637,12 @@ jobs:
                           peqGainsArr = new double[0];
                       }
 
-                      // Map the 0–12 dB UI range to a useful native BassBoost range.
-                      // Keep headroom for limiter-on playback while making the control audible.
-                      // Calibrated as a restrained 0–4 dB low-shelf contribution at the UI's 0–8 range.
-                      // The previous 0.84 dB-per-step mapping could add over 8 dB before EQ/profile boosts.
+                      // Native staging uses centi-dB for bass and millibels for Master Boost.
                       int totalBass = enabled
-                          ? (int) Math.round(Math.min(400.0, bassVal * 50.0))
+                          ? (int)Math.round(Math.min(1200.0, bassVal * 100.0))
                           : 0;
                       int boostMb = enabled
-                          ? (int) Math.round(Math.min(limiter ? 6000.0 : 15000.0, masterBoost * 1000.0))
+                          ? (int)Math.round(Math.min(limiter ? 600.0 : 1500.0, masterBoost * 100.0))
                           : 0;
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
@@ -1802,55 +1686,19 @@ jobs:
                   org.json.JSONArray values = new org.json.JSONArray();
                   org.json.JSONArray frequencyValues = new org.json.JSONArray();
                   org.json.JSONArray peakFrequencyValues = new org.json.JSONArray();
-                  String projectionStatus = No12PlaybackCaptureService.captureStatus();
-                  boolean projectionWasRequested = projectionStatus != null && !"idle".equals(projectionStatus) && !"stopped".equals(projectionStatus);
-                  boolean frequencyMode = call.getBoolean("frequencyMode", false);
-                  // FREQUENCY analysis requires the 16,384-sample capture path.
-                  // The short Android Output Mix FFT cannot resolve the narrow bass bands reliably.
-                  boolean outputMixSelected = !frequencyMode && outputMixActive && "capturing".equals(outputMixStatus);
-                  if (projectionWasRequested && !outputMixSelected) {
-                      for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
-                      for (int value : No12PlaybackCaptureService.frequencySpectrum()) frequencyValues.put(value);
-                      for (double value : No12PlaybackCaptureService.peakFrequenciesHz()) peakFrequencyValues.put((Object) Double.valueOf(value));
-                      ret.put("active", No12PlaybackCaptureService.isActive());
-                      ret.put("captureStatus", projectionStatus);
-                      ret.put("captureError", No12PlaybackCaptureService.captureError());
-                      ret.put("readCount", No12PlaybackCaptureService.readCount());
-                      ret.put("inputRms", No12PlaybackCaptureService.inputRms());
-                      ret.put("captureMode", "media_projection");
-                  } else {
-                      for (int value : outputMixBins) values.put(value);
-                      for (int value : outputMixFrequencyBins) frequencyValues.put(value);
-                      for (double value : outputMixPeakFrequenciesHz) peakFrequencyValues.put((Object) Double.valueOf(value));
-                      ret.put("active", outputMixActive);
-                      ret.put("captureStatus", outputMixStatus);
-                      ret.put("captureError", outputMixError);
-                      ret.put("readCount", outputMixReadCount);
-                      ret.put("inputRms", outputMixRms);
-                      ret.put("captureMode", "output_mix_visualizer");
-                  }
+                  for (int value : No12PlaybackCaptureService.spectrum()) values.put(value);
+                  for (int value : No12PlaybackCaptureService.frequencySpectrum()) frequencyValues.put(value);
+                  for (double value : No12PlaybackCaptureService.peakFrequenciesHz()) peakFrequencyValues.put((Object) Double.valueOf(value));
+                  ret.put("active", No12PlaybackCaptureService.isActive());
+                  ret.put("captureStatus", No12PlaybackCaptureService.captureStatus());
+                  ret.put("captureError", No12PlaybackCaptureService.captureError());
+                  ret.put("readCount", No12PlaybackCaptureService.readCount());
+                  ret.put("inputRms", No12PlaybackCaptureService.inputRms());
+                  ret.put("captureMode", "media_projection");
                   ret.put("spectrum", values);
                   ret.put("frequencySpectrum", frequencyValues);
                   ret.put("peakFrequenciesHz", peakFrequencyValues);
                   call.resolve(ret);
-              }
-
-              private synchronized void releaseVisualizer() {
-                  try {
-                      if (visualizer != null) {
-                          visualizer.setEnabled(false);
-                          visualizer.setDataCaptureListener(null, 0, false, false);
-                          visualizer.release();
-                      }
-                  } catch (Throwable ignored) {}
-                  visualizer = null;
-                  visualizerSessionId = -1;
-                  spectrum = new int[7];
-                  outputMixActive = false;
-                  outputMixBins = new int[24];
-                  outputMixFrequencyBins = new int[0];
-                  outputMixPeakFrequenciesHz = new double[0];
-                  outputMixRms = 0.0;
               }
 
               @PluginMethod
@@ -2123,6 +1971,8 @@ jobs:
               public static volatile String appName = "";
               public static volatile boolean playing = false;
               public static volatile MediaController activeController;
+              private static String lastArtworkKey = "";
+              private static String lastArtworkData = "";
               private MediaSessionManager manager;
               private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
               private ComponentName component;
@@ -2182,8 +2032,15 @@ jobs:
                           if (art == null) try { art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); } catch (Throwable ignored) {}
                           if (art == null) try { art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON); } catch (Throwable ignored) {}
                       }
-                      String artData = encodeArtwork(art);
                       String pkg = chosen.getPackageName();
+                      String artworkKey = String.valueOf(pkg) + "|" + String.valueOf(t) + "|"
+                          + String.valueOf(ar) + "|" + String.valueOf(al) + "|"
+                          + (art == null ? "none" : art.getWidth() + "x" + art.getHeight() + "#" + art.getGenerationId());
+                      if (!artworkKey.equals(lastArtworkKey)) {
+                          lastArtworkKey = artworkKey;
+                          lastArtworkData = encodeArtwork(art);
+                      }
+                      String artData = lastArtworkData;
                       String label = pkg;
                       try {
                           label = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
@@ -2218,6 +2075,7 @@ jobs:
               private static void clear() {
                   activeController = null;
                   title = ""; artist = ""; album = ""; packageName = ""; appName = ""; playing = false;
+                  lastArtworkKey = ""; lastArtworkData = ""; artwork = "";
               }
 
               @Override public void onListenerDisconnected() {
@@ -2282,6 +2140,7 @@ jobs:
           JAVA_EOF
 
           python3 - << 'PY_EOF'
+          import re
           p = "android/app/src/main/AndroidManifest.xml"
           with open(p, "r", encoding="utf-8", errors="replace") as f:
               s = f.read()
@@ -2300,13 +2159,33 @@ jobs:
               if perm not in s and "<application" in s:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
+          # Keep legacy Bluetooth permissions limited to Android 11 and older.
+          legacy_bluetooth = [
+              '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />',
+          ]
+          for tag in legacy_bluetooth:
+              permission_name = tag.split('android:name="', 1)[1].split('"', 1)[0]
+              if permission_name + '"' not in s and "<application" in s:
+                  s = s.replace("<application", tag + "\n    <application", 1)
+
+          # Disable Android cloud backup for local audio and preference state.
+          application_match = re.search(r'<application\b[^>]*>', s)
+          if application_match:
+              app_tag = application_match.group(0)
+              if 'android:allowBackup=' in app_tag:
+                  app_tag = re.sub(r'android:allowBackup="[^"]+"', 'android:allowBackup="false"', app_tag)
+              else:
+                  app_tag = app_tag[:-1] + ' android:allowBackup="false">'
+              s = s[:application_match.start()] + app_tag + s[application_match.end():]
+
           extra = (
               '<service android:name="com.no12.equalizer.No12MediaListenerService" android:label="T Equalizer Pro • Now Playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>'
               '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
               '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
               '</service>'
-              '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">'
+              '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true" android:permission="android.permission.MODIFY_AUDIO_SETTINGS">'
               '<intent-filter>'
               '<action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />'
               '<action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />'
@@ -2340,11 +2219,26 @@ jobs:
           )
           if count != 1:
               raise SystemExit("Could not locate generated MainActivity manifest entry")
+
+          # Register the Android audio-effect control-panel entry point.
+          def add_effect_panel(match):
+              body = match.group(2)
+              action = "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL"
+              if action not in body:
+                  body += '<intent-filter><action android:name="' + action + '" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>'
+              return match.group(1) + body + match.group(3)
+
+          manifest, panel_count = re.subn(
+              r'(<activity\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\s\S]*?)(</activity>)',
+              add_effect_panel, manifest, count=1, flags=re.S
+          )
+          if panel_count != 1:
+              raise SystemExit("Could not add audio effect control panel intent filter")
           with open(p, "w", encoding="utf-8") as f:
               f.write(manifest)
           PY_EOF
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
         with:
           gradle-version: wrapper
           build-root-directory: android
@@ -2370,21 +2264,34 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$VERIFY_OUTPUT"
+          EXPECTED_CERT="$(keytool -list -v -keystore keystore/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | awk -F'SHA256: ' '/SHA256:/{gsub(":","",$2); gsub(/[[:space:]]/,"",$2); print toupper($2); exit}')"
+          ACTUAL_CERT="$(printf '%s\\n' "$VERIFY_OUTPUT" | awk -F'certificate SHA-256 digest: ' '/certificate SHA-256 digest:/{gsub(":","",$2); gsub(/[[:space:]]/,"",$2); print toupper($2); exit}')"
+          test -n "$EXPECTED_CERT" && test -n "$ACTUAL_CERT"
+          test "$EXPECTED_CERT" = "$ACTUAL_CERT" || { echo "APK signer does not match configured keystore alias"; exit 1; }
+
+          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
+          DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK")"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK")"
+          test "$DEBUGGABLE" = "false" || { echo "Release APK is debuggable"; exit 1; }
+          test "$TARGET_SDK" -ge 29 || { echo "Release APK target SDK is too old"; exit 1; }
+          echo "APK signature, configured certificate, non-debuggable state and target SDK verified."
           sha256sum "$APK"
 
       - name: Remove temporary signing key
         if: always()
         run: rm -f android/keystore/release.jks
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: steps.release_signing.outputs.available == 'true'
         with:
           name: Thanadon-Eq-Pro-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: T-Equalizer-Pro-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

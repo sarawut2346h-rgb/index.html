@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Download signed Release APK artifact
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: Thanadon-Eq-Pro-release-apk
           path: ./release
@@ -25,8 +25,18 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
           BUILD_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           BUILD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          BUILD_EVENT: ${{ github.event.workflow_run.event }}
+          BUILD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
         run: |
           set -euo pipefail
+          if [ "$BUILD_EVENT" != "push" ]; then
+            echo "::notice::Only a direct push build can publish; event '$BUILD_EVENT' is not allowed."
+            exit 0
+          fi
+          if [ "$BUILD_REPOSITORY" != "$GITHUB_REPOSITORY" ]; then
+            echo "::notice::Build originated from '$BUILD_REPOSITORY', not this repository."
+            exit 0
+          fi
           if [ "$BUILD_BRANCH" != "main" ]; then
             echo "::notice::Build came from branch '$BUILD_BRANCH'; only main is allowed to publish a release."
             exit 0
@@ -41,4 +51,4 @@ jobs:
             exit 0
           fi
           TAG="apk-release-${RUN_NUMBER}"
-          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Signed Release APK. Commit: ${SHA}"
+          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --target "$SHA" --title "Thanadon Eq Pro ${TAG}" --notes "Signed Release APK. Commit: ${SHA}"
