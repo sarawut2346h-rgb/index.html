@@ -82,6 +82,13 @@
   const TONE_RESPONSE_SCALE = 1.0;
   const SUB_RESPONSE_SCALE = 0.5;
   const PEQ_SAMPLE_RATE = 48000;
+  // Must match No12AudioPlugin.DP_CUTOFFS: DynamicsProcessing EqBand
+  // cutoffFrequency is the TOP edge of each band, not its center frequency.
+  const PEQ_NATIVE_TOP_EDGES = [
+    22.4,28.1,35.3,44.9,56.1,70.7,89.8,112.2,140.3,179.5,
+    224.4,280.5,353.4,448.8,561,706.9,897.6,1122,1402.5,1795.2,
+    2244,2805,3534,4488,5610,7069,8976,11220,14025,17952,22000
+  ];
   const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
   const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
 
@@ -150,7 +157,26 @@
     )));
   }
   function getPeqGains() {
-    return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
+    // A native DynamicsProcessing EqBand controls only enabled/cutoff/gain;
+    // it cannot represent the PEQ band's Q. Each native band covers the range
+    // between the previous and current TOP edges. Use the log-frequency mean
+    // of the requested RBJ response across that whole interval rather than
+    // sampling only one center point (which overstates narrow high-Q peaks).
+    const samplesPerBand = 12;
+    return frequencies.map((_, index) => {
+      const low = index === 0 ? 20 : PEQ_NATIVE_TOP_EDGES[index - 1];
+      const high = Math.min(20000, PEQ_NATIVE_TOP_EDGES[index]);
+      if (!(high > low)) return 0;
+      const logLow = Math.log(low), logSpan = Math.log(high) - logLow;
+      let sum = 0;
+      for (let sample = 0; sample < samplesPerBand; sample++) {
+        const fraction = (sample + 0.5) / samplesPerBand;
+        const hz = Math.exp(logLow + logSpan * fraction);
+        sum += peqResponseAt(hz);
+      }
+      const meanDb = sum / samplesPerBand;
+      return Math.max(PEQ_MIN_GAIN, Math.min(PEQ_MAX_GAIN, meanDb));
+    });
   }
   function getEffectiveGains() {
     return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
@@ -197,8 +223,11 @@
     }, 220);
   }
   function flushSmoothChanges() {
-    if (smoothNativeTimer) { clearTimeout(smoothNativeTimer); smoothNativeTimer = 0; syncNative(); }
-    if (smoothPersistTimer) { clearTimeout(smoothPersistTimer); smoothPersistTimer = 0; persist(); }
+    if (smoothNativeTimer) { clearTimeout(smoothNativeTimer); smoothNativeTimer = 0; }
+    if (smoothPersistTimer) { clearTimeout(smoothPersistTimer); smoothPersistTimer = 0; }
+    // A flush is an explicit commit boundary even when no debounce was pending.
+    syncNative();
+    persist();
     renderAdjustmentStatus();
   }
   function getPlugin() {
@@ -651,7 +680,12 @@
     const canvas=$("peqGraph");
     if(canvas){
       const point=(ev)=>{
-        const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left-42)/Math.max(1,rect.width-54),y=(ev.clientY-rect.top-12)/Math.max(1,rect.height-42);
+        const rect=canvas.getBoundingClientRect();
+        // Convert CSS pointer coordinates into the canvas backing-store space.
+        // This also handles the 360 px minimum canvas width on narrow screens.
+        const scaleX=canvas.width/Math.max(1,rect.width),scaleY=canvas.height/Math.max(1,rect.height);
+        const px=(ev.clientX-rect.left)*scaleX,py=(ev.clientY-rect.top)*scaleY;
+        const x=(px-42)/Math.max(1,canvas.width-54),y=(py-12)/Math.max(1,canvas.height-42);
         const freq=20*Math.pow(1000,Math.max(0,Math.min(1,x)));
         const db=PEQ_MAX_GAIN-(Math.max(0,Math.min(1,y))*(PEQ_MAX_GAIN-PEQ_MIN_GAIN));
         const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
@@ -668,6 +702,7 @@
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    if($("peqQ"))$("peqQ").disabled=b.type==="Low Shelf"||b.type==="High Shelf";
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
     if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
@@ -854,9 +889,19 @@
     renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
-    let best = 0, dist = Infinity;
-    frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
-    return gains[best] || 0;
+    const hz = Math.max(frequencies[0], Math.min(frequencies[frequencies.length - 1], Number(freq) || frequencies[0]));
+    if (hz <= frequencies[0]) return Number(gains[0]) || 0;
+    const last = frequencies.length - 1;
+    if (hz >= frequencies[last]) return Number(gains[last]) || 0;
+    // Interpolate in log-frequency space so 10/15-band views represent
+    // the continuous 31-band curve instead of snapping to the nearest center.
+    for (let i = 0; i < last; i++) {
+      if (hz >= frequencies[i] && hz <= frequencies[i + 1]) {
+        const t = Math.log(hz / frequencies[i]) / Math.log(frequencies[i + 1] / frequencies[i]);
+        return (Number(gains[i]) || 0) * (1 - t) + (Number(gains[i + 1]) || 0) * t;
+      }
+    }
+    return Number(gains[last]) || 0;
   }
   function renderAdjustmentStatus() {
     const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
@@ -980,7 +1025,7 @@
     const status=$("engineModeLabel");
     if(status){
       status.textContent=detail.success
-        ? (enabled?"DSP พร้อมทำงาน":"EQ Bypassed")
+        ? (detail.partial?"DSP ทำงานบางส่วน • "+String(detail.status||"").slice(0,70):(enabled?"DSP พร้อมทำงาน":"EQ Bypassed"))
         : "DSP มีข้อผิดพลาด • "+String(detail.status||"ไม่ทราบสาเหตุ").slice(0,90);
       status.classList.toggle("off",!detail.success);
     }
@@ -1014,6 +1059,8 @@
     analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
+    // Parallel low-pass sub path. Feeding the sub branch from mix would create
+    // a feedback cycle and could destabilize or mute the Web Audio graph.
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
     comp.connect(analyser);analyser.connect(audio.destination);
@@ -1061,7 +1108,11 @@
     const effectiveGains = getEffectiveGains();
     nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
     nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
-    if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
+    if(nodes.panner)nodes.panner.pan.setTargetAtTime(on?Number($("balanceSlider").value)/100:0,now,.05);
+    // A bypass must not continue applying the in-app compressor.
+    nodes.comp.threshold.setTargetAtTime(on?-6:0,now,.05);
+    nodes.comp.knee.setTargetAtTime(on?3:0,now,.05);
+    nodes.comp.ratio.setTargetAtTime(on?16:1,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     nodes.subGain.gain.setTargetAtTime(on&&subEnabled?Math.pow(10,(Number($("subGainSlider").value)*SUB_RESPONSE_SCALE)/20):0,now,.05);
   }
@@ -1431,6 +1482,9 @@
         }catch(_){}
       }
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
+      // Share the same capture result with the compact beat visualizer; do not
+      // start a second native polling loop in the injected bridge.
+      if(typeof window.no12SetSpectrum==="function")window.no12SetSpectrum(values);
       // Keep native capture alive at 0% volume; only mute the visual signal.
       const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
@@ -2081,21 +2135,39 @@
   const responseFrequencies=[40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,12500];
   let measurementStream=null,measurementContext=null,measurementSource=null,measurementAnalyser=null;
   let measurementOscillator=null,measurementGain=null,measurementRunId=0,measurementBusy=false;
+  let measurementPreparing=false,measurementCancelPending=false;
   const measurementSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function prepareMeasurement(){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
     const Ctx=window.AudioContext||window.webkitAudioContext;
     if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const ctx=new Ctx();
+    measurementPreparing=true;
+    let stream=null,ctx=null;
     try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(measurementCancelPending)throw new Error("ยกเลิกการวิเคราะห์แล้ว");
+      ctx=new Ctx();
       if(ctx.state!=="running")await ctx.resume();
+      if(measurementCancelPending)throw new Error("ยกเลิกการวิเคราะห์แล้ว");
       const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
       analyser.fftSize=8192;analyser.smoothingTimeConstant=0;
       source.connect(analyser);
       measurementStream=stream;measurementContext=ctx;measurementSource=source;measurementAnalyser=analyser;
       return {ctx,analyser};
-    }catch(err){stream.getTracks().forEach(t=>t.stop());try{await ctx.close();}catch(_){}throw err;}
+    }catch(err){
+      if(stream)stream.getTracks().forEach(t=>t.stop());
+      if(ctx&&ctx.state!=="closed"){try{await ctx.close();}catch(_){}}
+      throw err;
+    }finally{
+      measurementPreparing=false;
+      if(measurementCancelPending){
+        measurementCancelPending=false;
+        measurementBusy=false;
+        if($("stopAdvancedAnalysisBtn"))$("stopAdvancedAnalysisBtn").disabled=true;
+        if($("frequencyResponseBtn"))$("frequencyResponseBtn").disabled=false;
+        if($("thdAnalyzerBtn"))$("thdAnalyzerBtn").disabled=false;
+      }
+    }
   }
   function readMeasurementDb(analyser,frequency){
     const data=new Float32Array(analyser.frequencyBinCount);
@@ -2139,6 +2211,14 @@
   }
   async function stopAdvancedMeasurement(){
     ++measurementRunId;
+    if(measurementPreparing){
+      // Keep the analyzer busy until the Android permission prompt resolves;
+      // prepareMeasurement will stop any stream granted after cancellation.
+      measurementCancelPending=true;
+      if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="ยกเลิกคำขอไมโครโฟนแล้ว • กำลังปิดคำขอ";
+      if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="ยกเลิกคำขอไมโครโฟนแล้ว • กำลังปิดคำขอ";
+      return;
+    }
     await releaseMeasurement();
     if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="หยุดการวิเคราะห์แล้ว";
     if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="หยุดการวิเคราะห์แล้ว";
