@@ -454,6 +454,49 @@ jobs:
           [ -d "android" ] || npx cap add android
           npx cap sync android
 
+      - name: Set unique Android version code
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -e
+          python3 - <<'PY_VERSION'
+          import json, os
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle")
+          package = json.loads(Path("package.json").read_text(encoding="utf-8"))
+          if not gradle.is_file():
+              raise SystemExit("Generated app/build.gradle not found")
+          code = int(os.environ.get("APP_VERSION_CODE", "0"))
+          if code < 1:
+              raise SystemExit("Invalid GitHub Actions run number")
+          lines = gradle.read_text(encoding="utf-8").splitlines()
+          starts = [i for i, line in enumerate(lines) if line.strip() == "defaultConfig {"]
+          if len(starts) != 1:
+              raise SystemExit("Could not locate a unique defaultConfig block")
+          start = starts[0]
+          end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == "}"), -1)
+          if end < 0:
+              raise SystemExit("defaultConfig block is not closed")
+          values = {
+              "versionCode": str(code),
+              "versionName": "'" + str(package.get("version", "1.0.0")).replace("'", "") + "'"
+          }
+          for key, value in values.items():
+              found = False
+              for i in range(start + 1, end):
+                  if lines[i].strip().startswith(key + " "):
+                      indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+                      lines[i] = indent + key + " " + value
+                      found = True
+                      break
+              if not found:
+                  lines.insert(end, "        " + key + " " + value)
+                  end += 1
+          gradle.write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+          print("Android versionCode set to", code, "versionName", package.get("version", "1.0.0"))
+          PY_VERSION
+
       - name: Configure optional Release signing
         id: release_signing
         env:
