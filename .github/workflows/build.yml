@@ -1009,7 +1009,7 @@ jobs:
 
               /** Release effects as soon as a playback session closes. */
               public static void releaseSession(int sid) {
-                  if (sid <= 0) return;
+                  if (sid < 0) return;
                   synchronized (FX_LOCK) {
                       Fx fx = FX.remove(sid);
                       if (fx != null) fx.release();
@@ -1341,6 +1341,24 @@ jobs:
                   } catch (Throwable t) {
                       Log.w(TAG, "Bluetooth battery receiver unavailable", t);
                   }
+              }
+
+              @Override
+              protected void handleOnDestroy() {
+                  try {
+                      Context context = getContext();
+                      if (context != null && bluetoothBatteryReceiver != null) {
+                          context.unregisterReceiver(bluetoothBatteryReceiver);
+                      }
+                  } catch (IllegalArgumentException ignored) {
+                      // Receiver was already unregistered by Android.
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Bluetooth receiver cleanup failed", t);
+                  } finally {
+                      bluetoothBatteryReceiver = null;
+                      reportedBluetoothBattery.clear();
+                  }
+                  super.handleOnDestroy();
               }
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
@@ -2243,6 +2261,18 @@ jobs:
           )
           if count != 1:
               raise SystemExit("Could not locate generated MainActivity manifest entry")
+          if "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" not in manifest:
+              activity = re.search(
+                  r'(<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\\s\\S]*?)(</activity>)',
+                  manifest, flags=re.S
+              )
+              if not activity:
+                  raise SystemExit("Could not find MainActivity body for audio-effect intent filter")
+              intent_filter = (
+                  '<intent-filter><action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />'
+                  '<category android:name="android.intent.category.DEFAULT" /></intent-filter>'
+              )
+              manifest = manifest[:activity.start(3)] + intent_filter + manifest[activity.start(3):]
           with open(p, "w", encoding="utf-8") as f:
               f.write(manifest)
           PY_EOF
