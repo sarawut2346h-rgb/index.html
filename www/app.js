@@ -654,7 +654,12 @@
     const canvas=$("peqGraph");
     if(canvas){
       const point=(ev)=>{
-        const rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left-42)/Math.max(1,rect.width-54),y=(ev.clientY-rect.top-12)/Math.max(1,rect.height-42);
+        const rect=canvas.getBoundingClientRect();
+        // Convert CSS pointer coordinates into the canvas backing-store space.
+        // This also handles the 360 px minimum canvas width on narrow screens.
+        const scaleX=canvas.width/Math.max(1,rect.width),scaleY=canvas.height/Math.max(1,rect.height);
+        const px=(ev.clientX-rect.left)*scaleX,py=(ev.clientY-rect.top)*scaleY;
+        const x=(px-42)/Math.max(1,canvas.width-54),y=(py-12)/Math.max(1,canvas.height-42);
         const freq=20*Math.pow(1000,Math.max(0,Math.min(1,x)));
         const db=PEQ_MAX_GAIN-(Math.max(0,Math.min(1,y))*(PEQ_MAX_GAIN-PEQ_MIN_GAIN));
         const b=peqBands[peqSelectedBand];b.freq=Math.max(20,Math.min(20000,freq));b.gain=Math.max(-18,Math.min(18,db));
