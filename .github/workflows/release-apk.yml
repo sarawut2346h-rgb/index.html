@@ -11,21 +11,25 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download APK artifact
+      - name: Download signed Release APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: T-Equalizer-Pro-apk
+          name: Thanadon-Eq-Pro-release-apk
           path: ./release
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
-      - name: Publish GitHub Release
+          if-no-artifact-found: ignore
+      - name: Publish signed Release APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          set -e
-          APK="$(find ./release -type f -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          TAG="apk-build-${RUN_NUMBER}"
-          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
+          set -euo pipefail
+          APK="$(find ./release -type f -name 'app-release.apk' -print -quit || true)"
+          if [ -z "$APK" ]; then
+            echo "::notice::No signed Release APK artifact was produced. Skipping publication; Debug APKs are never published as production releases."
+            exit 0
+          fi
+          TAG="apk-release-${RUN_NUMBER}"
+          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Signed Release APK. Commit: ${SHA}"
