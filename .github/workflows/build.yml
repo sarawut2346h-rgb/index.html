@@ -218,9 +218,10 @@ jobs:
               for (var i = 0; i < count; i++) {
                 var pos = count === 1 ? 0.5 : i / (count - 1);
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
-                var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
                 var hz = EQ_FREQS[i] !== undefined ? EQ_FREQS[i] : 20 * Math.pow(1000, pos);
+                // Shape tone controls by actual frequency, not by array position.
+                var midW = Math.exp(-0.5 * Math.pow(Math.log2(hz / 1000) / 1.15, 2));
+                var highW = 1 / (1 + Math.pow(3500 / hz, 2));
                 var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
 
                 var g = raw + preDb + masterDb
