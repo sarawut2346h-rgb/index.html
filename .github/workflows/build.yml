@@ -1243,6 +1243,7 @@ jobs:
               short[] readChunk=new short[1024];
               int writePosition=0;
               long samplesCollected=0;
+              int samplesSinceAnalysis=0;
               double[] re=new double[size],im=new double[size];
               double windowSum=0;
               for(int i=0;i<size;i++)windowSum+=0.5-0.5*Math.cos(2*Math.PI*i/(size-1));
@@ -1258,6 +1259,9 @@ jobs:
                 }
                 samplesCollected+=n;
                 if(samplesCollected<size)continue;
+                samplesSinceAnalysis+=n;
+                if(samplesSinceAnalysis<4096)continue;
+                samplesSinceAnalysis=0;
                 double rms=0;
                 for(int i=0;i<size;i++){double v=samples[(writePosition+i)%size]/32768.0;rms+=v*v;}
                 rms=Math.sqrt(rms/size);inputRms=rms;
