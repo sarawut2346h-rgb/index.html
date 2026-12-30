@@ -1002,8 +1002,10 @@
       activePreset=s.activePreset||"กำหนดเอง";enabled=s.enabled!==false;
       bassProfile=["deep","soft","sub"].includes(s.bassProfile)?s.bassProfile:"off";
       bassProfileAmount=Math.max(0,Math.min(100,Number(s.bassProfileAmount??50)));
-      const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
+      const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
+      const boostControl=$("masterBoostSlider");
+      if(boostControl&&s.boost!==undefined)boostControl.value=String(Math.max(0,Math.min(Number(boostControl.max)||6,Number(s.boost)||0)));
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
     } catch (_) {}
   }
@@ -1449,11 +1451,13 @@
     if(deck)deck.classList.toggle("has-signal",active);
   }
   async function pollPlaybackCapture() {
-    if(!capturePolling)return;
+    captureTimer=0;
+    if(!capturePolling||document.hidden)return;
     const plugin=getPlugin();
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
-      const result=await plugin.getVisualizerData({frequencyMode:spectrumResponseMode==="frequency"});
+      const frequencyMode=spectrumResponseMode==="frequency";
+      const result=await plugin.getVisualizerData({frequencyMode});
       // Playback capture can be pre-device-volume; read Android's actual output
       // level periodically so the visualizer follows hardware volume keys too.
       if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
@@ -1466,7 +1470,9 @@
           }
         }catch(_){}
       }
-      const values=Array.isArray(result?.spectrum)?result.spectrum:[];
+      const rawSpectrum=Array.isArray(result?.spectrum)?result.spectrum:[];
+      const frequencySpectrum=Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
+      const values=frequencyMode&&frequencySpectrum.length?frequencySpectrum:rawSpectrum;
       // Keep native capture alive at 0% volume; only mute the visual signal.
       const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
@@ -1476,8 +1482,8 @@
       const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
-      spectrumLatestValues = values;
-      spectrumLatestFrequencyValues = Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
+      spectrumLatestValues = rawSpectrum;
+      spectrumLatestFrequencyValues = frequencySpectrum;
       spectrumLatestPeakFrequencies = Array.isArray(result?.peakFrequenciesHz)?result.peakFrequenciesHz:[];
       spectrumLatestSignal = signal;
       updateEqSpectrumMeters(values,signal);
@@ -1506,8 +1512,16 @@
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
+    if(capturePolling&&!document.hidden)captureTimer=setTimeout(pollPlaybackCapture,120);
   }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
+      stopSpectrumRender();
+    }else if(capturePolling&&!captureTimer){
+      pollPlaybackCapture();
+    }
+  });
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
