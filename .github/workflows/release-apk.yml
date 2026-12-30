@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download APK artifact
@@ -28,4 +28,4 @@ jobs:
           APK="$(find ./release -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
           TAG="apk-build-${RUN_NUMBER}"
-          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
+          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --target "$SHA" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
