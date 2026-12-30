@@ -40,10 +40,7 @@ jobs:
           printf '%s\n' "$CERT_INFO"
           EXPECTED_CERT="$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           ACTUAL_CERT="$(printf '%s\n' "$CERT_INFO" | sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-          if ! printf '%s' "$EXPECTED_CERT" | grep -Eq '^[0-9A-F]{64}
-          TAG="apk-build-${RUN_NUMBER}"
-          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --target "$SHA" --title "Thanadon Eq Pro ${TAG}" --notes "Automatic APK release from successful build. Commit: ${SHA}"
-; then
+          if ! printf '%s' "$EXPECTED_CERT" | grep -Eq '^[0-9A-F]{64}$'; then
             echo "::error::RELEASE_CERT_SHA256 is missing or malformed."
             exit 1
           fi
