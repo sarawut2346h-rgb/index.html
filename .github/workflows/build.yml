@@ -210,24 +210,17 @@ jobs:
               var out = [];
               if (!T.enabled) { for (var z = 0; z < count; z++) out.push(0); return out; }
 
-              var midDb = clamp(S.mid, -15, 15);
-              var trebleDb = clamp(S.treble, -15, 15);
+              // app.js sends one calibrated, frequency-based curve that already includes
+              // Graphic EQ, PEQ-independent tone shaping and the selected bass profile.
+              // Do not rebuild Bass/Mid/Treble/Sub curves here: that used a different
+              // index-based approximation and caused the native sound to disagree with
+              // the in-app response graph.
               var preDb = clamp(S.preamp, -15, 15);
               var masterDb = clamp(S.masterGain, -15, 15);
-              var subDb = T.subEnabled ? clamp(S.subGain, 0, 12) : 0;
-              var subCutoffHz = clamp(S.subCutoff, 40, 120);
 
               for (var i = 0; i < count; i++) {
-                var pos = count === 1 ? 0.5 : i / (count - 1);
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var midW = Math.exp(-Math.pow((pos - 0.45) / 0.16, 2));
-                var highW = Math.exp(-Math.pow((pos - 0.82) / 0.15, 2));
-                var hz = EQ_FREQS[i] !== undefined ? EQ_FREQS[i] : 20 * Math.pow(1000, pos);
-                var subW = 1 / (1 + Math.pow(hz / subCutoffHz, 4));
-
-                var g = raw + preDb + masterDb
-                      + midDb * midW + trebleDb * highW + subDb * subW;
-
+                var g = raw + preDb + masterDb;
                 g = T.limiter ? softCap(g, 9, -12, 3) : clamp(g, -15, 15);
                 out.push(Number.isFinite(g) ? Number(g.toFixed(2)) : 0);
               }
