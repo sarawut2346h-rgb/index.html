@@ -215,12 +215,11 @@ jobs:
               // Do not rebuild Bass/Mid/Treble/Sub curves here: that used a different
               // index-based approximation and caused the native sound to disagree with
               // the in-app response graph.
-              var preDb = clamp(S.preamp, -15, 15);
-              var masterDb = clamp(S.masterGain, -15, 15);
-
+              // Preamp and Master Gain are applied once at the native input stage,
+              // never repeated as a gain on every EQ band.
               for (var i = 0; i < count; i++) {
                 var raw = (S.gains[i] !== undefined) ? clamp(S.gains[i], -15, 15) : 0;
-                var g = raw + preDb + masterDb;
+                var g = raw;
                 g = T.limiter ? softCap(g, 9, -12, 3) : clamp(g, -15, 15);
                 out.push(Number.isFinite(g) ? Number(g.toFixed(2)) : 0);
               }
