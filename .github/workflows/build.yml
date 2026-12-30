@@ -2246,13 +2246,33 @@ jobs:
               if perm not in s and "<application" in s:
                   s = s.replace("<application", tag + "\n    <application", 1)
 
+          # Keep legacy Bluetooth permissions limited to Android 11 and older.
+          legacy_bluetooth = [
+              '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />',
+          ]
+          for tag in legacy_bluetooth:
+              permission_name = tag.split('android:name="', 1)[1].split('"', 1)[0]
+              if permission_name + '"' not in s and "<application" in s:
+                  s = s.replace("<application", tag + "\n    <application", 1)
+
+          # Disable Android cloud backup for local audio and preference state.
+          application_match = re.search(r'<application\\b[^>]*>', s)
+          if application_match:
+              app_tag = application_match.group(0)
+              if 'android:allowBackup=' in app_tag:
+                  app_tag = re.sub(r'android:allowBackup="[^"]+"', 'android:allowBackup="false"', app_tag)
+              else:
+                  app_tag = app_tag[:-1] + ' android:allowBackup="false">'
+              s = s[:application_match.start()] + app_tag + s[application_match.end():]
+
           extra = (
               '<service android:name="com.no12.equalizer.No12MediaListenerService" android:label="T Equalizer Pro • Now Playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>'
               '<service android:name="com.no12.equalizer.No12PlaybackCaptureService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection" />'
               '<service android:name="com.no12.equalizer.No12EqService" android:enabled="true" android:exported="false" android:foregroundServiceType="specialUse">'
               '<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="audio_effects" />'
               '</service>'
-              '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true">'
+              '<receiver android:name="com.no12.equalizer.No12SessionReceiver" android:enabled="true" android:exported="true" android:permission="android.permission.MODIFY_AUDIO_SETTINGS">'
               '<intent-filter>'
               '<action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />'
               '<action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />'
@@ -2286,6 +2306,21 @@ jobs:
           )
           if count != 1:
               raise SystemExit("Could not locate generated MainActivity manifest entry")
+
+          # Register the Android audio-effect control-panel entry point.
+          def add_effect_panel(match):
+              body = match.group(2)
+              action = "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL"
+              if action not in body:
+                  body += '<intent-filter><action android:name="' + action + '" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>'
+              return match.group(1) + body + match.group(3)
+
+          manifest, panel_count = re.subn(
+              r'(<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>)([\\s\\S]*?)(</activity>)',
+              add_effect_panel, manifest, count=1, flags=re.S
+          )
+          if panel_count != 1:
+              raise SystemExit("Could not add audio effect control panel intent filter")
           with open(p, "w", encoding="utf-8") as f:
               f.write(manifest)
           PY_EOF
