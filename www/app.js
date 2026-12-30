@@ -1030,8 +1030,7 @@
     nodes={input,pre,low,mid,high,eqFilters,peqFilters,sub,subGain,mix,panner,comp,analyser,
       headroomFrequencies,headroomMagnitude:new Float32Array(headroomSampleCount),
       headroomPhase:new Float32Array(headroomSampleCount),
-      headroomChainMagnitude:new Float64Array(headroomSampleCount),
-      headroomChainPhase:new Float64Array(headroomSampleCount)};
+      headroomChainMagnitude:new Float64Array(headroomSampleCount)};
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
@@ -1042,16 +1041,13 @@
     const magnitude=nodes.headroomMagnitude;
     const phase=nodes.headroomPhase;
     const chainMagnitude=nodes.headroomChainMagnitude;
-    const chainPhase=nodes.headroomChainPhase;
     chainMagnitude.fill(1);
-    chainPhase.fill(0);
     const sampleCount=hzValues.length;
     const serialFilters=[nodes.low,nodes.mid,nodes.high,...nodes.eqFilters,...nodes.peqFilters];
     for(const filter of serialFilters){
       filter.getFrequencyResponse(hzValues,magnitude,phase);
       for(let i=0;i<sampleCount;i++){
         chainMagnitude[i]*=magnitude[i];
-        chainPhase[i]+=phase[i];
       }
     }
     nodes.sub.getFrequencyResponse(hzValues,magnitude,phase);
