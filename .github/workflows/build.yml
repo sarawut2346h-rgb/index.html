@@ -2179,12 +2179,16 @@ jobs:
               if "    buildTypes {" not in content:
                   raise SystemExit("Gradle buildTypes block not found; refusing to guess signing configuration")
               content = content.replace("    buildTypes {", signing + "    buildTypes {", 1)
-          marker = "        release {"
-          if marker not in content:
+          build_types_start = content.find("buildTypes {")
+          if build_types_start < 0:
+              raise SystemExit("Gradle buildTypes block not found; refusing to guess signing configuration")
+          release_marker = "release {"
+          release_start = content.find(release_marker, build_types_start)
+          if release_start < 0:
               raise SystemExit("Gradle release build type not found; refusing to guess signing configuration")
-          start = content.find(marker)
-          if "signingConfig signingConfigs.release" not in content[start:start + 300]:
-              content = content.replace(marker, marker + "\n            signingConfig signingConfigs.release", 1)
+          if "signingConfig signingConfigs.release" not in content[release_start:release_start + 300]:
+              insert_at = release_start + len(release_marker)
+              content = content[:insert_at] + "\n            signingConfig signingConfigs.release" + content[insert_at:]
           with open(path, "w", encoding="utf-8") as f:
               f.write(content)
           PY
