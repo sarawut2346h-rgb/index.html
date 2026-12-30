@@ -2,7 +2,7 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "audit/dsp-bridge-corrections" ]
   workflow_dispatch:
 
 permissions:
@@ -563,14 +563,14 @@ jobs:
               setTimeout(function(){ process(t); }, 0);
             }
 
-            document.addEventListener("input", onEvent, true);
-            document.addEventListener("change", onEvent, true);
-            document.addEventListener("click", onEvent, true);
+            // The app's no12SetFullDsp() payload is the single source of truth.
+            // Do not rescan every range input: that also captures PEQ, mic, and light controls
+            // and can overwrite authoritative DSP values after a reset or power toggle.
 
             function init(){
               try {
                 hookMedia();
-                scanRanges();
+                // Initial values are supplied by the app through no12SetFullDsp().
                 startRamp(true);
                 if (!beatTimer) beatTimer = setInterval(updateBeat, 65);
               } catch (e) { console.warn("[No12] init failed", e); }
