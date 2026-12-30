@@ -1068,7 +1068,7 @@
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
     if(panner){mix.connect(panner);panner.connect(comp);}else{mix.connect(comp);}
-    comp.connect(analyser);analyser.connect(wet);wet.connect(output);output.connect(audio.destination);
+    comp.connect(wet);wet.connect(output);output.connect(analyser);analyser.connect(audio.destination);
     nodes={input,dry,wet,output,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
