@@ -1108,6 +1108,8 @@ jobs:
               Notification n=b.setContentTitle("T Equalizer Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
               if(Build.VERSION.SDK_INT>=29)startForeground(1208,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(1208,n);
               try{if(Build.VERSION.SDK_INT<29)throw new Exception("Internal audio capture requires Android 10 or later");if(data==null)throw new Exception("Permission data missing");
+                // Stop and release the previous recorder/projection before replacing it.
+                stopCapture();
                 MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);projection=m.getMediaProjection(result,data);if(projection==null)throw new Exception("MediaProjection unavailable");
                 projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopCapture();stopForeground(true);stopSelf();}},new Handler(Looper.getMainLooper()));
                 startCapture();
@@ -1115,8 +1117,6 @@ jobs:
               return START_NOT_STICKY;
             }
             private void startCapture() throws Exception {
-              // A new projection request must not leave an older recorder/thread alive.
-              stopCapture();
               int rate=44100; AudioPlaybackCaptureConfiguration config=new AudioPlaybackCaptureConfiguration.Builder(projection).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
               AudioFormat fmt=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
               int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);if(min<=0)throw new Exception("Playback audio format unsupported");
