@@ -1000,7 +1000,7 @@ jobs:
 
               /** Apply the most recent settings when another app opens a new playback session. */
               public static void applySession(int sid) {
-                  if (sid <= 0) return;
+                  if (sid < 0) return;
                   synchronized (FX_LOCK) {
                       if (!lastEnabled) return;
                       applyOne(sid, true, lastGains, lastPeqGains, lastBassStr, lastBoostMb, lastBalance, lastLimiter);
@@ -1095,6 +1095,9 @@ jobs:
                           if (evicted > 0) No12EqService.releaseSession(evicted);
                           lastSessionId = sid;
                           lastPackageName = pkg.trim();
+                          // Once a real player session exists, release the legacy global effect
+                          // to avoid applying the same curve twice.
+                          No12EqService.releaseSession(0);
                           No12EqService.applySession(sid);
                       } else if (AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
                           synchronized (SESSIONS) {
@@ -1105,6 +1108,7 @@ jobs:
                               }
                           }
                           No12EqService.releaseSession(sid);
+                          if (snapshot().length == 0) No12EqService.applySession(0);
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Session receiver failed", t);
@@ -2009,6 +2013,9 @@ jobs:
               private MediaSessionManager manager;
               private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
               private ComponentName component;
+              private int lastArtworkGeneration = -1;
+              private int lastArtworkWidth = 0, lastArtworkHeight = 0;
+              private String lastArtworkData = "";
 
               public static boolean hasAccess(Context context) {
                   try {
@@ -2082,8 +2089,13 @@ jobs:
                   } catch (Throwable t) { Log.w(TAG, "Read metadata failed", t); }
               }
 
-              private static String encodeArtwork(Bitmap source) {
+              private String encodeArtwork(Bitmap source) {
                   if (source == null) return "";
+                  int generation = source.getGenerationId();
+                  if (generation == lastArtworkGeneration && source.getWidth() == lastArtworkWidth
+                          && source.getHeight() == lastArtworkHeight && !lastArtworkData.isEmpty()) {
+                      return lastArtworkData;
+                  }
                   Bitmap scaled = source;
                   try {
                       int max = Math.max(source.getWidth(), source.getHeight());
@@ -2093,7 +2105,11 @@ jobs:
                       }
                       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                       scaled.compress(Bitmap.CompressFormat.JPEG, 82, bytes);
-                      return "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+                      lastArtworkData = "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+                      lastArtworkGeneration = generation;
+                      lastArtworkWidth = source.getWidth();
+                      lastArtworkHeight = source.getHeight();
+                      return lastArtworkData;
                   } catch (Throwable t) { Log.w(TAG, "Artwork encode failed", t); return ""; }
                   finally { if (scaled != source && scaled != null) try { scaled.recycle(); } catch (Throwable ignored) {} }
               }
@@ -2114,6 +2130,8 @@ jobs:
                   try { if (manager != null && sessionsListener != null) manager.removeOnActiveSessionsChangedListener(sessionsListener); }
                   catch (Throwable ignored) {}
                   clear();
+                  lastArtworkData = "";
+                  lastArtworkGeneration = -1;
                   super.onDestroy();
               }
           }
