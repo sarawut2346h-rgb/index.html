@@ -1387,7 +1387,7 @@ jobs:
                       if (ctx != null) {
                           Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
                           stop.setAction("STOP");
-                          ctx.startService(stop);
+                          ctx.stopService(stop);
                       }
                   } catch (Throwable t) {
                       Log.w(TAG, "Playback capture cleanup failed", t);
@@ -2059,6 +2059,8 @@ jobs:
               public static volatile String appName = "";
               public static volatile boolean playing = false;
               public static volatile MediaController activeController;
+              private static String lastArtworkKey = "";
+              private static String lastArtworkData = "";
               private MediaSessionManager manager;
               private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
               private ComponentName component;
@@ -2118,8 +2120,15 @@ jobs:
                           if (art == null) try { art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); } catch (Throwable ignored) {}
                           if (art == null) try { art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON); } catch (Throwable ignored) {}
                       }
-                      String artData = encodeArtwork(art);
                       String pkg = chosen.getPackageName();
+                      String artworkKey = String.valueOf(pkg) + "|" + String.valueOf(t) + "|"
+                          + String.valueOf(ar) + "|" + String.valueOf(al) + "|"
+                          + (art == null ? "none" : art.getWidth() + "x" + art.getHeight() + "#" + art.getGenerationId());
+                      if (!artworkKey.equals(lastArtworkKey)) {
+                          lastArtworkKey = artworkKey;
+                          lastArtworkData = encodeArtwork(art);
+                      }
+                      String artData = lastArtworkData;
                       String label = pkg;
                       try {
                           label = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
@@ -2154,6 +2163,7 @@ jobs:
               private static void clear() {
                   activeController = null;
                   title = ""; artist = ""; album = ""; packageName = ""; appName = ""; playing = false;
+                  lastArtworkKey = ""; lastArtworkData = ""; artwork = "";
               }
 
               @Override public void onListenerDisconnected() {
