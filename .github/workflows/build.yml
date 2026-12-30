@@ -416,162 +416,12 @@ jobs:
               } catch (e) { return null; }
             };
 
-            /* ---------- DOM control detection ---------- */
-            function attr(el, k){
-              try { return (el.getAttribute && el.getAttribute(k)) || ""; } catch (e) { return ""; }
-            }
-
-            function labelText(el){
-              try {
-                var txt = "";
-                if (el.id) {
-                  var l = document.querySelector('label[for="' + String(el.id).replace(/"/g, "") + '"]');
-                  if (l) txt += " " + l.textContent;
-                }
-                var wrap = el.closest && el.closest("label");
-                if (wrap) txt += " " + wrap.textContent;
-                return txt.slice(0, 80);
-              } catch (e) { return ""; }
-            }
-
-            function ownText(el){
-              return [
-                el.id || "", el.name || "",
-                typeof el.className === "string" ? el.className : "",
-                attr(el, "aria-label"), attr(el, "title"),
-                attr(el, "data-role"), attr(el, "data-type"), attr(el, "data-band"), attr(el, "data-param"),
-                (el.tagName === "BUTTON" && el.textContent) ? el.textContent.slice(0, 40) : "",
-                labelText(el)
-              ].join(" ").toLowerCase();
-            }
-
-            var RX = [
-              ["volume",    /\bvol|ระดับเสียง/],
-              ["balance",   /balance|สมดุล|\b[lr]\s*\/\s*[lr]\b/],
-              ["preamp",    /preamp|พรีแอมป์/],
-              ["crossover", /crossover|ครอสโอเวอร์|xover|\blpf|\bhpf|subcutoff|จุดตัดความถี่/],
-              ["subgain", /sub.?gain|ระดับแรงขับซับ/],
-              ["sub", /\bsub|ซับ/],
-              ["bass",      /\bbass|เบส/],
-              ["mid",       /\bmid|กลาง/],
-              ["treble",    /treble|แหลม/],
-              ["limiter",   /limiter|ลิมิต/],
-              ["reset",     /reset|รีเซ็ต|\bflat/],
-              ["boost",     /master.?boost|\bboost|เพิ่มเสียงหลัก|บูสต์หลัก/],
-              ["gain",      /master|เกนหลัก|\bgain/],
-              ["power",     /\b(power|bypass|equalizer)\b|\beq[-_ ]?(on|off|toggle|switch|enable|power)\b|เปิด|ปิด|ใช้งาน/]
-            ];
-
-            function classify(el){
-              if (!el) return "";
-              var tag = attr(el, "data-no12");
-              if (!tag && el.closest) {
-                var host = el.closest("[data-no12]");
-                if (host) tag = attr(host, "data-no12");
-              }
-              if (tag) return tag.toLowerCase();
-              var s = ownText(el);
-              for (var i = 0; i < RX.length; i++) if (RX[i][1].test(s)) return RX[i][0];
-              return "";
-            }
-
-            function readActive(el, current){
-              try {
-                if (typeof el.checked === "boolean") return el.checked;
-                var ac = attr(el, "aria-checked"); if (ac === "true") return true; if (ac === "false") return false;
-                var ap = attr(el, "aria-pressed"); if (ap === "true") return true; if (ap === "false") return false;
-                var cls = (typeof el.className === "string" ? el.className : "").toLowerCase();
-                var offC = /\b(off|disabled|inactive)\b/.test(cls), onC = /\b(active|enabled|on)\b/.test(cls);
-                if (offC && !onC) return false;
-                if (onC && !offC) return true;
-                return !current;
-              } catch (e) { return !current; }
-            }
-
-            function normRange(el, outMin, outMax){
-              var raw = parseFloat(el.value);
-              var lo = parseFloat(el.min); if (!Number.isFinite(lo)) lo = 0;
-              var hi = parseFloat(el.max); if (!Number.isFinite(hi) || hi <= lo) hi = 100;
-              var v = Number.isFinite(raw) ? raw : lo;
-              return outMin + clamp((v - lo) / (hi - lo), 0, 1) * (outMax - outMin);
-            }
-
-            function scanRanges(){
-              try {
-                var all = document.querySelectorAll("input[type=range]");
-                var bands = [];
-                for (var i = 0; i < all.length; i++) {
-                  var r = all[i], k = classify(r);
-                  if (k === "volume") continue;
-                  else if (k === "balance") T.balance = normRange(r, -1, 1);
-                  else if (k === "preamp") T.preamp = normRange(r, -15, 15);
-                  else if (k === "boost") T.masterBoost = normRange(r, 0, 15);
-                  else if (k === "gain") T.masterGain = normRange(r, -15, 15);
-                  else if (k === "crossover") { T.crossover = normRange(r, 0, 1); T.subCutoff = Number(r.value) || T.subCutoff; }
-                  else if (k === "subgain") T.subGain = normRange(r, 0, 12);
-                  else if (k === "bass") T.bass = normRange(r, 0, 15);
-                  else if (k === "mid") T.mid = normRange(r, -15, 15);
-                  else if (k === "treble") T.treble = normRange(r, -15, 15);
-                  else bands.push(normRange(r, -15, 15));
-                }
-                if (bands.length > 0) T.gains = bands.slice(0, 32);
-              } catch (e) { console.warn("[No12] scanRanges failed", e); }
-            }
-
-            function process(t){
-              try {
-                if (!t || !t.closest) return;
-                var ctrl = t.closest("input, button, select, [role=slider], [role=switch], [aria-checked], [aria-pressed], [data-no12]") || t;
-                var k = classify(ctrl);
-
-                if (ctrl.type === "range" && k === "volume") {
-                  lastVol = null;
-                  window.setNo12VolumePercent(normRange(ctrl, 0, 100));
-                  return;
-                }
-
-                if (ctrl.type === "checkbox") {
-                  if (k === "limiter") T.limiter = !!ctrl.checked;
-                  else if (k === "sub") T.subEnabled = !!ctrl.checked;
-                  else if (k === "bass") T.bass = ctrl.checked ? Math.max(8, T.bass || 0) : 0;
-                  else if (k === "mid") T.mid = ctrl.checked ? Math.max(8, T.mid || 0) : 0;
-                  else if (k === "treble") T.treble = ctrl.checked ? Math.max(8, T.treble || 0) : 0;
-                  else if (k === "boost") T.masterBoost = ctrl.checked ? Math.max(5, T.masterBoost || 0) : 0;
-                  else if (k === "power") { T.enabled = !!ctrl.checked; scanRanges(); startRamp(true); return; }
-                } else if (ctrl.tagName === "SELECT") {
-                  T.bandMode = ctrl.value || T.bandMode;
-                } else if (ctrl.tagName === "BUTTON" || attr(ctrl, "role") === "switch" || ctrl.hasAttribute("aria-checked") || ctrl.hasAttribute("aria-pressed")) {
-                  if (k === "reset") {
-                    ["preamp","masterGain","balance","masterBoost","bass","mid","treble"].forEach(function(n){ T[n] = 0; });
-                    T.crossover = 0.5; T.subEnabled = false; T.subGain = 0; T.subCutoff = 80; T.gains = []; T.enabled = true;
-                    startRamp(true);
-                    return;
-                  }
-                  if (k === "power") { T.enabled = !!readActive(ctrl, T.enabled); scanRanges(); startRamp(true); return; }
-                  if (k === "limiter") T.limiter = !!readActive(ctrl, T.limiter);
-                  else if (k === "band") T.bandMode = attr(ctrl, "data-mode") || ctrl.value || (ctrl.textContent || "").trim().slice(0, 40);
-                }
-
-                scanRanges();
-                startRamp(false);
-              } catch (e) { console.warn("[No12] process failed", e); }
-            }
-
-            // Deferred so the page's own handlers (class/aria changes) run first and we read the NEW state.
-            function onEvent(ev){
-              var t = ev && ev.target;
-              setTimeout(function(){ process(t); }, 0);
-            }
-
-            document.addEventListener("input", onEvent, true);
-            document.addEventListener("change", onEvent, true);
-            document.addEventListener("click", onEvent, true);
-
+            /* DSP state is owned by www/app.js. The bridge must never infer
+               audio settings from arbitrary DOM controls: that races the UI,
+               misclassifies spectrum sliders and can re-enable a bypassed DSP. */
             function init(){
               try {
                 hookMedia();
-                scanRanges();
-                startRamp(true);
                 if (!beatTimer) beatTimer = setInterval(updateBeat, 65);
               } catch (e) { console.warn("[No12] init failed", e); }
             }
@@ -864,7 +714,7 @@ jobs:
                */
               private static boolean applyDynamics(Fx fx, int sid, boolean enabled, double[] gains, double[] peqGains,
                                                    double balance, boolean limiterEnabled, int bassStr, int boostMb) {
-                  if (Build.VERSION.SDK_INT < 28) return false;
+                  if (Build.VERSION.SDK_INT < 28 || fx.fail[3] >= MAX_FAILS) return false;
                   try {
                       if (fx.dynamics == null) {
                           // Independent native stages: pre-EQ receives the PEQ curve;
@@ -924,7 +774,7 @@ jobs:
                               : (balance < 0.0 ? 1.0 + balance : 1.0);
                           float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
                           // Master Boost is placed before the DynamicsProcessing limiter, not after it.
-                          float boostDb = (float)(Math.max(0, Math.min(15000, boostMb)) / 1000.0);
+                          float boostDb = (float)(Math.max(0, Math.min(1500, boostMb)) / 100.0);
                           fx.dynamics.setInputGainbyChannel(channel, balanceDb + boostDb);
 
                           DynamicsProcessing.Limiter limiter = fx.dynamics.getLimiterByChannelIndex(channel);
@@ -1030,7 +880,7 @@ jobs:
                               fx.boost.setEnabled(false);
                           } else {
                               fx.boost.setEnabled(true);
-                              fx.boost.setTargetGain(Math.max(0, Math.min(15000, boostMb)));
+                              fx.boost.setTargetGain(Math.max(0, Math.min(1500, boostMb)));
                           }
                       } catch (Throwable t) {
                           Log.w(TAG, "LoudnessEnhancer failed on session " + sid, t);
@@ -1179,6 +1029,8 @@ jobs:
           public class No12SessionReceiver extends BroadcastReceiver {
               private static final String TAG = "No12Eq";
               private static final int MAX_SESSIONS = 16;
+              private static final long MIN_BROADCAST_INTERVAL_MS = 100L;
+              private static final java.util.Map<Integer, Long> LAST_SESSION_EVENT = new java.util.HashMap<>();
               private static final Set<Integer> SESSIONS = new LinkedHashSet<>();
               public static volatile int lastSessionId = 0;
               public static volatile String lastPackageName = "System Mix";
@@ -1198,7 +1050,17 @@ jobs:
                       if (intent == null) return;
                       String act = intent.getAction();
                       int sid = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0);
-                      if (sid <= 0) return;
+                      if (sid <= 0 || !(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)
+                              || AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act))) return;
+                      String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
+                      if (pkg == null || pkg.trim().isEmpty() || pkg.length() > 255) return;
+                      long now = android.os.SystemClock.elapsedRealtime();
+                      synchronized (SESSIONS) {
+                          Long previous = LAST_SESSION_EVENT.get(sid);
+                          if (previous != null && now - previous < MIN_BROADCAST_INTERVAL_MS) return;
+                          LAST_SESSION_EVENT.put(sid, now);
+                          if (LAST_SESSION_EVENT.size() > MAX_SESSIONS * 2) LAST_SESSION_EVENT.clear();
+                      }
 
                       if (AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
                           int evicted = 0;
@@ -1212,8 +1074,7 @@ jobs:
                           }
                           if (evicted > 0) No12EqService.releaseSession(evicted);
                           lastSessionId = sid;
-                          String pkg = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME);
-                          if (pkg != null && !pkg.trim().isEmpty()) lastPackageName = pkg.trim();
+                          lastPackageName = pkg.trim();
                           No12EqService.applySession(sid);
                       } else if (AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION.equals(act)) {
                           synchronized (SESSIONS) {
@@ -1254,6 +1115,8 @@ jobs:
               return START_NOT_STICKY;
             }
             private void startCapture() throws Exception {
+              // A new projection request must not leave an older recorder/thread alive.
+              stopCapture();
               int rate=44100; AudioPlaybackCaptureConfiguration config=new AudioPlaybackCaptureConfiguration.Builder(projection).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
               AudioFormat fmt=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
               int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);if(min<=0)throw new Exception("Playback audio format unsupported");
@@ -1376,8 +1239,8 @@ jobs:
                 }
                 bins=out;
                 // FREQUENCY mode follows energy measured inside each exact EQ band.
-                frequencyBins=out.clone();
-                peakFrequenciesHz=bandCenterHz;
+                frequencyBins=peakOut;
+                peakFrequenciesHz=peakHzOut;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
@@ -1758,7 +1621,7 @@ jobs:
                           ? (int) Math.round(Math.min(400.0, bassVal * 50.0))
                           : 0;
                       int boostMb = enabled
-                          ? (int) Math.round(Math.min(limiter ? 6000.0 : 15000.0, masterBoost * 1000.0))
+                          ? (int) Math.round(Math.min(limiter ? 600.0 : 1500.0, masterBoost * 100.0))
                           : 0;
 
                       // Apply directly: no native-side step limiting, JS already ramps smoothly.
@@ -2288,6 +2151,7 @@ jobs:
 
           perms = [
               "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.BLUETOOTH",
               "android.permission.RECORD_AUDIO",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
@@ -2296,9 +2160,10 @@ jobs:
               "android.permission.BLUETOOTH_CONNECT",
           ]
           for perm in perms:
-              tag = '<uses-permission android:name="' + perm + '" />'
+              tag = '<uses-permission android:name="' + perm + '"' + (' android:maxSdkVersion="30"' if perm == "android.permission.BLUETOOTH" else '') + ' />'
               if perm not in s and "<application" in s:
                   s = s.replace("<application", tag + "\n    <application", 1)
+          s = s.replace("<application", '<application android:allowBackup="false"', 1) if "android:allowBackup=" not in s else s
 
           extra = (
               '<service android:name="com.no12.equalizer.No12MediaListenerService" android:label="T Equalizer Pro • Now Playing" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>'
