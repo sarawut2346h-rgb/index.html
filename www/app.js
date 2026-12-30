@@ -233,7 +233,7 @@
       bass: 0,
       mid: Number($("midBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
       treble: Number($("trebleBoostSlider")?.value || 0) * TONE_RESPONSE_SCALE,
-      preamp: Number($("preampSlider")?.value || 0),
+      preamp: getSafePreampDb(),
       masterGain: Number($("masterGainSlider")?.value || 0),
       masterBoost: Number($("masterBoostSlider")?.value || 0),
       balance: Number($("balanceSlider")?.value || 0) / 100,
@@ -1076,15 +1076,17 @@
     }
     return peakDb;
   }
+  function getSafePreampDb() {
+    const manualPreamp=Number($("preampSlider")?.value)||0;
+    const masterDb=(Number($("masterGainSlider")?.value)||0)+(Number($("masterBoostSlider")?.value)||0);
+    // Share exactly the same headroom compensation with the native DSP payload.
+    const autoHeadroomDb=Math.max(0,estimateEqPeakBoostDb()+Math.max(0,masterDb)+1.5);
+    return manualPreamp-autoHeadroomDb;
+  }
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
-    const manualPreamp = Number($("preampSlider").value) || 0;
-    const masterDb = (Number($("masterGainSlider").value) || 0) + (Number($("masterBoostSlider").value) || 0);
-    // Leave 1.5 dB of safety margin after the strongest combined EQ boost.
-    // The preamp is reduced automatically so stronger EQ settings do not clip.
-    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
-    const safePreampDb = manualPreamp - autoHeadroomDb;
+    const safePreampDb=getSafePreampDb();
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
     // Bass/Mid/Treble are already included in the shared frequency-response curve.
     // Keep the legacy broad filters at unity to prevent double application.
