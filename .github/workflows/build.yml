@@ -342,7 +342,7 @@ jobs:
             function updateBeat(){
               try {
                 var box = document.getElementById("no12-beat-pulse");
-                if (!box) return;
+                if (!box || document.hidden) return;
                 var bars = box.querySelectorAll(".no12-bar");
                 if (!bars.length) return;
                 var real = false, bins = [];
@@ -356,15 +356,8 @@ jobs:
                     for (var b = 0; b < bars.length; b++) bins.push(freqData[Math.min(freqData.length - 1, b * step)] / 255);
                   }
                 }
-                var plugin = getPlugin();
-                if (plugin && typeof plugin.getVisualizerData === "function" && !nativePollBusy) {
-                  nativePollBusy = true;
-                  plugin.getVisualizerData().then(function(result) {
-                    if (result && result.active && Array.isArray(result.spectrum) && result.spectrum.length) {
-                      nativeBins = result.spectrum.map(function(v){ return clamp(Number(v) / 100, 0, 1); });
-                    }
-                  }).catch(function(){}).finally(function(){ nativePollBusy = false; });
-                }
+                // Native capture is polled by the app's single 120 ms poller.
+                // This lightweight bridge visualizer must not issue a second native request.
                 if (nativeBins && nativeBins.length) { bins = nativeBins.slice(0, bars.length); real = true; }
                 for (var k = 0; k < bars.length; k++) {
                   var n = real && bins[k] !== undefined ? clamp(bins[k], 0.05, 1) : 0.05;
@@ -453,6 +446,32 @@ jobs:
           printf '{\n  "appId": "com.no12.equalizer",\n  "appName": "T Equalizer Pro",\n  "webDir": "www"\n}\n' > capacitor.config.json
           [ -d "android" ] || npx cap add android
           npx cap sync android
+
+      - name: Set Android release version
+        run: |
+          set -euo pipefail
+          python3 - <<'PY_VERSION'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle")
+          if not p.is_file():
+              raise SystemExit("Generated Android app/build.gradle was not found")
+          s = p.read_text(encoding="utf-8")
+          match = re.search(r"(defaultConfig\\s*\\{)([\\s\\S]*?)(\\n\\s*\\})", s)
+          if not match:
+              raise SystemExit("Could not locate defaultConfig block")
+          block = match.group(2)
+          if re.search(r"\\bversionCode\\s+\\d+", block):
+              block = re.sub(r"\\bversionCode\\s+\\d+", "versionCode 2", block, count=1)
+          else:
+              block = "\\n        versionCode 2" + block
+          if re.search(r"\\bversionName\\s+['\\\"][^'\\\"]+['\\\"]", block):
+              block = re.sub(r"\\bversionName\\s+['\\\"][^'\\\"]+['\\\"]", 'versionName "1.0.1"', block, count=1)
+          else:
+              block = '\\n        versionName "1.0.1"' + block
+          s = s[:match.start(2)] + block + s[match.end(2):]
+          p.write_text(s, encoding="utf-8")
+          PY_VERSION
 
       - name: Configure optional Release signing
         id: release_signing
