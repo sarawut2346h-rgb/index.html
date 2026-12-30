@@ -1148,14 +1148,23 @@ jobs:
             @Override public void onCreate(){super.onCreate();if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel("no12internal","T Equalizer Pro Internal Audio",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}}
             @Override public int onStartCommand(Intent i,int flags,int id){
               if(i==null||"STOP".equals(i.getAction())){stopCapture();stopForeground(true);stopSelf();return START_NOT_STICKY;}
-              captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];
+              stopCapture();
+              captureStatus="starting";captureError="";readCount=0;inputRms=0;bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];
               int result=i.getIntExtra("resultCode",0); Intent data=i.getParcelableExtra("projectionData");
               Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"no12internal"):new Notification.Builder(this);
               Notification n=b.setContentTitle("T Equalizer Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
               if(Build.VERSION.SDK_INT>=29)startForeground(1208,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);else startForeground(1208,n);
               try{if(Build.VERSION.SDK_INT<29)throw new Exception("Internal audio capture requires Android 10 or later");if(data==null)throw new Exception("Permission data missing");
-                MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);projection=m.getMediaProjection(result,data);if(projection==null)throw new Exception("MediaProjection unavailable");
-                projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){stopCapture();stopForeground(true);stopSelf();}},new Handler(Looper.getMainLooper()));
+                MediaProjectionManager m=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                final MediaProjection currentProjection=m.getMediaProjection(result,data);
+                if(currentProjection==null)throw new Exception("MediaProjection unavailable");
+                projection=currentProjection;
+                currentProjection.registerCallback(new MediaProjection.Callback(){
+                  @Override public void onStop(){
+                    if(projection!=currentProjection)return;
+                    stopCapture();stopForeground(true);stopSelf();
+                  }
+                },new Handler(Looper.getMainLooper()));
                 startCapture();
               }catch(Throwable t){Log.e("No12Capture","internal capture start failed",t);stopCapture();captureStatus="error";captureError=t.getClass().getSimpleName()+": "+String.valueOf(t.getMessage());stopForeground(true);stopSelf();}
               return START_NOT_STICKY;
@@ -1282,13 +1291,13 @@ jobs:
                   if(level>peakOut[nearest]){peakOut[nearest]=level;peakHzOut[nearest]=peakHz;}
                 }
                 bins=out;
-                // FREQUENCY mode follows energy measured inside each exact EQ band.
-                frequencyBins=out.clone();
-                peakFrequenciesHz=bandCenterHz;
+                // FREQUENCY mode reports isolated FFT peaks and interpolated peak frequencies.
+                frequencyBins=peakOut;
+                peakFrequenciesHz=peakHzOut;
               }
               if(recorder==r){active=false;running=false;if(!"error".equals(captureStatus))captureStatus="stopped";try{r.release();}catch(Throwable ignored){}recorder=null;}
             }
-            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}if(projection!=null){try{projection.stop();}catch(Throwable ignored){}projection=null;}bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];}
+            private void stopCapture(){running=false;active=false;if(!"error".equals(captureStatus))captureStatus="stopped";AudioRecord r=recorder;recorder=null;if(r!=null){try{if(r.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING)r.stop();}catch(Throwable ignored){}try{r.release();}catch(Throwable ignored){}}MediaProjection oldProjection=projection;projection=null;if(oldProjection!=null){try{oldProjection.stop();}catch(Throwable ignored){}}bins=new int[31];frequencyBins=new int[31];peakFrequenciesHz=new double[31];}
             @Override public void onDestroy(){stopCapture();super.onDestroy();} @Override public IBinder onBind(Intent i){return null;}
           }
           JAVA_EOF
@@ -1361,6 +1370,29 @@ jobs:
                   } catch (Throwable t) {
                       Log.w(TAG, "Bluetooth battery receiver unavailable", t);
                   }
+              }
+
+              @Override
+              protected void handleOnDestroy() {
+                  try {
+                      if (bluetoothBatteryReceiver != null && getContext() != null) {
+                          getContext().unregisterReceiver(bluetoothBatteryReceiver);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Bluetooth battery receiver cleanup failed", t);
+                  }
+                  bluetoothBatteryReceiver = null;
+                  try {
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
+                          stop.setAction("STOP");
+                          ctx.startService(stop);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Playback capture cleanup failed", t);
+                  }
+                  super.handleOnDestroy();
               }
 
               private static double safeDouble(PluginCall call, String key, double defVal, double lo, double hi) {
