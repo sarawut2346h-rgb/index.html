@@ -51,4 +51,4 @@ jobs:
             exit 0
           fi
           TAG="apk-release-${RUN_NUMBER}"
-          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Signed Release APK. Commit: ${SHA}"
+          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --target "$SHA" --title "Thanadon Eq Pro ${TAG}" --notes "Signed Release APK. Commit: ${SHA}"
