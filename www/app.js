@@ -1129,6 +1129,7 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
+  let capturePollBusy = false, capturePollEpoch = 0;
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
     if(label)label.textContent=message;
@@ -1450,14 +1451,20 @@
     const deck=document.querySelector(".eq-console");
     if(deck)deck.classList.toggle("has-signal",active);
   }
-  async function pollPlaybackCapture() {
+  async function pollPlaybackCapture(epoch=capturePollEpoch) {
     captureTimer=0;
-    if(!capturePolling||document.hidden)return;
+    if(!capturePolling||document.hidden||epoch!==capturePollEpoch)return;
+    if(capturePollBusy){
+      captureTimer=setTimeout(()=>pollPlaybackCapture(epoch),120);
+      return;
+    }
+    capturePollBusy=true;
     const plugin=getPlugin();
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
       const frequencyMode=spectrumResponseMode==="frequency";
       const result=await plugin.getVisualizerData({frequencyMode});
+      if(epoch!==capturePollEpoch||!capturePolling)return;
       // Playback capture can be pre-device-volume; read Android's actual output
       // level periodically so the visualizer follows hardware volume keys too.
       if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
@@ -1509,17 +1516,23 @@
         }
       }
     } catch(err) {
-      setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
-      console.warn("[No12] Visualizer polling failed",err);
+      if(epoch===capturePollEpoch){
+        setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
+        console.warn("[No12] Visualizer polling failed",err);
+      }
+    } finally {
+      capturePollBusy=false;
+      if(epoch===capturePollEpoch&&capturePolling&&!document.hidden&&!captureTimer){
+        captureTimer=setTimeout(()=>pollPlaybackCapture(epoch),120);
+      }
     }
-    if(capturePolling&&!document.hidden)captureTimer=setTimeout(pollPlaybackCapture,120);
   }
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){
       if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
       stopSpectrumRender();
     }else if(capturePolling&&!captureTimer){
-      pollPlaybackCapture();
+      pollPlaybackCapture(capturePollEpoch);
     }
   });
   async function startPlaybackCapture() {
@@ -1530,11 +1543,11 @@
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
-      captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      captureStartedAt=Date.now();capturePollEpoch++;capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
-      pollPlaybackCapture();
+      pollPlaybackCapture(capturePollEpoch);
     } catch(err) {
       $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
       const detail=String(err?.message||err||"ไม่ทราบสาเหตุ");
@@ -1544,7 +1557,10 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    capturePollEpoch++;
+    capturePolling=false;
+    if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
+    stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
