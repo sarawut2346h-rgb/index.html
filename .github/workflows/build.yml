@@ -767,7 +767,8 @@ jobs:
                               ? (balance > 0.0 ? 1.0 - balance : 1.0)
                               : (balance < 0.0 ? 1.0 + balance : 1.0);
                           float balanceDb = (float)(20.0 * Math.log10(Math.max(0.001, attenuation)));
-                          // Master Boost is placed before the DynamicsProcessing limiter, not after it.
+                          // Master Boost arrives in millibels (100 mB = 1 dB); DynamicsProcessing expects dB.
+                          // The input payload is capped at 600 mB with Limiter or 1500 mB without it.
                           float boostDb = (float)(Math.max(0, Math.min(1500, boostMb)) / 100.0);
                           fx.dynamics.setInputGainbyChannel(channel, balanceDb + boostDb);
 
@@ -1601,6 +1602,8 @@ jobs:
                       int totalBass = enabled
                           ? (int) Math.round(Math.min(400.0, bassVal * 50.0))
                           : 0;
+                      // LoudnessEnhancer uses millibels: 100 mB = 1 dB.
+                      // Limit Master Boost to +6 dB with Limiter, or +15 dB without it.
                       int boostMb = enabled
                           ? (int) Math.round(Math.min(limiter ? 600.0 : 1500.0, masterBoost * 100.0))
                           : 0;
