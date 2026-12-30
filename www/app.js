@@ -1102,7 +1102,7 @@
     const masterDb = (Number($("masterGainSlider").value) || 0) + (Number($("masterBoostSlider").value) || 0);
     // Leave 1.5 dB of safety margin after the strongest combined EQ boost.
     // The preamp is reduced automatically so stronger EQ settings do not clip.
-    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + Math.max(0, masterDb) + 1.5);
+    const autoHeadroomDb = Math.max(0, estimateEqPeakBoostDb() + 1.5);
     const safePreampDb = manualPreamp - autoHeadroomDb;
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
     nodes.low.gain.setTargetAtTime(on?Number($("bassBoostSlider").value)*TONE_RESPONSE_SCALE:0,now,.05);
@@ -1482,6 +1482,7 @@
         spectrumVolumeLastReadAt=Date.now();
         try{
           const volume=await plugin.getDeviceVolume();
+          if(epoch!==capturePollEpoch||!capturePolling)return;
           if(volume?.available&&Number.isFinite(Number(volume.percent))){
             spectrumDeviceVolumePercent=Math.max(0,Math.min(100,Number(volume.percent)));
             spectrumDeviceVolumeScale=Math.pow(spectrumDeviceVolumePercent/100,1.35);
@@ -1511,7 +1512,9 @@
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}
       startSpectrumRender();
       if(nativeFailed){
-        capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+        capturePolling=false;
+        if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}
+        stopSpectrumRender();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
@@ -1556,7 +1559,11 @@
     try {
       await plugin.startPlaybackCapture();
       if(startEpoch!==capturePollEpoch){
-        try{if(plugin.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(_){}
+        // Stop only the capture requested by this stale permission result.
+        // A later start owns a newer epoch and must never be stopped here.
+        if(capturePollEpoch===startEpoch+1&&plugin.stopPlaybackCapture){
+          try{await plugin.stopPlaybackCapture();}catch(_){}
+        }
         return;
       }
       captureStartedAt=Date.now();capturePollEpoch++;capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
