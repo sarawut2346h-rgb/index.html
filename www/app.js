@@ -5,6 +5,7 @@
   const frequencies = [20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
   const modes = {31: frequencies, 15: [25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000], 10: [31.5,63,125,250,500,1000,2000,4000,8000,16000]};
   const themes = [
+    ["teqpro","T Equalizer Pro","#2585ff"],
     ["flame","Thanadon Flame","#ff6a2b"],["cyber","Cyber Neon","#00e5ff"],
     ["aurora","Aurora Pulse","#10b981"],["crimson","Crimson Drift","#f43f5e"],
     ["violet","Violet Synth","#a855f7"],["solar","Solar Gold","#facc15"],
@@ -292,7 +293,7 @@
     document.body.dataset.theme = name;
     document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === name));
     const item = themes.find(t => t[0] === name);
-    $("activeThemeLabel").textContent = "ธีม: " + (item?.[1] || "Thanadon Flame");
+    $("activeThemeLabel").textContent = "ธีม: " + (item?.[1] || "T Equalizer Pro");
     localStorage.setItem("no12-theme", name);
 
   }
@@ -609,8 +610,8 @@
       b.querySelector("span:last-child").textContent = name;
       b.addEventListener("click", () => setTheme(id)); host.appendChild(b);
     });
-    const savedTheme = localStorage.getItem("no12-theme") || "flame";
-    setTheme(themes.some(t => t[0] === savedTheme) ? savedTheme : "flame");
+    const savedTheme = localStorage.getItem("no12-theme") || "teqpro";
+    setTheme(themes.some(t => t[0] === savedTheme) ? savedTheme : "teqpro");
     setAppearance(localStorage.getItem("no12-mode") || "dark");
     document.querySelectorAll("[data-ui-style]").forEach(button => {
       button.addEventListener("click", () => setUiStyle(button.dataset.uiStyle));
