@@ -2240,6 +2240,8 @@ jobs:
           package com.no12.equalizer;
 
           import android.Manifest;
+          import android.content.Intent;
+          import android.media.audiofx.AudioEffect;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
@@ -2253,6 +2255,7 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(No12AudioPlugin.class);
                   super.onCreate(savedInstanceState);
+                  handleAudioEffectIntent(getIntent());
                   try {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                           && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -2261,6 +2264,19 @@ jobs:
                   } catch (Throwable t) {
                       Log.w("No12Eq", "Notification permission request failed", t);
                   }
+              }
+
+              @Override
+              protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  setIntent(intent);
+                  handleAudioEffectIntent(intent);
+              }
+
+              private void handleAudioEffectIntent(Intent intent) {
+                  if (intent == null || !AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL.equals(intent.getAction())) return;
+                  int sessionId = intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, AudioEffect.ERROR_BAD_VALUE);
+                  if (sessionId > 0) No12EqService.applySession(sessionId);
               }
           }
           JAVA_EOF
@@ -2302,6 +2318,30 @@ jobs:
 
           with open(p, "w", encoding="utf-8") as f:
               f.write(s)
+          PY_EOF
+
+          python3 - << 'PY_EOF'
+          import re
+          p = "android/app/src/main/AndroidManifest.xml"
+          with open(p, "r", encoding="utf-8", errors="replace") as f:
+              manifest = f.read()
+
+          def patch_activity(match):
+              tag = match.group(0)
+              if "android:launchMode=" not in tag:
+                  tag = tag[:-1] + ' android:launchMode="singleTask">'
+              if "android:configChanges=" not in tag:
+                  tag = tag[:-1] + ' android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode">'
+              return tag
+
+          manifest, count = re.subn(
+              r'<activity\\b(?=[^>]*android:name="[^"]*MainActivity")[^>]*>',
+              patch_activity, manifest, count=1, flags=re.S
+          )
+          if count != 1:
+              raise SystemExit("Could not locate generated MainActivity manifest entry")
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(manifest)
           PY_EOF
 
       - uses: gradle/actions/setup-gradle@v4
