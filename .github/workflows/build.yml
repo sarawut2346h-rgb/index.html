@@ -368,6 +368,13 @@ jobs:
             }
 
             /* ---------- Public API ---------- */
+            window.no12SetSpectrum = function(values) {
+              if (!Array.isArray(values)) { nativeBins = null; return; }
+              nativeBins = values.slice(0, 7).map(function(value) {
+                return clamp(Number(value) / 100, 0, 1);
+              });
+            };
+
             window.no12SetFullDsp = function(patch){
               try {
                 var prev = !!T.enabled;
