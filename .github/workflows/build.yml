@@ -2,7 +2,7 @@ name: Build T Equalizer Pro APK
 
 on:
   push:
-    branches: [ "main", "fix/full-dsp-controls" ]
+    branches: [ "main", "fix/full-dsp-controls", "fix/claude-audit-29" ]
   workflow_dispatch:
 
 permissions:
@@ -457,18 +457,18 @@ jobs:
           if not p.is_file():
               raise SystemExit("Generated Android app/build.gradle was not found")
           s = p.read_text(encoding="utf-8")
-          match = re.search(r"(defaultConfig\\s*\\{)([\\s\\S]*?)(\\n\\s*\\})", s)
+          match = re.search(r"(defaultConfig\s*\{)([\s\S]*?)(\n\s*\})", s)
           if not match:
               raise SystemExit("Could not locate defaultConfig block")
           block = match.group(2)
-          if re.search(r"\\bversionCode\\s+\\d+", block):
-              block = re.sub(r"\\bversionCode\\s+\\d+", "versionCode 2", block, count=1)
+          if re.search(r"\bversionCode\s+\d+", block):
+              block = re.sub(r"\bversionCode\s+\d+", "versionCode 2", block, count=1)
           else:
-              block = "\\n        versionCode 2" + block
-          if re.search(r"\\bversionName\\s+['\\\"][^'\\\"]+['\\\"]", block):
-              block = re.sub(r"\\bversionName\\s+['\\\"][^'\\\"]+['\\\"]", 'versionName "1.0.1"', block, count=1)
+              block = "\n        versionCode 2" + block
+          if re.search(r'\bversionName\s+["\'][^"\']+["\']', block):
+              block = re.sub(r'\bversionName\s+["\'][^"\']+["\']', 'versionName "1.0.1"', block, count=1)
           else:
-              block = '\\n        versionName "1.0.1"' + block
+              block = '\n        versionName "1.0.1"' + block
           s = s[:match.start(2)] + block + s[match.end(2):]
           p.write_text(s, encoding="utf-8")
           PY_VERSION
