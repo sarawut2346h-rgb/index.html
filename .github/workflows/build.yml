@@ -874,7 +874,7 @@ jobs:
                               fx.boost.setEnabled(false);
                           } else {
                               fx.boost.setEnabled(true);
-                              fx.boost.setTargetGain(Math.max(0, Math.min(15000, boostMb)));
+                              fx.boost.setTargetGain(Math.max(0, Math.min(1500, boostMb)));
                           }
                       } catch (Throwable t) {
                           Log.w(TAG, "LoudnessEnhancer failed on session " + sid, t);
