@@ -197,8 +197,11 @@
     }, 220);
   }
   function flushSmoothChanges() {
-    if (smoothNativeTimer) { clearTimeout(smoothNativeTimer); smoothNativeTimer = 0; syncNative(); }
-    if (smoothPersistTimer) { clearTimeout(smoothPersistTimer); smoothPersistTimer = 0; persist(); }
+    if (smoothNativeTimer) { clearTimeout(smoothNativeTimer); smoothNativeTimer = 0; }
+    if (smoothPersistTimer) { clearTimeout(smoothPersistTimer); smoothPersistTimer = 0; }
+    // A flush is an explicit commit boundary even when no debounce was pending.
+    syncNative();
+    persist();
     renderAdjustmentStatus();
   }
   function getPlugin() {
@@ -854,9 +857,19 @@
     renderAdjustmentStatus();
   }
   function interpolateGain(freq) {
-    let best = 0, dist = Infinity;
-    frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
-    return gains[best] || 0;
+    const hz = Math.max(frequencies[0], Math.min(frequencies[frequencies.length - 1], Number(freq) || frequencies[0]));
+    if (hz <= frequencies[0]) return Number(gains[0]) || 0;
+    const last = frequencies.length - 1;
+    if (hz >= frequencies[last]) return Number(gains[last]) || 0;
+    // Interpolate in log-frequency space so 10/15-band views represent
+    // the continuous 31-band curve instead of snapping to the nearest center.
+    for (let i = 0; i < last; i++) {
+      if (hz >= frequencies[i] && hz <= frequencies[i + 1]) {
+        const t = Math.log(hz / frequencies[i]) / Math.log(frequencies[i + 1] / frequencies[i]);
+        return (Number(gains[i]) || 0) * (1 - t) + (Number(gains[i + 1]) || 0) * t;
+      }
+    }
+    return Number(gains[last]) || 0;
   }
   function renderAdjustmentStatus() {
     const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
