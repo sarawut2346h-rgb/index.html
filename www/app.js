@@ -104,7 +104,9 @@
     const type=band.type||"Bell";
     let b0,b1,b2,a0,a1,a2;
     if(type==="Low Shelf" || type==="High Shelf") {
-      const S=1;
+      // RBJ shelf filters use slope (S), not Bell-filter Q.
+      // The shared UI control stores S in band.q for shelf types.
+      const S=Math.max(0.1,Math.min(1,Number(band.q)||1));
       const alpha=sw/2*Math.sqrt((A+1/A)*(1/S-1)+2);
       const beta=2*Math.sqrt(A)*alpha;
       if(type==="Low Shelf") {
@@ -634,9 +636,16 @@
     const update=(key,value)=>{
       const b=peqBands[peqSelectedBand];
       if(key==="freq")b.freq=Math.max(20,Math.min(20000,Number(value)||20));
-      if(key==="q")b.q=Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(value)||1));
+      if(key==="q"){
+        const isShelf=b.type==="Low Shelf"||b.type==="High Shelf";
+        b.q=Math.max(isShelf?0.1:PEQ_MIN_Q,Math.min(isShelf?1:PEQ_MAX_Q,Number(value)||1));
+      }
       if(key==="gain")b.gain=Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(value)||0));
-      if(key==="type")b.type=value;
+      if(key==="type"){
+        b.type=value;
+        const isShelf=b.type==="Low Shelf"||b.type==="High Shelf";
+        b.q=Math.max(isShelf?0.1:PEQ_MIN_Q,Math.min(isShelf?1:PEQ_MAX_Q,b.q));
+      }
       if(key==="enabled")b.enabled=!!value;
       updateParametricEqUI();applyAudioSettings();scheduleSmoothNativeSync();scheduleSmoothPersist();
     };
@@ -668,10 +677,19 @@
   function updateParametricEqUI(refreshButtons=true){
     const b=peqBands[peqSelectedBand];if(!b)return;
     const set=(id,value)=>{const el=$(id);if(el)el.value=String(value);};
+    const isShelf=b.type==="Low Shelf"||b.type==="High Shelf";
+    const qControl=$("peqQ");
+    if(qControl){
+      qControl.min=isShelf?"0.1":String(PEQ_MIN_Q);
+      qControl.max=isShelf?"1":String(PEQ_MAX_Q);
+      qControl.step=isShelf?"0.01":"0.05";
+    }
     set("peqFreq",peqFrequencyToSlider(b.freq));set("peqQ",b.q);set("peqGain",b.gain);set("peqType",b.type);
+    const qLabel=document.querySelector('label[for="peqQ"]');
+    if(qLabel)qLabel.textContent=isShelf?"Shelf Slope (S)":"Q / Bandwidth";
     if($("peqEnabled"))$("peqEnabled").checked=!!b.enabled;
     if($("peqFreqValue"))$("peqFreqValue").textContent=(b.freq>=1000?(b.freq/1000).toFixed(b.freq%1000?2:0)+" kHz":b.freq.toFixed(1)+" Hz");
-    if($("peqQValue"))$("peqQValue").textContent=b.q.toFixed(2);
+    if($("peqQValue"))$("peqQValue").textContent=(isShelf?"S ":"Q ")+b.q.toFixed(2);
     if($("peqGainValue"))$("peqGainValue").textContent=(b.gain>0?"+":"")+b.gain.toFixed(1)+" dB";
     if($("peqActiveLabel"))$("peqActiveLabel").textContent=b.enabled?"เปิดใช้งาน":"ปิดใช้งาน";
     if(refreshButtons){
@@ -958,11 +976,13 @@
         // initialize bands 5–10 from defaults on first launch after this update.
         peqBands=DEFAULT_PEQ_BANDS.map((defaults,i)=>{
           const b=s.peqBands[i]||defaults;
+          const type=["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell";
+          const isShelf=type==="Low Shelf"||type==="High Shelf";
           return {
             freq:Math.max(20,Math.min(20000,Number(b.freq)||defaults.freq)),
-            q:Math.max(PEQ_MIN_Q,Math.min(PEQ_MAX_Q,Number(b.q)||defaults.q)),
+            q:Math.max(isShelf?0.1:PEQ_MIN_Q,Math.min(isShelf?1:PEQ_MAX_Q,Number(b.q)||defaults.q)),
             gain:Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,Number(b.gain)||0)),
-            type:["Bell","Low Shelf","High Shelf"].includes(b.type)?b.type:"Bell",
+            type,
             enabled:b.enabled!==false
           };
         });
