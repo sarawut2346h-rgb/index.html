@@ -1,0 +1,55 @@
+name: Unpack T Equalizer Pro source ZIP
+
+on:
+  push:
+    branches:
+      - teqpro-final-build-1
+    paths:
+      - 'T_Equalizer_Pro_final_source(1).zip'
+      - '.github/workflows/unpack-source-zip.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: teqpro-final-build-1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract source archive into repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="T_Equalizer_Pro_final_source(1).zip"
+          test -f "$archive"
+          mkdir -p /tmp/teq-source
+          unzip -q "$archive" -d /tmp/teq-source
+          root="$(find /tmp/teq-source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          if [ -n "$root" ]; then
+            source_dir="$root"
+          else
+            source_dir="/tmp/teq-source"
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$source_dir"/. .
+          rm -f "$archive"
+          git add -A
+
+      - name: Commit extracted project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --cached --quiet; then
+            echo "No extracted source changes detected."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Extract T Equalizer Pro final source"
+          git push origin HEAD:teqpro-final-build-1

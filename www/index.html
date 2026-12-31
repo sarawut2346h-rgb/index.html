@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>T Equalizer Pro</title>
   <style>
     :root {
@@ -667,7 +667,7 @@
     .eq-console-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
     .eq-console-title{display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:800;white-space:nowrap}
     .eq-console-live{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#36e4bb;box-shadow:0 0 8px #36e4bb}
-    .eq-console-link{font-size:.65rem;color:#54d9c1;white-space:nowrap}
+    .eq-console-link{font-size:.65rem;color:#54d9c1;white-space:nowrap;cursor:pointer;user-select:none}
     .eq-console-scroll{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
     .eq-console-row{display:flex;flex-direction:row;align-items:stretch;gap:6px;width:max-content;min-width:100%;padding:5px;border:1px solid rgba(120,155,175,.13);border-radius:10px;background:rgba(20,31,43,.7)}
     .eq-console-channel{display:flex;flex:0 0 54px;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:142px;border:1px solid rgba(130,165,185,.28);border-radius:9px;background:linear-gradient(180deg,#263b4b,#14212d);color:#d8e8ef;text-align:center}
@@ -3151,7 +3151,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
           <div class="peq-control"><label for="peqQ">Q / Bandwidth</label><output id="peqQValue">Q 1.00</output><input id="peqQ" type="range" min="0.3" max="10" step="0.05" value="1"></div>
           <div class="peq-control"><label for="peqGain">Gain</label><output id="peqGainValue">0.0 dB</output><input id="peqGain" type="range" min="-15" max="15" step="0.1" value="0"></div>
           <button class="mini-btn" id="peqReset" type="button">รีเซ็ตแบนด์นี้</button>
-          <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP จะสุ่มเส้นโค้ง RBJ ลง EQ 31 จุดของเครื่อง</div>
+          <div class="peq-footnote">ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP ส่งเส้นโค้ง RBJ ไปยังกริดความถี่ละเอียดของอุปกรณ์ หรือใช้ 31 จุดเมื่อจำเป็นต้อง fallback</div>
         </div>
       </div>
     </section>
@@ -3571,7 +3571,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlash" style="font-weight:750;">ความแรงไฟกระพริบ</label><output id="beatLightFlashValue" for="beatLightFlash">35%</output></div>
         <input id="beatLightFlash" type="range" min="0" max="100" step="1" value="35" aria-label="ความแรงไฟกระพริบ" style="width:100%;accent-color:#ff4f9a;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><label for="beatLightFlashRate" style="font-weight:750;">ความถี่การกระพริบ</label><output id="beatLightFlashRateValue" for="beatLightFlashRate">2.0 Hz</output></div>
-        <input id="beatLightFlashRate" type="range" min="0.5" max="8" step="0.5" value="2" aria-label="ความถี่การกระพริบ" style="width:100%;accent-color:#ff4f9a;">
+        <input id="beatLightFlashRate" type="range" min="0.5" max="3" step="0.5" value="2" aria-label="ความถี่การกระพริบ" style="width:100%;accent-color:#ff4f9a;">
         <div style="font-size:11px;opacity:.68;">ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ</div>
       </div>
     </section>
@@ -3686,7 +3686,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
       const elapsed = performance.now() - startTime;
-      const threshold = Math.max(190, viewport.clientWidth * 0.34);
+      const threshold = Math.max(110, viewport.clientWidth * 0.34);
       // Only a deliberate, predominantly horizontal swipe on non-interactive page space changes pages.
       if (elapsed >= 70 && elapsed <= 900 &&
           Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 2.4) {

@@ -28,12 +28,13 @@
     "EDM": [4,5,5,4,3,2,1,0,-1,-1,0,0,1,1,0,0,0,1,2,2,3,3,3,3,2,2,2,1,1,0,0],
     "Hip-Hop": [5,5,4,3,2,1,0,0,0,0,0,0,0,0,0,0,1,1,2,2,2,2,2,2,1,1,1,0,0,0,0],
     "Jazz": [2,2,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-    "Classical": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    "Classical": [2,2,2,2,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,2,2,2,2,2],
     "Acoustic": [2,2,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,1,1,1,1,0,0,0],
     "Vocal": [-2,-2,-1,-1,0,0,0,0,1,2,3,3,3,3,2,2,2,2,2,2,1,1,1,1,0,0,0,0,0,0,0]
   };
 
   let enabled = true, bandCount = 31, gains = presets.Flat.slice(), activePreset = "Flat";
+  let gainsLeft = gains.slice(), gainsRight = gains.slice(), stereoLinked = true;
   let fullEqMode = false;
   // Ten independently editable parametric filters. Their combined RBJ response
   // is evaluated at the 31 native DSP EQ centers for Android's DynamicsProcessing.
@@ -81,10 +82,14 @@
   // calibrated in dB and must not be multiplied by the legacy response scale.
   const EQ_RESPONSE_SCALE = 1.0;
   const TONE_RESPONSE_SCALE = 1.0;
-  const SUB_RESPONSE_SCALE = 0.5;
+  const SUB_RESPONSE_SCALE = 1.0;
   const PEQ_SAMPLE_RATE = 48000;
+  const PREVIEW_Q = 4.3;
+  // Send PEQ response at the exact 31 native EQ centers; the RBJ curve itself
+  // remains continuous/high-resolution for the graph and in-app preview.
   const PEQ_MIN_GAIN = -15, PEQ_MAX_GAIN = 15;
-  const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 10;
+  // The native 31-band EQ cannot faithfully represent extremely narrow peaks.
+  const PEQ_MIN_Q = 0.3, PEQ_MAX_Q = 2.5;
 
   function peqFrequencyToSlider(hz) {
     const f=Math.max(20,Math.min(20000,Number(hz)||20));
@@ -161,12 +166,13 @@
     const gain=Math.max(0,Number($("subGainSlider")?.value)||0)*SUB_RESPONSE_SCALE;
     return gain/(1+Math.pow(hz/cutoff,4));
   }
-  function getGraphicGains() {
-    return gains.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
+  function getGraphicGainsFor(source) {
+    return source.map((value,i)=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,
       (Number(value)||0)*EQ_RESPONSE_SCALE + bassProfileGainAtHz(frequencies[i])
         + getToneResponseAtHz(frequencies[i]) + getSubResponseAtHz(frequencies[i])
     )));
   }
+  function getGraphicGains() { return getGraphicGainsFor(gains); }
   function getPeqGains() {
     return frequencies.map(hz=>Math.max(PEQ_MIN_GAIN,Math.min(PEQ_MAX_GAIN,peqResponseAt(hz))));
   }
@@ -225,8 +231,11 @@
   let nativeSyncTimer = null, nativeSyncBusy = false, nativeSyncQueued = null;
   function syncNative() {
     const payload = {
-      enabled,
+      enabled: enabled && !measurementBypass,
       gains: getGraphicGains(),
+      gainsLeft: getGraphicGainsFor(stereoLinked ? gains : gainsLeft),
+      gainsRight: getGraphicGainsFor(stereoLinked ? gains : gainsRight),
+      stereoLinked,
       peqGains: getPeqGains(),
       // Tone controls are folded into the frequency-calibrated gains array.
       // Sending zero prevents a second native BassBoost stage from doubling bass.
@@ -717,10 +726,13 @@
   }
   function drawParametricEqGraph(){
     const canvas=$("peqGraph");if(!canvas)return;
-    const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
-    const w=Math.max(360,Math.round(rect.width*dpr)),h=Math.max(190,Math.round(rect.height*dpr));
-    if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+    const rect=canvas.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1);
+    if(rect.width<2||rect.height<2)return;
+    const w=rect.width,h=rect.height,pixelW=Math.round(w*ratio),pixelH=Math.round(h*ratio);
+    if(canvas.width!==pixelW)canvas.width=pixelW;if(canvas.height!==pixelH)canvas.height=pixelH;
     const c=canvas.getContext("2d");if(!c)return;
+    // Draw in CSS pixels, the same coordinate system that touch mapping uses.
+    c.setTransform(ratio,0,0,ratio,0,0);const dpr=1;
     const l=42,r=12,t=12,b=30,pw=w-l-r,ph=h-t-b;
     const theme=getComputedStyle(document.body);const primary=theme.getPropertyValue("--accent-primary").trim()||"#38bdf8";const secondary=theme.getPropertyValue("--accent-secondary").trim()||primary;const highlight=theme.getPropertyValue("--accent-highlight").trim()||secondary;const bg=theme.getPropertyValue("--bg-elevated").trim()||"#090e16";c.clearRect(0,0,w,h);
     const x=hz=>l+(Math.log10(hz/20)/3)*pw,y=db=>t+((PEQ_MAX_GAIN-db)/(PEQ_MAX_GAIN-PEQ_MIN_GAIN))*ph;
@@ -762,8 +774,18 @@
     title.innerHTML = '<span class="eq-console-live"></span><span>GRAPHIC EQ • '+bandCount+' BAND L/R</span>';
     const linked = document.createElement("span");
     linked.className = "eq-console-link";
-    linked.textContent = "● LINK L/R";
-    linked.title = "แชนเนลซ้ายและขวาใช้ค่า EQ ชุดเดียวกัน";
+    linked.textContent = stereoLinked ? "● LINK L/R" : "○ SEPARATE L/R";
+    linked.setAttribute("role", "button");
+    linked.setAttribute("tabindex", "0");
+    linked.setAttribute("aria-pressed", String(stereoLinked));
+    linked.title = "สลับการปรับ EQ แยกช่องซ้ายและขวา";
+    const toggleStereoLink = () => {
+      if (stereoLinked) { gainsLeft = gains.slice(); gainsRight = gains.slice(); stereoLinked = false; }
+      else { gains = gains.map((v,i)=>(Number(gainsLeft[i]||0)+Number(gainsRight[i]||0))/2); gainsLeft=gains.slice(); gainsRight=gains.slice(); stereoLinked=true; }
+      activePreset = "กำหนดเอง"; applyAudioSettings(); syncNative(); persist(); renderBands(); renderAdjustmentStatus();
+    };
+    linked.addEventListener("click", toggleStereoLink);
+    linked.addEventListener("keydown", e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggleStereoLink();}});
     const viewToggle = document.createElement("button");
     viewToggle.type = "button";
     viewToggle.className = "eq-console-mode-toggle";
@@ -814,14 +836,15 @@
       row.className = "eq-console-row";
       const badge = document.createElement("div");
       badge.className = "eq-console-channel eq-console-channel-"+channel.toLowerCase();
-      badge.innerHTML = '<strong>'+channel+'</strong><span>'+ (channel==="L"?"LEFT":"RIGHT") +'</span><small>31 BAND<br>dB</small>';
+      badge.innerHTML = '<strong>'+channel+'</strong><span>'+ (channel==="L"?"LEFT":"RIGHT") +'</span><small>'+bandCount+' BAND<br>dB</small>';
       row.appendChild(badge);
       const bank = document.createElement("div");
       bank.className = "eq-console-bank";
       bank.style.setProperty("--eq-band-count", String(list.length));
       list.forEach(freq => {
         let index = frequencies.indexOf(freq);
-        const value = index >= 0 ? gains[index] : interpolateGain(freq);
+        const channelValues = stereoLinked ? gains : (channel === "L" ? gainsLeft : gainsRight);
+        const value = index >= 0 ? channelValues[index] : interpolateGain(freq, channelValues);
         if (index < 0) {
           index = frequencies.reduce((best,f,i) => Math.abs(Math.log(f/freq)) < Math.abs(Math.log(frequencies[best]/freq)) ? i : best,0);
         }
@@ -846,11 +869,28 @@
         slider.step = "0.5";
         slider.value = String(value);
         slider.dataset.eqIndex = String(index);
+        slider.dataset.eqChannel = channel;
         slider.setAttribute("aria-label", channel+" channel "+freq+" Hz EQ");
         slider.addEventListener("input", () => {
           const v = Number(slider.value);
-          gains[index] = v;
+          const target = stereoLinked ? gains : (channel === "L" ? gainsLeft : gainsRight);
+          target[index] = v;
+          if (stereoLinked) { gainsLeft[index]=v; gainsRight[index]=v; }
+          if (bandCount !== 31) {
+            spreadBandsFromControls(list, index, v, target);
+            if (stereoLinked) { gainsLeft=gains.slice(); gainsRight=gains.slice(); }
+            // Interpolation changes every graphic gain, so refresh both rendered channel banks.
+            document.querySelectorAll('.eq-console-slider').forEach(peer => {
+              const peerIndex = Number(peer.dataset.eqIndex);
+              if (!Number.isInteger(peerIndex) || peerIndex < 0 || peerIndex >= target.length) return;
+              if (!stereoLinked && peer.dataset.eqChannel !== channel) return;
+              peer.value = String(target[peerIndex]);
+              const peerValue = peer.closest('.eq-console-band')?.querySelector('.eq-console-value');
+              if (peerValue) peerValue.textContent = dbText(target[peerIndex]);
+            });
+          }
           document.querySelectorAll('.eq-console-slider[data-eq-index="'+index+'"]').forEach(peer => {
+            if (!stereoLinked && peer.dataset.eqChannel !== channel) return;
             peer.value = String(v);
             const peerValue = peer.closest(".eq-console-band")?.querySelector(".eq-console-value");
             if (peerValue) peerValue.textContent = dbText(v);
@@ -889,10 +929,25 @@
     updateEqSpectrumMeters(spectrumLatestValues,spectrumLatestSignal);
     renderAdjustmentStatus();
   }
-  function interpolateGain(freq) {
+  // 10/15-band mode: each control shapes its neighbours too (linear interpolation on a log-frequency axis).
+  function spreadBandsFromControls(list, movedIndex, movedValue, target=gains) {
+    const points=list.map(f=>{const i=frequencies.indexOf(f);return [Math.log(f), i===movedIndex?movedValue:Number(target[i])||0];});
+    const updated=frequencies.map(f=>{
+      const x=Math.log(f);
+      if(x<=points[0][0])return points[0][1];
+      for(let p=1;p<points.length;p++){
+        const [x0,y0]=points[p-1],[x1,y1]=points[p];
+        if(x<=x1)return Math.round((y0+(y1-y0)*(x-x0)/(x1-x0))*100)/100;
+      }
+      return points[points.length-1][1];
+    });
+    target.splice(0,target.length,...updated);
+    if (target===gains) { gainsLeft=gains.slice(); gainsRight=gains.slice(); }
+  }
+  function interpolateGain(freq, source=gains) {
     let best = 0, dist = Infinity;
     frequencies.forEach((f,i) => { const d = Math.abs(Math.log(f/freq)); if (d < dist) {dist=d; best=i;} });
-    return gains[best] || 0;
+    return source[best] || 0;
   }
   function renderAdjustmentStatus() {
     const summary=$("adjustmentSummary"), bands=$("adjustmentBandStatus"), controls=$("adjustmentControlStatus");
@@ -932,7 +987,7 @@
       ["Master Gain",dbText($("masterGainSlider").value)],
       ["Master Boost",dbText($("masterBoostSlider").value)],
       ["Master รวม",dbText(Number($("masterGainSlider").value)+Number($("masterBoostSlider").value))],
-      ["Balance",balance===0?"กลาง (0%)":(balance<0?"ซ้าย ":"ขว ")+Math.abs(balance)+"%"],
+      ["Balance",balance===0?"กลาง (0%)":(balance<0?"ซ้าย ":"ขวา ")+Math.abs(balance)+"%"],
       ["Device Volume",$("deviceVolSlider").value+"%"],
       ["Low-pass Blend",subEnabled?"เปิด":"ปิด"],
       ["Sub Cutoff",$("subCutoffSlider").value+" Hz"],
@@ -959,6 +1014,7 @@
     // Preset values are already defined in dB. Do not multiply them;
     // preserve the published curve and the same gain scale used by manual sliders.
     gains=presets[name].map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
+    gainsLeft=gains.slice(); gainsRight=gains.slice();
     activePreset=name;
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: "+name;
     renderBands();
@@ -976,7 +1032,7 @@
     renderBands();persist();
   }
   function persist() {
-    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,fullEqMode,customPreset:presets["กำหนดเอง"]||null,peqBands,
+    try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,gainsLeft,gainsRight,stereoLinked,bandCount,activePreset,enabled,fullEqMode,customPreset:presets["กำหนดเอง"]||null,peqBands,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
       balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
@@ -986,6 +1042,9 @@
       const s=JSON.parse(localStorage.getItem("no12-eq-state")||"null");if(!s)return;
       if(Array.isArray(s.customPreset)&&s.customPreset.length===31)presets["กำหนดเอง"]=s.customPreset.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
       if(Array.isArray(s.gains)&&s.gains.length===31)gains=s.gains.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
+      stereoLinked=s.stereoLinked!==false;
+      gainsLeft=Array.isArray(s.gainsLeft)&&s.gainsLeft.length===31?s.gainsLeft.map(v=>Math.max(-12,Math.min(12,Number(v)||0))):gains.slice();
+      gainsRight=Array.isArray(s.gainsRight)&&s.gainsRight.length===31?s.gainsRight.map(v=>Math.max(-12,Math.min(12,Number(v)||0))):gains.slice();
       if(modes[s.bandCount])bandCount=s.bandCount;
       if(s.fullEqMode!==undefined)fullEqMode=!!s.fullEqMode;
       if(Array.isArray(s.peqBands)&&s.peqBands.length){
@@ -1018,7 +1077,7 @@
     const status=$("engineModeLabel");
     if(status){
       status.textContent=detail.success
-        ? (enabled?"DSP พร้อมทำงาน":"EQ Bypassed")
+        ? (!enabled?"EQ Bypassed":/partial=[1-9]/.test(String(detail.status))?"DSP ทำงานบางส่วน • เครื่องนี้ไม่รองรับบางฟังก์ชัน":"DSP พร้อมทำงาน")
         : "DSP มีข้อผิดพลาด • "+String(detail.status||"ไม่ทราบสาเหตุ").slice(0,90);
       status.classList.toggle("off",!detail.success);
     }
@@ -1043,13 +1102,13 @@
     audio=new Ctx();
     const input=audio.createGain(), pre=audio.createGain(), low=audio.createBiquadFilter(), mid=audio.createBiquadFilter(), high=audio.createBiquadFilter();
     low.type="lowshelf";low.frequency.value=120;mid.type="peaking";mid.frequency.value=1000;mid.Q.value=.8;high.type="highshelf";high.frequency.value=5000;
-    const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=1.15;return n;});
+    const eqFilters=frequencies.map(f=>{const n=audio.createBiquadFilter();n.type="peaking";n.frequency.value=f;n.Q.value=PREVIEW_Q;return n;});
     const sub=audio.createBiquadFilter();sub.type="lowpass";sub.frequency.value=Number($("subCutoffSlider").value);
     const subGain=audio.createGain();subGain.gain.value=0;
     const mix=audio.createGain();
     const panner=typeof audio.createStereoPanner==="function"?audio.createStereoPanner():null;
     const comp=audio.createDynamicsCompressor(), analyser=audio.createAnalyser();
-    analyser.fftSize=2048;comp.threshold.value=-6;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
+    analyser.fftSize=2048;comp.threshold.value=-1;comp.knee.value=3;comp.ratio.value=16;comp.attack.value=.003;comp.release.value=.15;
     input.connect(pre);pre.connect(low);low.connect(mid);mid.connect(high);
     let last=high;eqFilters.forEach(f=>{last.connect(f);last=f;});
     last.connect(mix);last.connect(sub);sub.connect(subGain);subGain.connect(mix);
@@ -1058,30 +1117,47 @@
     nodes={input,pre,low,mid,high,eqFilters,sub,subGain,mix,panner,comp,analyser};
     applyAudioSettings();return audio;
   }
+  // Largest boost that the native EQ stages (PEQ pre-EQ + graphic post-EQ) will apply.
   function estimateEqPeakBoostDb() {
-    // Estimate the largest combined boost across the audible spectrum.
-    // This is used only for output headroom, not to alter the EQ curve.
-    let peakDb = 0;
-    const effectiveGains = getEffectiveGains();
-    for (let i = 0; i < frequencies.length; i++) {
-      const hz = frequencies[i];
-      let bandDb = 0;
-      for (let j = 0; j < frequencies.length; j++) {
-        const octaveDistance = Math.log2(hz / frequencies[j]);
-        const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
-        bandDb += (Number(effectiveGains[j]) || 0) * weight;
-      }
-      const combined = bandDb;
-      peakDb = Math.max(peakDb, combined);
-    }
+    const left=getGraphicGainsFor(stereoLinked?gains:gainsLeft), right=getGraphicGainsFor(stereoLinked?gains:gainsRight);
+    const peq=getPeqGains();
+    let peakDb=0;
+    peq.forEach((value,k)=>{
+      const i=Math.min(left.length-1,k);
+      peakDb=Math.max(peakDb,(left[i]||0)+value,(right[i]||0)+value);
+    });
     return peakDb;
   }
+  // Headroom compensates EQ boost only. Master Gain / Boost must stay audible; the limiter guards peaks.
   function getSafePreampDb() {
-    const manualPreamp=Number($("preampSlider")?.value)||0;
-    const masterDb=(Number($("masterGainSlider")?.value)||0)+(Number($("masterBoostSlider")?.value)||0);
-    // Share exactly the same headroom compensation with the native DSP payload.
-    const autoHeadroomDb=Math.max(0,estimateEqPeakBoostDb()+Math.max(0,masterDb)+1.5);
-    return manualPreamp-autoHeadroomDb;
+    return (Number($("preampSlider")?.value)||0)-estimateEqPeakBoostDb();
+  }
+  function getMasterDb() {
+    return (Number($("masterGainSlider")?.value)||0)+(Number($("masterBoostSlider")?.value)||0);
+  }
+  // Test-tone preview: the peaking filters overlap, so solve for gains whose combined response matches the curve.
+  let previewCache={key:"",gains:null};
+  function solveCascadeGains(target) {
+    const key=target.join(",");
+    if(previewCache.key===key)return previewCache.gains;
+    // Warm start from the previous answer: dragging a slider then needs only a few passes.
+    const g=(previewCache.gains||target).slice();
+    const points=frequencies.map(hz=>{const w=2*Math.PI*hz/PEQ_SAMPLE_RATE;return [Math.cos(w),Math.sin(w),Math.cos(2*w),Math.sin(2*w)];});
+    for(let pass=0;pass<30;pass++){
+      const filters=g.map((gain,i)=>gain?peqBandCoefficients({type:"Bell",freq:frequencies[i],q:PREVIEW_Q,gain}):null).filter(Boolean);
+      const errors=points.map(([c1,s1,c2,s2],k)=>{
+        let power=1;
+        filters.forEach(([b0,b1,b2,,a1,a2])=>{
+          const nr=b0+b1*c1+b2*c2,ni=b1*s1+b2*s2,dr=1+a1*c1+a2*c2,di=a1*s1+a2*s2;
+          power*=(nr*nr+ni*ni)/(dr*dr+di*di);
+        });
+        return target[k]-10*Math.log10(power);
+      });
+      if(errors.every(e=>Math.abs(e)<0.1))break;
+      errors.forEach((e,i)=>{g[i]=Math.max(-15,Math.min(15,g[i]+0.6*e));});
+    }
+    previewCache={key,gains:g};
+    return g;
   }
   function applyAudioSettings() {
     if(!nodes||!audio)return;
@@ -1093,9 +1169,9 @@
     nodes.low.gain.setTargetAtTime(0,now,.05);
     nodes.mid.gain.setTargetAtTime(0,now,.05);
     nodes.high.gain.setTargetAtTime(0,now,.05);
-    const effectiveGains = getEffectiveGains();
-    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?effectiveGains[i]:0,now,.05));
-    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,masterDb/20):1,now,.05);
+    const previewGains = solveCascadeGains(getEffectiveGains());
+    nodes.eqFilters.forEach((f,i)=>f.gain.setTargetAtTime(on?previewGains[i]:0,now,.05));
+    nodes.mix.gain.setTargetAtTime(on?Math.pow(10,getMasterDb()/20):1,now,.05);
     if(nodes.panner)nodes.panner.pan.setTargetAtTime(Number($("balanceSlider").value)/100,now,.05);
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     // Sub boost is part of the shared EQ curve, not a second parallel low-pass path.
@@ -1136,6 +1212,7 @@
   const spectrumCurve = new Array(48).fill(0);
   let spectrumLatestValues = [];
   let spectrumLatestSignal = false;
+  let spectrumSignalLastActiveAt = 0;
   let spectrumDeviceVolumeScale = 1;
   let spectrumDeviceVolumePercent = 100;
   let spectrumVolumeLastReadAt = 0;
@@ -1195,6 +1272,7 @@
     if(peqBackground)peqBackground.style.visibility=spectrumVisible?"visible":"hidden";
     if(button){button.textContent=spectrumVisible?"ซ่อนคลื่นเสียง":"แสดงคลื่นเสียง";button.setAttribute("aria-pressed",String(spectrumVisible));}
     try{localStorage.setItem("thanadon-spectrum-visible",spectrumVisible?"1":"0");}catch(_){}
+    try{const plugin=getPlugin();if(plugin?.setCaptureUiVisible)plugin.setCaptureUiVisible({visible:spectrumVisible}).catch(err=>console.warn("[No12] Capture visibility update failed",err));}catch(err){console.warn("[No12] Capture visibility update failed",err);}
   }
   function setSpectrumSensitivity(value){
     spectrumSensitivity=Math.max(1,Math.min(3,Number(value)||1.8));
@@ -1458,7 +1536,7 @@
           const volume=await plugin.getDeviceVolume();
           if(volume?.available&&Number.isFinite(Number(volume.percent))){
             spectrumDeviceVolumePercent=Math.max(0,Math.min(100,Number(volume.percent)));
-            spectrumDeviceVolumeScale=Math.pow(spectrumDeviceVolumePercent/100,1.35);
+            spectrumDeviceVolumeScale=1;
           }
         }catch(_){}
       }
@@ -1468,8 +1546,15 @@
       const inputRms=Number(result?.inputRms)||0;
       const peak=values.reduce((m,v)=>Math.max(m,Number(v)||0),0);
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
-      // Ignore capture noise and hide bars at zero device volume without stopping capture.
-      const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
+      // Hysteresis plus a short hold prevents LIVE/WAITING flicker without smoothing the bars.
+      // The lower release threshold keeps quiet passages alive; a fresh signal must cross the higher onset threshold.
+      const now=Date.now();
+      const audible=active&&spectrumDeviceVolumePercent>0;
+      const signalCandidate=audible&&(inputRms>(spectrumLatestSignal?0.00008:0.00014)
+        ||(peak>=(spectrumLatestSignal?2:4)&&average>=(spectrumLatestSignal?0.45:0.8)));
+      if(signalCandidate)spectrumSignalLastActiveAt=now;
+      const signal=audible&&(signalCandidate||(spectrumLatestSignal&&now-spectrumSignalLastActiveAt<280));
+      if(!audible)spectrumSignalLastActiveAt=0;
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
@@ -1483,7 +1568,7 @@
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}
       startSpectrumRender();
       if(nativeFailed){
-        capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+        capturePolling=false;spectrumLatestSignal=false;spectrumSignalLastActiveAt=0;updateEqSpectrumMeters([],false);clearTimeout(captureTimer);stopSpectrumRender();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
@@ -1512,7 +1597,7 @@
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
-      captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      captureStartedAt=Date.now();spectrumLatestSignal=false;spectrumSignalLastActiveAt=0;capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
@@ -1526,7 +1611,7 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    capturePolling=false;spectrumLatestSignal=false;spectrumSignalLastActiveAt=0;clearTimeout(captureTimer);stopSpectrumRender();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
@@ -1549,7 +1634,7 @@
     if (enabled) {
       if (nowPlayingTimer) clearInterval(nowPlayingTimer);
       refreshNowPlaying();
-      nowPlayingTimer = setInterval(refreshNowPlaying, 1800);
+      nowPlayingTimer = setInterval(() => { if (!document.hidden) refreshNowPlaying(); }, 1800);
     } else if (nowPlayingTimer) {
       clearInterval(nowPlayingTimer);
       nowPlayingTimer = null;
@@ -1724,7 +1809,8 @@
 
 
   // Microphone monitor: microphone audio is routed only through this app's gain stage.
-  let micStream = null, micContext = null, micSource = null, micGainNode = null;
+  let micStream = null, micContext = null, micSource = null, micGainNode = null, micLimiterNode = null;
+  let micMonitorStarting = false, micMonitorRunId = 0;
   let micGainPercent = 100;
   function updateMicGainUI() {
     const slider = $("micGainSlider"), value = $("micGainValue"), cardValue = $("micGainCardValue");
@@ -1739,36 +1825,63 @@
       if (status) status.textContent = "อุปกรณ์นี้ไม่รองรับการรับเสียงไมค์ใน WebView";
       return;
     }
+    if (micStream || micMonitorStarting || document.hidden) return;
+    const run = ++micMonitorRunId;
+    micMonitorStarting = true;
+    if (start) start.disabled = true;
+    if (stop) stop.disabled = false;
+    if (status) status.textContent = "กำลังขออนุญาตไมโครโฟน…";
+    let stream = null, context = null, source = null, gainNode = null, limiter = null;
     try {
-      if (micStream) return;
-      if (status) status.textContent = "กำลังขออนุญาตไมโครโฟน…";
-      micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+      stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+      if (run !== micMonitorRunId || document.hidden) throw new Error("ยกเลิกการเปิดไมโครโฟนแล้ว");
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      micContext = new AudioCtx();
-      if (micContext.state === "suspended") await micContext.resume();
-      micSource = micContext.createMediaStreamSource(micStream);
-      micGainNode = micContext.createGain();
-      micGainNode.gain.value = micGainPercent / 100;
-      micSource.connect(micGainNode);
-      micGainNode.connect(micContext.destination);
+      if (typeof AudioCtx !== "function") throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
+      context = new AudioCtx();
+      if (context.state === "suspended") await context.resume();
+      if (run !== micMonitorRunId || document.hidden) throw new Error("ยกเลิกการเปิดไมโครโฟนแล้ว");
+      source = context.createMediaStreamSource(stream);
+      gainNode = context.createGain();
+      gainNode.gain.value = micGainPercent / 100;
+      source.connect(gainNode);
+      limiter = context.createDynamicsCompressor();
+      limiter.threshold.value=-12; limiter.knee.value=0; limiter.ratio.value=20;
+      limiter.attack.value=.003; limiter.release.value=.1;
+      gainNode.connect(limiter);
+      limiter.connect(context.destination);
+      if (run !== micMonitorRunId || document.hidden) throw new Error("ยกเลิกการเปิดไมโครโฟนแล้ว");
+      micStream = stream; micContext = context; micSource = source; micGainNode = gainNode; micLimiterNode = limiter;
       if (status) status.textContent = "กำลังส่งเสียงไมค์ผ่านแอป";
       if (start) start.disabled = true;
       if (stop) stop.disabled = false;
       notify("เปิดไมโครโฟนแล้ว • ควรใช้หูฟังเพื่อป้องกันเสียงหวีด");
     } catch (err) {
-      console.warn("[Thanadon] Microphone monitor failed", err);
-      if (micStream) micStream.getTracks().forEach(track => track.stop());
-      micStream = null; micSource = null; micGainNode = null;
-      if (status) status.textContent = err?.name === "NotAllowedError" ? "ไม่ได้รับอนุญาตใช้ไมโครโฟน" : "เปิดไมโครโฟนไม่สำเร็จ";
+      try { if (source) source.disconnect(); } catch (_) {}
+      try { if (gainNode) gainNode.disconnect(); } catch (_) {}
+      try { if (limiter) limiter.disconnect(); } catch (_) {}
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      if (context && context.state !== "closed") { try { await context.close(); } catch (_) {} }
+      if (run === micMonitorRunId && status && !document.hidden) {
+        status.textContent = err?.name === "NotAllowedError" ? "ไม่ได้รับอนุญาตใช้ไมโครโฟน" : "เปิดไมโครโฟนไม่สำเร็จ";
+      }
+    } finally {
+      if (run === micMonitorRunId) {
+        micMonitorStarting = false;
+        if (start) start.disabled = !!micStream;
+        if (stop) stop.disabled = !micStream;
+      }
     }
   }
   async function stopMicMonitor() {
-    if (micSource) { try { micSource.disconnect(); } catch (_) {} }
-    if (micGainNode) { try { micGainNode.disconnect(); } catch (_) {} }
-    if (micStream) micStream.getTracks().forEach(track => track.stop());
-    micStream = null; micSource = null; micGainNode = null;
-    if (micContext) { try { await micContext.close(); } catch (_) {} }
-    micContext = null;
+    ++micMonitorRunId;
+    micMonitorStarting = false;
+    const stream=micStream, context=micContext, source=micSource, gainNode=micGainNode, limiter=micLimiterNode;
+    micStream=null; micContext=null; micSource=null; micGainNode=null; micLimiterNode=null;
+    try { if (source) source.disconnect(); } catch (_) {}
+    try { if (gainNode) gainNode.disconnect(); } catch (_) {}
+    try { if (limiter) limiter.disconnect(); } catch (_) {}
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    if (context && context.state !== "closed") { try { await context.close(); } catch (_) {} }
     if ($("micMonitorStatus")) $("micMonitorStatus").textContent = "ปิดอยู่";
     if ($("startMicMonitorBtn")) $("startMicMonitorBtn").disabled = false;
     if ($("stopMicMonitorBtn")) $("stopMicMonitorBtn").disabled = true;
@@ -1783,7 +1896,7 @@
     });
     $("startMicMonitorBtn")?.addEventListener("click", startMicMonitor);
     $("stopMicMonitorBtn")?.addEventListener("click", stopMicMonitor);
-    document.addEventListener("visibilitychange", () => { if (document.hidden && micStream) stopMicMonitor(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && (micStream || micMonitorStarting)) stopMicMonitor(); });
   }
 
   async function refreshDeviceVolume() {
@@ -1808,7 +1921,7 @@
   }
 
   let bluetoothBatteryTimer = null, bluetoothBatteryBusy = false;
-  async function refreshBluetoothBattery() {
+  async function refreshBluetoothBattery(prompt) {
     const name = $("bluetoothBatteryName"), value = $("bluetoothBatteryValue");
     const detail = $("bluetoothBatteryDetail"), bar = $("bluetoothBatteryBar");
     const extra = $("bluetoothBatteryExtra");
@@ -1823,7 +1936,7 @@
     if (bluetoothBatteryBusy) return;
     bluetoothBatteryBusy = true;
     try {
-      const result = await plugin.getBluetoothBatteryLevel();
+      const result = await plugin.getBluetoothBatteryLevel({prompt:prompt===true});
       if (extra) {
         const connectedText = appText(result?.connected ? "เชื่อมต่ออยู่" : "ไม่ได้เชื่อมต่อ");
         const sourceText = result?.batterySource || "อุปกรณ์ไม่ได้ส่งข้อมูลระดับแบตเตอรี่";
@@ -1862,7 +1975,7 @@
     } finally { bluetoothBatteryBusy = false; }
   }
   function setupBluetoothBatteryMonitor() {
-    $("refreshBluetoothBatteryBtn")?.addEventListener("click", refreshBluetoothBattery);
+    $("refreshBluetoothBatteryBtn")?.addEventListener("click", () => refreshBluetoothBattery(true));
     refreshBluetoothBattery();
     if (bluetoothBatteryTimer) clearInterval(bluetoothBatteryTimer);
     bluetoothBatteryTimer = setInterval(() => { if (!document.hidden) refreshBluetoothBattery(); }, 15000);
@@ -1929,9 +2042,10 @@
     const bandDb=(lo,hi)=>{
       const start=Math.max(1,Math.floor(lo/nyquist*analyzerFreqBuffer.length));
       const end=Math.min(analyzerFreqBuffer.length-1,Math.ceil(hi/nyquist*analyzerFreqBuffer.length));
-      let power=0,count=0;
-      for(let i=start;i<=end;i++){const db=analyzerFreqBuffer[i];if(Number.isFinite(db)&&db>-120){power+=Math.pow(10,db/10);count++;}}
-      return count?10*Math.log10(power/count):-120;
+      let power=0;
+      for(let i=start;i<end;i++){const db=analyzerFreqBuffer[i];if(Number.isFinite(db))power+=Math.pow(10,db/10);}
+      // Total band energy as RMS dBFS; 0.3046 is the mean-square of AnalyserNode's Blackman window.
+      return power>0?Math.max(-120,10*Math.log10(2*power/0.3046)):-120;
     };
     const set=(id,value)=>{const el=$(id);if(el)el.textContent=analyzerFmt(value)+" dBFS";};
     set("analyzerRms",dbfs);set("analyzerBass",bandDb(30,250));set("analyzerMid",bandDb(250,4000));set("analyzerTreble",bandDb(4000,Math.min(16000,nyquist)));
@@ -2112,22 +2226,39 @@
   // Advanced measurement tools: relative acoustic measurements through the phone microphone.
   const responseFrequencies=[40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,12500];
   let measurementStream=null,measurementContext=null,measurementSource=null,measurementAnalyser=null;
+  let measurementBypass=false,measurementBypassRun=0;
   let measurementOscillator=null,measurementGain=null,measurementRunId=0,measurementBusy=false;
   const measurementSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  async function prepareMeasurement(){
+  async function prepareMeasurement(run){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("WebView นี้ไม่รองรับไมโครโฟน");
     const Ctx=window.AudioContext||window.webkitAudioContext;
     if(!Ctx)throw new Error("อุปกรณ์ไม่รองรับ Web Audio");
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const ctx=new Ctx();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(run!==measurementRunId){stream.getTracks().forEach(t=>t.stop());throw new Error("ยกเลิกการวัดแล้ว");}
+    // Measure the speaker itself: bypass this app's EQ while the measurement runs.
+    let ctx=null,source=null;
     try{
+      measurementBypass=true;measurementBypassRun=run;
+      syncNative();
+      await new Promise(r=>setTimeout(r,300));
+      if(run!==measurementRunId)throw new Error("ยกเลิกการวัดแล้ว");
+      ctx=new Ctx();
       if(ctx.state!=="running")await ctx.resume();
-      const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
+      if(run!==measurementRunId)throw new Error("ยกเลิกการวัดแล้ว");
+      source=ctx.createMediaStreamSource(stream);
+      const analyser=ctx.createAnalyser();
       analyser.fftSize=8192;analyser.smoothingTimeConstant=0;
       source.connect(analyser);
+      if(run!==measurementRunId)throw new Error("ยกเลิกการวัดแล้ว");
       measurementStream=stream;measurementContext=ctx;measurementSource=source;measurementAnalyser=analyser;
       return {ctx,analyser};
-    }catch(err){stream.getTracks().forEach(t=>t.stop());try{await ctx.close();}catch(_){}throw err;}
+    }catch(err){
+      stream.getTracks().forEach(t=>t.stop());
+      try{source?.disconnect();}catch(_){}
+      if(ctx&&ctx.state!=="closed"){try{await ctx.close();}catch(_){}}
+      if(measurementBypassRun===run){measurementBypass=false;measurementBypassRun=0;try{syncNative();}catch(syncErr){console.warn("[Thanadon] Could not restore DSP after measurement setup",syncErr);}}
+      throw err;
+    }
   }
   function readMeasurementDb(analyser,frequency){
     const data=new Float32Array(analyser.frequencyBinCount);
@@ -2148,15 +2279,16 @@
     const c=canvas.getContext("2d");if(!c)return;
     const left=42,right=12,top=14,bottom=34,pw=w-left-right,ph=h-top-bottom;
     c.clearRect(0,0,w,h);c.font=(11*dpr)+"px sans-serif";c.lineWidth=1*dpr;
-    for(let n=0;n<=4;n++){const y=top+ph*n/4;c.strokeStyle="rgba(150,165,190,.22)";c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.fillStyle="rgba(180,190,210,.8)";c.fillText((-10*n)+" dB",3*dpr,y+4*dpr);}
     const min=Math.min(...values.map(v=>v.db)),max=Math.max(...values.map(v=>v.db));
     const span=Math.max(12,max-min),floor=max-span;
+    for(let n=0;n<=4;n++){const y=top+ph*n/4;c.strokeStyle="rgba(150,165,190,.22)";c.beginPath();c.moveTo(left,y);c.lineTo(w-right,y);c.stroke();c.fillStyle="rgba(180,190,210,.8)";c.fillText(Math.round(-span*n/4)+" dB",3*dpr,y+4*dpr);}
     const pts=values.map((v,i)=>({x:left+(Math.log10(v.freq/responseFrequencies[0])/Math.log10(responseFrequencies.at(-1)/responseFrequencies[0]))*pw,y:top+ph-(v.db-floor)/span*ph}));
     c.strokeStyle="rgba(34,211,238,.95)";c.lineWidth=2.5*dpr;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.stroke();
     c.fillStyle="rgba(255,106,43,.95)";pts.forEach(p=>{c.beginPath();c.arc(p.x,p.y,3*dpr,0,Math.PI*2);c.fill();});
     [40,100,1000,10000].forEach(f=>{const x=left+(Math.log10(f/40)/Math.log10(12500/40))*pw;c.fillStyle="rgba(180,190,210,.85)";c.fillText(f>=1000?(f/1000)+"k":String(f),x-9*dpr,h-9*dpr);});
   }
   async function releaseMeasurement(){
+    if(measurementBypass){measurementBypass=false;measurementBypassRun=0;try{syncNative();}catch(err){console.warn("[Thanadon] Could not restore DSP after measurement",err);}}
     const osc=measurementOscillator,gain=measurementGain,source=measurementSource,stream=measurementStream,ctx=measurementContext;
     measurementOscillator=null;measurementGain=null;measurementSource=null;measurementStream=null;measurementContext=null;measurementAnalyser=null;
     try{if(gain)gain.gain.setValueAtTime(0,ctx?.currentTime||0);}catch(_){}
@@ -2175,7 +2307,37 @@
     if($("frequencyResponseStatus"))$("frequencyResponseStatus").textContent="หยุดการวิเคราะห์แล้ว";
     if($("thdAnalyzerStatus"))$("thdAnalyzerStatus").textContent="หยุดการวิเคราะห์แล้ว";
   }
-  function applyAutomaticEq(){
+  // Average about 4 s of captured music and nudge it toward a gentle -1.5 dB/octave balance.
+  async function analyseCapturedMusic(){
+    const plugin=getPlugin();
+    if(!capturePolling||!plugin?.getVisualizerData)return null;
+    const sum=frequencies.map(()=>0),count=frequencies.map(()=>0);
+    $("autoEqStatus").textContent="กำลังวิเคราะห์เพลงที่เล่นอยู่ 4 วินาที…";
+    try {
+      // Temporarily enable native FFT even when the user has hidden both visualizers.
+      if(plugin.setCaptureUiVisible)try{await plugin.setCaptureUiVisible({visible:true});}catch(_){}
+      for(let n=0;n<20;n++){
+        const result=await plugin.getVisualizerData({frequencyMode:false});
+        (result?.spectrum||[]).forEach((v,i)=>{if(i<sum.length&&v>0&&v<100){sum[i]+=v*0.78-90;count[i]++;}});
+        await new Promise(r=>setTimeout(r,200));
+      }
+    } finally {
+      if(plugin.setCaptureUiVisible)try{await plugin.setCaptureUiVisible({visible:spectrumVisible});}catch(_){}
+    }
+    const used=frequencies.map((hz,i)=>i).filter(i=>frequencies[i]>=40&&frequencies[i]<=12500&&count[i]>=5);
+    if(used.length<15)return null;
+    const tilted=used.map(i=>sum[i]/count[i]+1.5*Math.log2(frequencies[i]/1000));
+    const mean=tilted.reduce((a,b)=>a+b,0)/tilted.length;
+    const raw=frequencies.map(()=>0);
+    used.forEach((i,k)=>{raw[i]=Math.max(-4,Math.min(4,0.4*(mean-tilted[k])));});
+    return raw.map((v,i)=>Math.round(100*(raw[Math.max(0,i-1)]+2*v+raw[Math.min(raw.length-1,i+1)])/4)/100);
+  }
+  async function applyAutomaticEq(){
+    let measured=null;
+    const button=$("autoEqBtn");
+    if(button){if(button.disabled)return;button.disabled=true;}
+    try{measured=await analyseCapturedMusic();}catch(err){console.warn("[Thanadon] AUTO-EQ analysis failed",err);}
+    if(button)button.disabled=false;
     // Build a smooth, conservative target curve from the user's tone controls.
     // No microphone sweep: this is an EQ optimizer, not a room/speaker measurement.
     const bass=Number($("bassBoostSlider")?.value||0);
@@ -2193,12 +2355,12 @@
       // Tone sliders remain active as live controls; do not bake them into AUTO-EQ twice.
       return Math.max(-6,Math.min(5,lowShelf+warmth+vocal+air+subsonic));
     });
-    gains=curve;
-    presets["กำหนดเอง"]=gains.slice();
-    activePreset="กำหนดเอง";
+    gains=measured||curve;
+    gainsLeft=gains.slice(); gainsRight=gains.slice();
+    activePreset="AUTO-EQ";
     $("activePresetLabel").textContent="พรีเซ็ตปัจจุบัน: AUTO-EQ • สมดุลอัตโนมัติ";
     renderBands();renderPresets();applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
-    $("autoEqStatus").textContent="ปรับ EQ 31 แบนด์แล้ว • เบสแน่น กลางชัด แหลมไม่บาดหู • ระบบเผื่อ Headroom ป้องกันเสียงแตก";
+    $("autoEqStatus").textContent=measured?"ปรับ EQ จากการวิเคราะห์เพลงที่เล่นอยู่แล้ว":"ใช้เส้นสำเร็จรูป (เปิดการจับเสียงเพลงก่อน หากต้องการให้วิเคราะห์จริง)";
     notify("AUTO-EQ ปรับกราฟ EQ อัตโนมัติแล้ว");
   }
   async function startFrequencyResponseAnalysis(){
@@ -2207,8 +2369,10 @@
     $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
     $("frequencyResponseStatus").textContent="กำลังขอสิทธิ์ไมโครโฟน…";
     try{
-      const {ctx,analyser}=await prepareMeasurement();
-      if(run!==measurementRunId){await releaseMeasurement();return;}
+      const {ctx,analyser}=await prepareMeasurement(run);
+      // A cancelled run must not release resources owned by a newer run.
+      // prepareMeasurement already cleans its local stream/context on cancellation.
+      if(run!==measurementRunId)return;
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type="sine";osc.frequency.value=responseFrequencies[0];gain.gain.value=0;
       osc.connect(gain);gain.connect(ctx.destination);measurementOscillator=osc;measurementGain=gain;
@@ -2231,7 +2395,6 @@
       const avg=a=>a.length?a.reduce((s,x)=>s+x.db,0)/a.length:0;
       $("frequencyResponseSummary").textContent="เทียบระดับสูงสุดในรอบนี้: เบส "+avg(low).toFixed(1)+" dB • กลาง "+avg(mid).toFixed(1)+" dB • แหลม "+avg(high).toFixed(1)+" dB (เป็นค่าคร่าว ๆ)";
       $("frequencyResponseStatus").textContent="วิเคราะห์ครบแล้ว • กราฟปรับฐานเทียบจุดที่ดังสุดเป็น 0 dB";
-      if(applyAuto)$("autoEqStatus").textContent="วิเคราะห์เสร็จแล้ว กำลังใช้ค่าชดเชย AUTO-EQ";
     }catch(err){
       if(run===measurementRunId)$("frequencyResponseStatus").textContent="วิเคราะห์ไม่สำเร็จ: "+(err?.message||"ตรวจสอบไมโครโฟน");
     }finally{if(run===measurementRunId)await releaseMeasurement();}
@@ -2242,7 +2405,7 @@
     $("frequencyResponseBtn").disabled=true;$("thdAnalyzerBtn").disabled=true;$("stopAdvancedAnalysisBtn").disabled=false;
     $("thdAnalyzerStatus").textContent="กำลังเตรียมไมโครโฟนและโทนทดสอบ…";
     try{
-      const {ctx,analyser}=await prepareMeasurement();
+      const {ctx,analyser}=await prepareMeasurement(run);
       if(run!==measurementRunId)return;
       const osc=ctx.createOscillator(),gain=ctx.createGain();
       osc.type="sine";osc.frequency.value=1000;gain.gain.value=.025;
@@ -2382,9 +2545,9 @@
 "หน้า 2 จาก 3 • เครื่องมือเสียง • ปัดเพื่อเปลี่ยนหน้า":["หน้า 2 จาก 3 • เครื่องมือเสียง • ปัดเพื่อเปลี่ยนหน้า","Page 2 of 3 • Audio Tools • Swipe to change pages","第 2 页，共 3 页 • 音频工具 • 滑动切换页面","3ページ中2ページ • オーディオツール • スワイプしてページを切り替え","3페이지 중 2페이지 • 오디오 도구 • 스와이프하여 페이지 전환"],
 "หน้า 3 จาก 3 • ธีมและตั้งค่า • ปัดเพื่อเปลี่ยนหน้า":["หน้า 3 จาก 3 • ธีมและตั้งค่า • ปัดเพื่อเปลี่ยนหน้า","Page 3 of 3 • Themes & Settings • Swipe to change pages","第 3 页，共 3 页 • 主题与设置 • 滑动切换页面","3ページ中3ページ • テーマと設定 • スワイプしてページを切り替え","3페이지 중 3페이지 • 테마 및 설정 • 스와이프하여 페이지 전환"]
   };
-  Object.assign(APP_I18N, {"T Equalizer Pro DSP • EQ ใช้กับเสียงทดสอบภายในแอป":["Thanadon DSP • EQ for in-app test audio","Thanadon DSP • 应用内测试音频均衡器","Thanadon DSP • アプリ内テスト音声用EQ","Thanadon DSP • 앱 내 테스트 오디오 EQ"],"ปิดใช้งาน EQ":["Disable EQ","禁用 EQ","EQを無効化","EQ 비활성화"],"NOW PLAYING • กำลังเล่น":["NOW PLAYING • Playing","正在播放 • 播放中","再生中 • NOW PLAYING","NOW PLAYING • 재생 중"],"รอข้อมูลเพลงจาก Android":["Waiting for music info from Android","等待 Android 音乐信息","Androidから曲情報を待機中","Android 음악 정보 대기 중"],"พร้อมใช้งาน":["Ready","就绪","準備完了","준비 완료"],"ยังไม่มีข้อมูลเพลง":["No music information yet","暂无音乐信息","曲情報はまだありません","아직 음악 정보가 없습니다"],"ศิลปิน: —":["Artist: —","艺术家：—","アーティスト：—","아티스트: —"],"อัลบั้ม: —":["Album: —","专辑：—","アルバム：—","앨범: —"],"แอป: —":["App: —","应用：—","アプリ：—","앱: —"],"แสดงข้อมูลเพลง":["Show music information","显示歌曲信息","曲情報を表示","음악 정보 표시"],"อนุญาตอ่านข้อมูลเพลง":["Allow music access","允许读取音乐信息","曲情報へのアクセスを許可","음악 정보 접근 허용"],"พรีเซ็ตปัจจุบัน: Flat":["Current preset: Flat","当前预设：Flat","現在のプリセット：Flat","현재 프리셋: Flat"],"AUTO-EQ • ปรับ EQ อัตโนมัติให้สมดุลที่สุด":["AUTO-EQ • Automatically balance the EQ","AUTO-EQ • 自动平衡均衡器","AUTO-EQ • EQを自動で最適化","AUTO-EQ • EQ 자동 균형 조정"],"ปรับกราฟ EQ 31 แบนด์อัตโนมัติ โดยไม่ต้องใช้ไมโครโฟน":["Automatically adjust the 31-band EQ without a microphone","无需麦克风即可自动调整 31 段 EQ","マイク不要で31バンドEQを自動調整","마이크 없이 31밴드 EQ 자동 조정"],"ปรับระดับเสียงแต่ละย่านได้โดยตรง":["Adjust each frequency band directly","直接调整各频段音量","各周波数帯域を直接調整","각 주파수 대역을 직접 조정"],"ปรับ Frequency แบบ Log, Q และ Gain แยก 4 แบนด์ พร้อมกราฟ RBJ":["Adjust logarithmic frequency, Q and gain for 4 bands with an RBJ graph","使用对数频率、Q 值和增益分别调整 4 个频段，并显示 RBJ 曲线","対数周波数、Q、ゲインを4バンド別に調整しRBJグラフを表示","로그 주파수, Q, 게인을 4개 밴드별로 조정하고 RBJ 그래프 표시"],"เปิดใช้งาน":["Enable","启用","有効にする","활성화"],"รีเซ็ตแบนด์นี้":["Reset this band","重置此频段","このバンドをリセット","이 밴드 초기화"],"ยังไม่ได้เริ่มจับเสียง":["Audio capture has not started","尚未开始音频捕获","音声キャプチャはまだ開始されていません","오디오 캡처가 아직 시작되지 않았습니다"],"กำลังตรวจสอบอุปกรณ์เสียง…":["Checking audio devices…","正在检查音频设备…","オーディオ機器を確認中…","오디오 장치 확인 중…"],"MIC LEVEL • ปรับเสียงไมโครโฟน":["MIC LEVEL • Microphone level","麦克风音量 • MIC LEVEL","MIC LEVEL • マイク音量","MIC LEVEL • 마이크 레벨"],"BLUETOOTH BATTERY • แบตเตอรี่อุปกรณ์":["BLUETOOTH BATTERY • Device battery","蓝牙电池 • 设备电量","BLUETOOTH BATTERY • デバイスのバッテリー","BLUETOOTH BATTERY • 장치 배터리"],"กำลังตรวจสอบอุปกรณ์ Bluetooth…":["Checking Bluetooth device…","正在检查蓝牙设备…","Bluetooth機器を確認中…","Bluetooth 장치 확인 중…"],"ตรวจแบตเตอรี่อีกครั้ง":["Check battery again","重新检查电量","バッテリーを再確認","배터리 다시 확인"],"ตัววัดระดับสัญญาณเสียงทดสอบ (Test Signal Meter)":["Test signal level meter","测试信号电平表","テスト信号レベルメーター","테스트 신호 레벨 미터"],"สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)":["Signal status: Normal (at or below 0 dBFS)","信号状态：正常（不超过 0 dBFS）","信号状態：正常（0 dBFS以下）","신호 상태: 정상 (0 dBFS 이하)"],"เพิ่มเสียงหลัก 3 ย่าน":["3-band tone controls","三段音调控制","3バンドトーンコントロール","3밴드 톤 컨트롤"],"เบสแน่นและมีแรงปะทะ • จำกัดการเร่งเพื่อช่วยลดเสียงบวม":["Firm, punchy bass • Boost is limited to reduce boominess","紧实有力的低音 • 限制增强以减少浑浊","力強く締まった低音 • ブーミーさを抑えるためブーストを制限","단단하고 타격감 있는 저음 • 부밍을 줄이기 위해 부스트 제한"],"โหมดเบสแยก (Bass Character)":["Bass character mode","低音特性模式","ベースキャラクターモード","베이스 특성 모드"],"ปิดโหมดเบส":["Turn bass mode off","关闭低音模式","ベースモードをオフ","베이스 모드 끄기"],"เบสลึก":["Deep bass","深沉低音","ディープベース","깊은 저음"],"เบสนิ่ม":["Soft bass","柔和低音","ソフトベース","부드러운 저음"],"ซับนุ่มลึก (20–120 Hz)":["Soft deep sub (20–120 Hz)","柔和深沉超低音（20–120 Hz）","柔らかく深いサブベース（20～120 Hz）","부드럽고 깊은 서브베이스 (20~120 Hz)"],"ความเข้มของเบส":["Bass intensity","低音强度","ベースの強さ","베이스 강도"],"เน้นแรงปะทะและย่านต่ำลึก ประมาณ 20–100 Hz":["Emphasizes impact and deep lows around 20–100 Hz","突出冲击感和约 20–100 Hz 的深低音","約20～100 Hzの深い低音とアタック感を強調","약 20~100Hz의 깊은 저음과 타격감 강조"],"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":["Rounded bass around 60–160 Hz with less muddy sub-bass","突出 60–160 Hz 圆润低音，减少浑浊的超低音","60～160 Hzの丸みのある低音を強調し濁る超低音を抑制","60~160Hz의 둥근 저음을 강조하고 탁한 초저음을 줄임"],"เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก":["Choose a mode to shape bass independently of the main EQ","选择模式以独立于主 EQ 调整低音特性","メインEQとは別にベース特性を調整するモードを選択","메인 EQ와 별도로 베이스 특성을 조정할 모드 선택"],"เน้นความชัดของเสียงร้องและเครื่องดนตรี โดยไม่ดันเสียงกลางเกินไป":["Enhances vocal and instrument clarity without overboosting the mids","增强人声和乐器清晰度，避免中频过度提升","中音域を過度に強調せずボーカルと楽器の明瞭さを向上","중음을 과도하게 올리지 않고 보컬과 악기의 선명도 향상"],"เพิ่มรายละเอียดปลายเสียงอย่างนุ่มนวล ลดโอกาสเสียงแหลมบาดหู":["Adds gentle high-end detail while reducing harshness","柔和地增加高频细节，降低刺耳感","耳障りを抑えながら高音の細部を自然に追加","거슬림을 줄이면서 고음 디테일을 부드럽게 추가"],"พรีแอมป์ มาสเตอร์ สมดุลเสียง และระดับเสียง":["Preamp, master, balance and volume","前级、主音量、声道平衡和音量","プリアンプ、マスター、バランス、音量","프리앰프, 마스터, 밸런스 및 음량"],"เพิ่มเสียง Master (Master Boost + Limiter)":["Master boost + limiter","主音量增强 + 限幅器","マスターブースト + リミッター","마스터 부스트 + 리미터"],"กลาง (0%)":["Center (0%)","居中（0%）","中央（0%）","중앙 (0%)"],"เพิ่มเลเยอร์เสียงต่ำ (Low-pass Blend)":["Add low-frequency layer (Low-pass Blend)","添加低频层（低通混合）","低音レイヤーを追加（ローパスブレンド）","저음 레이어 추가 (로우패스 블렌드)"],"ปรับเสียงต่ำของสัญญาณทดสอบภายในแอป ไม่ใช่เอาต์พุตซับแยก":["Adjusts low frequencies of the in-app test signal, not a separate subwoofer output","调整应用内测试信号的低频，而非独立低音炮输出","アプリ内テスト信号の低音を調整します。独立サブウーファー出力ではありません","별도 서브우퍼 출력이 아닌 앱 내 테스트 신호의 저음을 조정합니다."],"กดเพื่อแสดงสถานะ":["Tap to show status","点击显示状态","タップして状態を表示","눌러서 상태 보기"],"แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น":["Shows settings in this app; it does not confirm EQ processing of audio from other apps","显示此应用中的设置，不代表正在处理其他应用的音频","このアプリ内の設定を表示します。他アプリの音声にEQが適用されている証拠ではありません","이 앱의 설정을 표시하며 다른 앱의 오디오에 EQ가 적용된다는 의미는 아닙니다."],"ทดสอบสัญญาณ &amp; วัดคลิปปิงในตัว:":["Signal test & built-in clipping meter:","信号测试和内置削波计：","信号テストと内蔵クリッピングメーター：","신호 테스트 및 내장 클리핑 미터:"],"อัปเดตสถานะแอปที่เล่น":["Refresh playing app status","刷新正在播放的应用状态","再生中アプリの状態を更新","재생 중인 앱 상태 새로고침"],"เครื่องมือวิเคราะห์เสียงจากไมโครโฟนมือถือ":["Phone microphone audio analyzer","手机麦克风音频分析工具","スマートフォンのマイク音声アナライザー","휴대폰 마이크 오디오 분석기"],"ปิดไมโครโฟนวิเคราะห์อยู่":["Analysis microphone is off","分析麦克风已关闭","解析用マイクはオフです","분석 마이크가 꺼져 있습니다"],"สร้างเสียงทดสอบส่งออกไปยังอุปกรณ์ที่เชื่อมต่อ":["Generate test tones for the connected output device","为已连接的输出设备生成测试音","接続された出力機器にテスト音を生成","연결된 출력 장치로 테스트 톤 생성"],"พร้อมทดสอบ • แนะนำเริ่มระดับเสียงต่ำ":["Ready to test • Start at a low volume","准备测试 • 建议从低音量开始","テスト準備完了 • 小さい音量から開始してください","테스트 준비 완료 • 낮은 음량부터 시작하세요"],"วัดจากเสียงที่ไมโครโฟนรับได้":["Measure sound received by the microphone","测量麦克风接收到的声音","マイクが受信した音を測定","마이크에 입력된 소리 측정"],"พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม":["Ready to analyze • Lower volume first","准备分析 • 开始前请降低音量","解析準備完了 • 開始前に音量を下げてください","분석 준비 완료 • 시작 전 음량을 낮추세요"],"ยังไม่มีผลการวิเคราะห์":["No analysis results yet","暂无分析结果","解析結果はまだありません","아직 분석 결과가 없습니다"],"2. THD Analyzer • ประเมินความเพี้ยน":["2. THD Analyzer • Distortion estimate","2. THD 分析器 • 失真估算","2. THDアナライザー • 歪み推定","2. THD 분석기 • 왜곡 추정"],"พร้อมวัด • ลดเสียงก่อนเริ่ม":["Ready to measure • Lower volume first","准备测量 • 开始前请降低音量","測定準備完了 • 開始前に音量を下げてください","측정 준비 완료 • 시작 전 음량을 낮추세요"],"ธีม: ":["Theme: ","主题：","テーマ：","테마: "],"รูปแบบสลับสีอัตโนมัติ (4 แบบ)":["Automatic color modes (4 styles)","自动切换颜色模式（4种）","自動カラーモード（4種類）","자동 색상 모드 (4가지)"],"เลือกแบบสลับสีได้ หรือเลือกสีคงที่จากชุด 12 สีด้านล่าง":["Choose an automatic color mode or select one of the 12 fixed colors below","选择自动切换模式，或从下方 12 种颜色中选择固定颜色","自動切替モード、または下の12色から固定色を選択","자동 색상 모드를 선택하거나 아래 12가지 색상 중 고정 색상 선택"],"เลือกสีไฟกระพริบ (12 สี)":["Choose flash color (12 colors)","选择闪光颜色（12种）","フラッシュカラーを選択（12色）","플래시 색상 선택 (12가지)"],"กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง":["Start internal audio capture to make the lights react to music","开始内部音频捕获，让灯光随音乐变化","内部音声キャプチャを開始してライトを音楽に連動させます","내부 오디오 캡처를 시작해 조명이 음악에 반응하도록 합니다"],"ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ":["Adjust speed and flash timing • 0% flash intensity disables flashing","可调整速度和闪烁节奏 • 闪烁强度为 0% 时关闭闪烁","速度と点滅タイミングを調整できます • 点滅強度0%で点滅をオフ","속도와 점멸 타이밍 조절 가능 • 점멸 강도 0%는 점멸 끄기"],"สเปกตรัมเสียง":["Audio spectrum","音频频谱","オーディオスペクトラム","오디오 스펙트럼"]});
-  Object.assign(APP_I18N, {"ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP จะสุ่มเส้นโค้ง RBJ ลง EQ 31 จุดของเครื่อง":["Drag graph points to adjust frequency and gain • Android Global DSP maps the RBJ curve to 31 EQ points","拖动图表上的点可直接调整频率和增益 • Android Global DSP 会将 RBJ 曲线映射到设备的 31 个 EQ 点","グラフ上の点をドラッグして周波数とゲインを調整 • Android Global DSPがRBJカーブを端末の31ポイントEQに反映","그래프 점을 드래그해 주파수와 게인을 조정 • Android Global DSP가 RBJ 곡선을 기기의 31개 EQ 지점에 적용"],"วิเคราะห์เสียงดิจิทัลจากแอปที่อนุญาตให้แชร์เสียงภายในเครื่อง":["Analyze digital audio from apps that allow internal audio sharing","分析允许内部音频共享的应用中的数字音频","内部音声共有を許可したアプリのデジタル音声を解析","내부 오디오 공유를 허용한 앱의 디지털 오디오 분석"],"โหมดไฟ EQ":["EQ lighting mode","EQ 灯光模式","EQライトモード","EQ 조명 모드"],"กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ":["Tap Start audio capture to grant audio permission the first time • Reads the Output Mix spectrum without selecting an app or sharing the screen","首次使用请点击开始音频捕获并授予权限 • 直接读取输出混音频谱，无需选择应用或共享屏幕","初回は音声キャプチャを開始して権限を許可してください • アプリ選択や画面共有なしでOutput Mixのスペクトラムを読み取ります","처음에는 오디오 캡처 시작을 눌러 권한을 허용하세요 • 앱 선택이나 화면 공유 없이 Output Mix 스펙트럼을 읽습니다"],"จะแสดงเปอร์เซ็นต์เมื่ออุปกรณ์รองรับและอนุญาตให้อ่านข้อมูล":["Percentage appears when the device supports reporting and grants access","设备支持并允许读取时才会显示百分比","機器が対応し読み取りを許可した場合にパーセンテージを表示","장치가 지원하고 읽기를 허용하면 백분율 표시"],"สถานะการเชื่อมต่อ: กำลังตรวจสอบ":["Connection status: Checking","连接状态：正在检查","接続状態：確認中","연결 상태: 확인 중"],"แหล่งข้อมูลแบตเตอรี่: กำลังตรวจสอบ":["Battery source: Checking","电池数据来源：正在检查","バッテリー情報源：確認中","배터리 정보 출처: 확인 중"],"แรงดันไฟฟ้า / อุณหภูมิ / สุขภาพแบตเตอรี่: รอข้อมูลจากอุปกรณ์":["Voltage / temperature / battery health: Waiting for device data","电压 / 温度 / 电池健康：等待设备数据","電圧 / 温度 / バッテリー状態：デバイス情報を待機中","전압 / 온도 / 배터리 상태: 장치 데이터 대기 중"],"ตัวอย่างใกล้เต็มสเกล (%)":["Near-full-scale sample (%)","接近满量程的采样值（%）","フルスケールに近いサンプル（%）","풀 스케일 근접 샘플 (%)"],"Peak สูงสุด":["Maximum peak","最大峰值","最大ピーク","최대 피크"],"มิเตอร์นี้วัดได้เฉพาะเสียงทดสอบที่สร้างภายในหน้าแอป ไม่สามารถอ่านเสียงจาก YouTube, Spotify หรือแอปอื่นได้":["This meter measures only test audio generated in this app. It cannot read audio from YouTube, Spotify or other apps.","此电平表仅测量本应用生成的测试音频，无法读取 YouTube、Spotify 或其他应用的声音。","このメーターはアプリ内で生成したテスト音声のみ測定します。YouTube、Spotifyなど他アプリの音声は読み取れません。","이 미터는 앱 내에서 생성된 테스트 오디오만 측정합니다. YouTube, Spotify 등 다른 앱의 오디오는 읽을 수 없습니다."],"เปิดไมโครโฟนแล้ววางมือถือห่างลำโพงประมาณ 30–50 ซม. ค่าที่แสดงเป็น dBFS จากไมค์ ไม่ใช่ dB SPL มาตรฐาน และขึ้นกับไมค์/ระยะ/ห้อง":["Enable the microphone and place the phone 30–50 cm from the speaker. Values are microphone dBFS, not calibrated dB SPL, and depend on the mic, distance and room.","开启麦克风并将手机放在距离扬声器约 30–50 厘米处。显示值为麦克风 dBFS，并非标准校准 dB SPL，且受麦克风、距离和房间影响。","マイクをオンにし、スピーカーから約30～50 cm離してスマートフォンを置いてください。表示値はマイクのdBFSで、標準校正されたdB SPLではなく、マイク・距離・部屋に依存します。","마이크를 켜고 스피커에서 약 30~50cm 떨어진 곳에 휴대폰을 놓으세요. 표시값은 마이크 dBFS이며 표준 보정 dB SPL이 아니고 마이크, 거리, 공간에 따라 달라집니다."],"ลดระดับเสียงก่อนเริ่มทุกครั้ง • Sweep ใช้เสียงไซน์ไล่ 35 Hz–16 kHz • การทดสอบซ้าย/ขวาเป็นการฟังยืนยัน ไม่ใช่การวัดแยกช่องด้วยไมค์โมโน":["Lower the volume before every test • Sweep uses a 35 Hz–16 kHz sine sweep • Left/right tests are listening checks, not separate-channel measurements with a mono mic","每次测试前请降低音量 • 扫频使用 35 Hz–16 kHz 正弦波 • 左右声道测试用于听觉确认，并非使用单声道麦克风分别测量","毎回テスト前に音量を下げてください • Sweepは35 Hz～16 kHzのサイン波を使用 • 左右テストは聴感確認であり、モノラルマイクによる個別測定ではありません","매 테스트 전 음량을 낮추세요 • Sweep는 35Hz~16kHz 사인파 사용 • 좌/우 테스트는 청취 확인이며 모노 마이크로 채널을 따로 측정하지 않습니다"],"ใช้กับลำโพงภายนอกหรือหูฟังที่เปิดเสียงทดสอบ • ค่าที่ได้เป็นการประเมินสัมพัทธ์ ขึ้นกับไมค์ ระยะ และสภาพห้อง ไม่ใช่ผลแล็บที่สอบเทียบแล้ว":["Use with an external speaker or headphones playing the test tone • Results are relative estimates affected by the mic, distance and room, not calibrated lab measurements","请配合播放测试音的外接扬声器或耳机使用 • 结果为相对估算，受麦克风、距离和房间影响，并非经校准的实验室测量","テスト音を再生する外部スピーカーまたはヘッドホンで使用してください • 結果は相対的な推定値で、マイク・距離・部屋に左右され、校正済みの実験室測定値ではありません","테스트 톤을 재생하는 외부 스피커 또는 헤드폰과 함께 사용하세요 • 결과는 마이크, 거리, 공간에 영향을 받는 상대 추정치이며 보정된 실험실 측정값이 아닙니다"],"ไล่เสียงทีละความถี่และอ่านระดับที่ไมค์รับได้ เพื่อดูย่านที่เด่นหรืออ่อน":["Sweep each frequency and read the microphone level to identify strong or weak bands","逐个扫描频率并读取麦克风电平，以识别突出的或较弱的频段","周波数ごとに音をスイープし、マイクレベルを読み取って強い帯域と弱い帯域を確認","주파수를 하나씩 스윕하고 마이크 레벨을 읽어 강하거나 약한 대역 확인"],"เล่นโทน 1 kHz แล้ววิเคราะห์ฮาร์มอนิกอันดับ 2–5 ที่ไมค์รับได้":["Play a 1 kHz tone and analyze the 2nd–5th harmonics received by the microphone","播放 1 kHz 音调并分析麦克风接收到的第 2–5 次谐波","1 kHzトーンを再生し、マイクが受信した第2～5次高調波を解析","1kHz 톤을 재생하고 마이크에 입력된 2~5차 고조파 분석"],"ผลเป็นค่าประเมินจากไมค์ ไม่ใช่ค่า THD มาตรฐานของอุปกรณ์":["Microphone-based estimate, not the device's standardized THD value","基于麦克风的估算值，并非设备的标准 THD 值","マイクによる推定値であり、機器の標準THD値ではありません","마이크 기반 추정값이며 장치의 표준 THD 값이 아닙니다"],"Rainbow Flow • ไฟวิ่งไล่สี":["Rainbow Flow • Color-flow lights","Rainbow Flow • 彩虹流光","Rainbow Flow • レインボーフロー","Rainbow Flow • 레인보우 플로우"],"Bass Pulse • ไฟเต้นตามเบส":["Bass Pulse • Bass-reactive lights","Bass Pulse • 低音律动灯光","Bass Pulse • ベース連動ライト","Bass Pulse • 베이스 반응 조명"],"Edge Equalizer • ไฟแถบเสียง":["Edge Equalizer • Edge spectrum lights","Edge Equalizer • 边缘频谱灯","Edge Equalizer • エッジスペクトラムライト","Edge Equalizer • 엣지 스펙트럼 조명"],"Neon Comet • แสงดาววิ่ง":["Neon Comet • Moving comet light","Neon Comet • 流星灯光","Neon Comet • 流れる彗星ライト","Neon Comet • 움직이는 혜성 조명"],"Neon Strobe • แฟลชขอบไฟ":["Neon Strobe • Edge flash","Neon Strobe • 边缘闪光","Neon Strobe • エッジフラッシュ","Neon Strobe • 엣지 플래시"],"Turbo Chase • ไฟวิ่งเป็นชุด":["Turbo Chase • Sequential lights","Turbo Chase • 连续追逐灯","Turbo Chase • 連続チェイスライト","Turbo Chase • 연속 추적 조명"],"Star Spark • ประกายดาว":["Star Spark • Star sparkles","Star Spark • 星光闪烁","Star Spark • 星のきらめき","Star Spark • 별빛 반짝임"],"ปิดไฟ":["Lights off","关闭灯光","ライトをオフ","조명 끄기"],"จับเสียงภายใน":["Capture internal audio","捕获内部音频","内部音声をキャプチャ","내부 오디오 캡처"],"หยุดจับเสียง":["Stop capture","停止捕获","キャプチャを停止","캡처 중지"],"ขนาด / ความหนาของไฟ":["Light size / thickness","灯光大小 / 粗细","ライトのサイズ / 太さ","조명 크기 / 두께"],"ความเร็วไฟวิ่ง":["Light speed","灯光速度","ライト速度","조명 속도"],"ความแรงไฟกระพริบ":["Flash intensity","闪光强度","フラッシュ強度","플래시 강도"],"ความถี่การกระพริบ":["Flash frequency","闪烁频率","点滅周波数","깜박임 주파수"],"เลือกแบบสลับสีได้ หรือเลือกสีคงที่จากชุด 12 สีด้านล่าง":["Choose an automatic color mode or one of the 12 fixed colors below","选择自动切换模式，或从下方 12 种颜色中选择固定颜色","自動切替モード、または下の12色から固定色を選択","자동 색상 모드 또는 아래 12가지 고정 색상 중 선택"],"รูปแบบสลับสีอัตโนมัติ (4 แบบ)":["Automatic color modes (4 styles)","自动切换颜色模式（4种）","自動カラーモード（4種類）","자동 색상 모드 (4가지)"],"กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง":["Start internal audio capture to make the lights react to music","开始内部音频捕获，让灯光随音乐变化","内部音声キャプチャを開始してライトを音楽に連動させます","내부 오디오 캡처를 시작해 조명이 음악에 반응하도록 합니다"],"ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ":["Adjust speed and flash timing • 0% flash intensity disables flashing","可调整速度和闪烁节奏 • 闪烁强度为 0% 时关闭闪烁","速度と点滅タイミングを調整できます • 点滅強度0%で点滅をオフ","속도와 점멸 타이밍 조절 가능 • 점멸 강도 0%는 점멸 끄기"]});
-  Object.assign(APP_I18N, {"ศิลปิน: ":["Artist: ","艺术家：","アーティスト：","아티스트: "],"อัลบั้ม: ":["Album: ","专辑：","アルバム：","앨범: "],"แอป: ":["App: ","应用：","アプリ：","앱: "],"พรีเซ็ตปัจจุบัน: ":["Current preset: ","当前预设：","現在のプリセット：","현재 프리셋: "],"ใช้พรีเซ็ต ":["Applied preset ","已应用预设 ","プリセットを適用：","프리셋 적용 "],"DSP มีข้อผิดพลาด • ":["DSP error • ","DSP 错误 • ","DSPエラー • ","DSP 오류 • "],"ระบบจับเสียงผิดพลาด: ":["Audio capture error: ","音频捕获错误：","音声キャプチャエラー：","오디오 캡처 오류: "],"เริ่มจับเสียงไม่สำเร็จ: ":["Could not start capture: ","无法开始捕获：","キャプチャを開始できません：","캡처 시작 실패: "],"จับเสียงภายในไม่สำเร็จ: ":["Internal audio capture failed: ","内部音频捕获失败：","内部音声キャプチャに失敗：","내부 오디오 캡처 실패: "],"สถานะการเชื่อมต่อ: ":["Connection status: ","连接状态：","接続状態：","연결 상태: "]," • ประเภท: ":[" • Type: "," • 类型："," • 種類："," • 유형: "]," | แหล่งข้อมูลแบตเตอรี่: ":[" | Battery source: "," | 电池数据来源："," | バッテリー情報源："," | 배터리 정보 출처: "]," | แรงดันไฟฟ้า: ไม่มีข้อมูลจากอุปกรณ์":[" | Voltage: No device data"," | 电压：无设备数据"," | 電圧：デバイス情報なし"," | 전압: 장치 데이터 없음"]," | อุณหภูมิแบตเตอรี่: ไม่มีข้อมูลจากอุปกรณ์":[" | Battery temperature: No device data"," | 电池温度：无设备数据"," | バッテリー温度：デバイス情報なし"," | 배터리 온도: 장치 데이터 없음"]," | สถานะชาร์จ: ไม่มีข้อมูลจากอุปกรณ์":[" | Charging status: No device data"," | 充电状态：无设备数据"," | 充電状態：デバイス情報なし"," | 충전 상태: 장치 데이터 없음"]," | สุขภาพแบตเตอรี่: ไม่มีข้อมูลจากอุปกรณ์":[" | Battery health: No device data"," | 电池健康：无设备数据"," | バッテリー状態：デバイス情報なし"," | 배터리 상태: 장치 데이터 없음"],"ค่าที่ตั้งอยู่ • EQ เปิด":["Configured • EQ on","已设置 • EQ 开启","設定済み • EQオン","설정됨 • EQ 켜짐"],"ค่าที่ตั้งอยู่ • EQ ปิด":["Configured • EQ off","已设置 • EQ 关闭","設定済み • EQオフ","설정됨 • EQ 꺼짐"],"แชนเนลซ้ายและขวาใช้ค่า EQ ชุดเดียวกัน":["Left and right channels share the same EQ settings","左右声道使用相同的 EQ 设置","左右チャンネルは同じEQ設定を使用します","좌우 채널은 동일한 EQ 설정 사용"],"พรีเซ็ตปัจจุบัน: AUTO-EQ • สมดุลอัตโนมัติ":["Current preset: AUTO-EQ • Automatic balance","当前预设：AUTO-EQ • 自动平衡","現在のプリセット：AUTO-EQ • 自動バランス","현재 프리셋: AUTO-EQ • 자동 균형"],"ปรับ EQ 31 แบนด์แล้ว • เบสแน่น กลางชัด แหลมไม่บาดหู • ระบบเผื่อ Headroom ป้องกันเสียงแตก":["31-band EQ adjusted • Firm bass, clear mids, smooth highs • Headroom reserved to prevent clipping","31 段 EQ 已调整 • 低音紧实、中音清晰、高音柔和 • 保留余量以防削波","31バンドEQを調整 • 締まった低音、明瞭な中音、耳に刺さらない高音 • クリッピング防止のヘッドルームを確保","31밴드 EQ 조정 완료 • 단단한 저음, 선명한 중음, 부드러운 고음 • 클리핑 방지를 위해 헤드룸 확보"],"AUTO-EQ ปรับกราฟ EQ อัตโนมัติแล้ว":["AUTO-EQ adjusted the EQ curve automatically","AUTO-EQ 已自动调整 EQ 曲线","AUTO-EQがEQカーブを自動調整しました","AUTO-EQ가 EQ 곡선을 자동 조정했습니다"],"วิเคราะห์ครบแล้ว • กราฟปรับฐานเทียบจุดที่ดังสุดเป็น 0 dB":["Analysis complete • Curve normalized to the loudest point at 0 dB","分析完成 • 曲线已将最高点归一化为 0 dB","解析完了 • 最も大きいポイントを0 dBとしてカーブを正規化","분석 완료 • 가장 큰 지점을 0dB로 그래프 정규화"],"วิเคราะห์เสร็จแล้ว กำลังใช้ค่าชดเชย AUTO-EQ":["Analysis complete. Applying AUTO-EQ compensation.","分析完成，正在应用 AUTO-EQ 补偿。","解析完了。AUTO-EQ補正を適用中です。","분석 완료. AUTO-EQ 보정 적용 중입니다."],"เทียบระดับสูงสุดในรอบนี้: เบส ":["Peak levels this run: Bass ","本轮峰值：低音 ","今回のピークレベル：ベース ","이번 측정 최고 레벨: 저음 "]," dB • กลาง ":[" dB • Mid "," dB • 中音 "," dB • ミッド "," dB • 중음 "]," dB • แหลม ":[" dB • Treble "," dB • 高音 "," dB • トレブル "," dB • 고음 "]," dB (เป็นค่าคร่าว ๆ)":[" dB (approximate values)"," dB（近似值）"," dB（概算値）"," dB (대략적인 값)"],"กำลังวัด ":["Measuring ","正在测量 ","測定中 ","측정 중 "],"กำลังไล่ความถี่ 35 Hz–":["Sweeping 35 Hz–","正在扫描 35 Hz–","35 Hz～をスイープ中","35Hz~ 스윕 중"]," Hz • 10 วินาที":[" Hz • 10 seconds"," Hz • 10 秒"," Hz • 10秒"," Hz • 10초"]," 440 Hz • สัญญาณ ":[" 440 Hz • Signal "," 440 Hz • 信号 "," 440 Hz • 信号 "," 440Hz • 신호 "],"เลือก PEQ band ":["Select PEQ band ","选择 PEQ 频段 ","PEQバンドを選択 ","PEQ 밴드 선택 "],"พรีเซ็ตปัจจุบัน: กำหนดเอง":["Current preset: Custom","当前预设：自定义","現在のプリセット：カスタム","현재 프리셋: 사용자 지정"],"กลาง (0%)":["Center (0%)","居中（0%）","中央（0%）","중앙 (0%)"],"ซ้าย ":["Left ","左 ","左 ","왼쪽 "],"ขว ":["Right ","右 ","右 ","오른쪽 "],"เปิดใช้งาน":["Enabled","已启用","有効","활성화됨"],"ปิดใช้งาน":["Disabled","已禁用","無効","비활성화됨"],"เปิด":["On","开启","オン","켜짐"],"ปิด":["Off","关闭","オフ","꺼짐"],"เบสหนัก":["Heavy bass","重低音","重低音","강한 저음"],"เบสนุ่มลึก":["Soft deep bass","柔和深沉低音","柔らかく深い低音","부드럽고 깊은 저음"],"เสียงร้อง":["Vocals","人声","ボーカル","보컬"],"ร้องหวาน":["Sweet vocals","甜美人声","甘いボーカル","부드러운 보컬"],"สเปกตรัมเสียง":["Audio spectrum","音频频谱","オーディオスペクトラム","오디오 스펙트럼"]});
+  Object.assign(APP_I18N, {"T Equalizer Pro DSP • EQ ใช้กับเสียงทดสอบภายในแอป":["T Equalizer Pro DSP • EQ for in-app test audio","T Equalizer Pro DSP • 应用内测试音频均衡器","T Equalizer Pro DSP • アプリ内テスト音声用EQ","T Equalizer Pro DSP • 앱 내 테스트 오디오 EQ"],"ปิดใช้งาน EQ":["Disable EQ","禁用 EQ","EQを無効化","EQ 비활성화"],"NOW PLAYING • กำลังเล่น":["NOW PLAYING • Playing","正在播放 • 播放中","再生中 • NOW PLAYING","NOW PLAYING • 재생 중"],"รอข้อมูลเพลงจาก Android":["Waiting for music info from Android","等待 Android 音乐信息","Androidから曲情報を待機中","Android 음악 정보 대기 중"],"พร้อมใช้งาน":["Ready","就绪","準備完了","준비 완료"],"ยังไม่มีข้อมูลเพลง":["No music information yet","暂无音乐信息","曲情報はまだありません","아직 음악 정보가 없습니다"],"ศิลปิน: —":["Artist: —","艺术家：—","アーティスト：—","아티스트: —"],"อัลบั้ม: —":["Album: —","专辑：—","アルバム：—","앨범: —"],"แอป: —":["App: —","应用：—","アプリ：—","앱: —"],"แสดงข้อมูลเพลง":["Show music information","显示歌曲信息","曲情報を表示","음악 정보 표시"],"อนุญาตอ่านข้อมูลเพลง":["Allow music access","允许读取音乐信息","曲情報へのアクセスを許可","음악 정보 접근 허용"],"พรีเซ็ตปัจจุบัน: Flat":["Current preset: Flat","当前预设：Flat","現在のプリセット：Flat","현재 프리셋: Flat"],"AUTO-EQ • ปรับ EQ อัตโนมัติให้สมดุลที่สุด":["AUTO-EQ • Automatically balance the EQ","AUTO-EQ • 自动平衡均衡器","AUTO-EQ • EQを自動で最適化","AUTO-EQ • EQ 자동 균형 조정"],"ปรับกราฟ EQ 31 แบนด์อัตโนมัติ โดยไม่ต้องใช้ไมโครโฟน":["Automatically adjust the 31-band EQ without a microphone","无需麦克风即可自动调整 31 段 EQ","マイク不要で31バンドEQを自動調整","마이크 없이 31밴드 EQ 자동 조정"],"ปรับระดับเสียงแต่ละย่านได้โดยตรง":["Adjust each frequency band directly","直接调整各频段音量","各周波数帯域を直接調整","각 주파수 대역을 직접 조정"],"ปรับ Frequency แบบ Log, Q และ Gain แยก 10 แบนด์ พร้อมกราฟ RBJ":["Adjust logarithmic frequency, Q and gain for 10 bands with an RBJ graph","使用对数频率、Q 值和增益分别调整 10 个频段，并显示 RBJ 曲线","対数周波数、Q、ゲインを10バンド別に調整しRBJグラフを表示","로그 주파수, Q, 게인을 10개 밴드별로 조정하고 RBJ 그래프 표시"],"เปิดใช้งาน":["Enable","启用","有効にする","활성화"],"รีเซ็ตแบนด์นี้":["Reset this band","重置此频段","このバンドをリセット","이 밴드 초기화"],"ยังไม่ได้เริ่มจับเสียง":["Audio capture has not started","尚未开始音频捕获","音声キャプチャはまだ開始されていません","오디오 캡처가 아직 시작되지 않았습니다"],"กำลังตรวจสอบอุปกรณ์เสียง…":["Checking audio devices…","正在检查音频设备…","オーディオ機器を確認中…","오디오 장치 확인 중…"],"MIC LEVEL • ปรับเสียงไมโครโฟน":["MIC LEVEL • Microphone level","麦克风音量 • MIC LEVEL","MIC LEVEL • マイク音量","MIC LEVEL • 마이크 레벨"],"BLUETOOTH BATTERY • แบตเตอรี่อุปกรณ์":["BLUETOOTH BATTERY • Device battery","蓝牙电池 • 设备电量","BLUETOOTH BATTERY • デバイスのバッテリー","BLUETOOTH BATTERY • 장치 배터리"],"กำลังตรวจสอบอุปกรณ์ Bluetooth…":["Checking Bluetooth device…","正在检查蓝牙设备…","Bluetooth機器を確認中…","Bluetooth 장치 확인 중…"],"ตรวจแบตเตอรี่อีกครั้ง":["Check battery again","重新检查电量","バッテリーを再確認","배터리 다시 확인"],"ตัววัดระดับสัญญาณเสียงทดสอบ (Test Signal Meter)":["Test signal level meter","测试信号电平表","テスト信号レベルメーター","테스트 신호 레벨 미터"],"สถานะสัญญาณ: ปกติ (ไม่เกิน 0 dBFS)":["Signal status: Normal (at or below 0 dBFS)","信号状态：正常（不超过 0 dBFS）","信号状態：正常（0 dBFS以下）","신호 상태: 정상 (0 dBFS 이하)"],"เพิ่มเสียงหลัก 3 ย่าน":["3-band tone controls","三段音调控制","3バンドトーンコントロール","3밴드 톤 컨트롤"],"เบสแน่นและมีแรงปะทะ • จำกัดการเร่งเพื่อช่วยลดเสียงบวม":["Firm, punchy bass • Boost is limited to reduce boominess","紧实有力的低音 • 限制增强以减少浑浊","力強く締まった低音 • ブーミーさを抑えるためブーストを制限","단단하고 타격감 있는 저음 • 부밍을 줄이기 위해 부스트 제한"],"โหมดเบสแยก (Bass Character)":["Bass character mode","低音特性模式","ベースキャラクターモード","베이스 특성 모드"],"ปิดโหมดเบส":["Turn bass mode off","关闭低音模式","ベースモードをオフ","베이스 모드 끄기"],"เบสลึก":["Deep bass","深沉低音","ディープベース","깊은 저음"],"เบสนิ่ม":["Soft bass","柔和低音","ソフトベース","부드러운 저음"],"ซับนุ่มลึก (20–120 Hz)":["Soft deep sub (20–120 Hz)","柔和深沉超低音（20–120 Hz）","柔らかく深いサブベース（20～120 Hz）","부드럽고 깊은 서브베이스 (20~120 Hz)"],"ความเข้มของเบส":["Bass intensity","低音强度","ベースの強さ","베이스 강도"],"เน้นแรงปะทะและย่านต่ำลึก ประมาณ 20–100 Hz":["Emphasizes impact and deep lows around 20–100 Hz","突出冲击感和约 20–100 Hz 的深低音","約20～100 Hzの深い低音とアタック感を強調","약 20~100Hz의 깊은 저음과 타격감 강조"],"เน้นเบสกลมมนช่วง 60–160 Hz ลดเสียงทุ้มลึกที่ขุ่น":["Rounded bass around 60–160 Hz with less muddy sub-bass","突出 60–160 Hz 圆润低音，减少浑浊的超低音","60～160 Hzの丸みのある低音を強調し濁る超低音を抑制","60~160Hz의 둥근 저음을 강조하고 탁한 초저음을 줄임"],"เลือกโหมดเพื่อปรับคาแรกเตอร์เบสแยกจาก EQ หลัก":["Choose a mode to shape bass independently of the main EQ","选择模式以独立于主 EQ 调整低音特性","メインEQとは別にベース特性を調整するモードを選択","메인 EQ와 별도로 베이스 특성을 조정할 모드 선택"],"เน้นความชัดของเสียงร้องและเครื่องดนตรี โดยไม่ดันเสียงกลางเกินไป":["Enhances vocal and instrument clarity without overboosting the mids","增强人声和乐器清晰度，避免中频过度提升","中音域を過度に強調せずボーカルと楽器の明瞭さを向上","중음을 과도하게 올리지 않고 보컬과 악기의 선명도 향상"],"เพิ่มรายละเอียดปลายเสียงอย่างนุ่มนวล ลดโอกาสเสียงแหลมบาดหู":["Adds gentle high-end detail while reducing harshness","柔和地增加高频细节，降低刺耳感","耳障りを抑えながら高音の細部を自然に追加","거슬림을 줄이면서 고음 디테일을 부드럽게 추가"],"พรีแอมป์ มาสเตอร์ สมดุลเสียง และระดับเสียง":["Preamp, master, balance and volume","前级、主音量、声道平衡和音量","プリアンプ、マスター、バランス、音量","프리앰프, 마스터, 밸런스 및 음량"],"เพิ่มเสียง Master (Master Boost + Limiter)":["Master boost + limiter","主音量增强 + 限幅器","マスターブースト + リミッター","마스터 부스트 + 리미터"],"กลาง (0%)":["Center (0%)","居中（0%）","中央（0%）","중앙 (0%)"],"เพิ่มเลเยอร์เสียงต่ำ (Low-pass Blend)":["Add low-frequency layer (Low-pass Blend)","添加低频层（低通混合）","低音レイヤーを追加（ローパスブレンド）","저음 레이어 추가 (로우패스 블렌드)"],"ปรับเสียงต่ำของสัญญาณทดสอบภายในแอป ไม่ใช่เอาต์พุตซับแยก":["Adjusts low frequencies of the in-app test signal, not a separate subwoofer output","调整应用内测试信号的低频，而非独立低音炮输出","アプリ内テスト信号の低音を調整します。独立サブウーファー出力ではありません","별도 서브우퍼 출력이 아닌 앱 내 테스트 신호의 저음을 조정합니다."],"กดเพื่อแสดงสถานะ":["Tap to show status","点击显示状态","タップして状態を表示","눌러서 상태 보기"],"แสดงค่าที่ตั้งไว้ในแอป ไม่ใช่หลักฐานว่า EQ กำลังปรับเสียงจากแอปอื่น":["Shows settings in this app; it does not confirm EQ processing of audio from other apps","显示此应用中的设置，不代表正在处理其他应用的音频","このアプリ内の設定を表示します。他アプリの音声にEQが適用されている証拠ではありません","이 앱의 설정을 표시하며 다른 앱의 오디오에 EQ가 적용된다는 의미는 아닙니다."],"ทดสอบสัญญาณ &amp; วัดคลิปปิงในตัว:":["Signal test & built-in clipping meter:","信号测试和内置削波计：","信号テストと内蔵クリッピングメーター：","신호 테스트 및 내장 클리핑 미터:"],"อัปเดตสถานะแอปที่เล่น":["Refresh playing app status","刷新正在播放的应用状态","再生中アプリの状態を更新","재생 중인 앱 상태 새로고침"],"เครื่องมือวิเคราะห์เสียงจากไมโครโฟนมือถือ":["Phone microphone audio analyzer","手机麦克风音频分析工具","スマートフォンのマイク音声アナライザー","휴대폰 마이크 오디오 분석기"],"ปิดไมโครโฟนวิเคราะห์อยู่":["Analysis microphone is off","分析麦克风已关闭","解析用マイクはオフです","분석 마이크가 꺼져 있습니다"],"สร้างเสียงทดสอบส่งออกไปยังอุปกรณ์ที่เชื่อมต่อ":["Generate test tones for the connected output device","为已连接的输出设备生成测试音","接続された出力機器にテスト音を生成","연결된 출력 장치로 테스트 톤 생성"],"พร้อมทดสอบ • แนะนำเริ่มระดับเสียงต่ำ":["Ready to test • Start at a low volume","准备测试 • 建议从低音量开始","テスト準備完了 • 小さい音量から開始してください","테스트 준비 완료 • 낮은 음량부터 시작하세요"],"วัดจากเสียงที่ไมโครโฟนรับได้":["Measure sound received by the microphone","测量麦克风接收到的声音","マイクが受信した音を測定","마이크에 입력된 소리 측정"],"พร้อมวิเคราะห์ • ลดเสียงก่อนเริ่ม":["Ready to analyze • Lower volume first","准备分析 • 开始前请降低音量","解析準備完了 • 開始前に音量を下げてください","분석 준비 완료 • 시작 전 음량을 낮추세요"],"ยังไม่มีผลการวิเคราะห์":["No analysis results yet","暂无分析结果","解析結果はまだありません","아직 분석 결과가 없습니다"],"2. THD Analyzer • ประเมินความเพี้ยน":["2. THD Analyzer • Distortion estimate","2. THD 分析器 • 失真估算","2. THDアナライザー • 歪み推定","2. THD 분석기 • 왜곡 추정"],"พร้อมวัด • ลดเสียงก่อนเริ่ม":["Ready to measure • Lower volume first","准备测量 • 开始前请降低音量","測定準備完了 • 開始前に音量を下げてください","측정 준비 완료 • 시작 전 음량을 낮추세요"],"ธีม: ":["Theme: ","主题：","テーマ：","테마: "],"รูปแบบสลับสีอัตโนมัติ (4 แบบ)":["Automatic color modes (4 styles)","自动切换颜色模式（4种）","自動カラーモード（4種類）","자동 색상 모드 (4가지)"],"เลือกแบบสลับสีได้ หรือเลือกสีคงที่จากชุด 12 สีด้านล่าง":["Choose an automatic color mode or select one of the 12 fixed colors below","选择自动切换模式，或从下方 12 种颜色中选择固定颜色","自動切替モード、または下の12色から固定色を選択","자동 색상 모드를 선택하거나 아래 12가지 색상 중 고정 색상 선택"],"เลือกสีไฟกระพริบ (12 สี)":["Choose flash color (12 colors)","选择闪光颜色（12种）","フラッシュカラーを選択（12色）","플래시 색상 선택 (12가지)"],"กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง":["Start internal audio capture to make the lights react to music","开始内部音频捕获，让灯光随音乐变化","内部音声キャプチャを開始してライトを音楽に連動させます","내부 오디오 캡처를 시작해 조명이 음악에 반응하도록 합니다"],"ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ":["Adjust speed and flash timing • 0% flash intensity disables flashing","可调整速度和闪烁节奏 • 闪烁强度为 0% 时关闭闪烁","速度と点滅タイミングを調整できます • 点滅強度0%で点滅をオフ","속도와 점멸 타이밍 조절 가능 • 점멸 강도 0%는 점멸 끄기"],"สเปกตรัมเสียง":["Audio spectrum","音频频谱","オーディオスペクトラム","오디오 스펙트럼"]});
+  Object.assign(APP_I18N, {"ลากจุดบนกราฟเพื่อปรับ Frequency และ Gain ได้โดยตรง • Android Global DSP จะสุ่มเส้นโค้ง RBJ ลง EQ 31 จุดของเครื่อง":["Drag graph points to adjust frequency and gain • Android Global DSP maps the RBJ curve to the device frequency grid, with a 31-point fallback","拖动图表上的点可直接调整频率和增益 • Android Global DSP 将 RBJ 曲线映射到设备频率网格，必要时回退到 31 个点","グラフ上の点をドラッグして周波数とゲインを調整 • Android Global DSPはRBJカーブを端末の周波数グリッドに反映し、必要時は31ポイントにフォールバック","그래프 점을 드래그해 주파수와 게인을 조정 • Android Global DSP가 RBJ 곡선을 기기 주파수 그리드에 적용하며 필요 시 31포인트로 대체"],"วิเคราะห์เสียงดิจิทัลจากแอปที่อนุญาตให้แชร์เสียงภายในเครื่อง":["Analyze digital audio from apps that allow internal audio sharing","分析允许内部音频共享的应用中的数字音频","内部音声共有を許可したアプリのデジタル音声を解析","내부 오디오 공유를 허용한 앱의 디지털 오디오 분석"],"โหมดไฟ EQ":["EQ lighting mode","EQ 灯光模式","EQライトモード","EQ 조명 모드"],"กดเริ่มจับเสียงเพื่ออนุญาตสิทธิ์เสียงครั้งแรก • อ่านสเปกตรัมจาก Output Mix โดยไม่เลือกแอปและไม่แชร์หน้าจอ":["Tap Start audio capture to grant audio permission the first time • Reads the Output Mix spectrum without selecting an app or sharing the screen","首次使用请点击开始音频捕获并授予权限 • 直接读取输出混音频谱，无需选择应用或共享屏幕","初回は音声キャプチャを開始して権限を許可してください • アプリ選択や画面共有なしでOutput Mixのスペクトラムを読み取ります","처음에는 오디오 캡처 시작을 눌러 권한을 허용하세요 • 앱 선택이나 화면 공유 없이 Output Mix 스펙트럼을 읽습니다"],"จะแสดงเปอร์เซ็นต์เมื่ออุปกรณ์รองรับและอนุญาตให้อ่านข้อมูล":["Percentage appears when the device supports reporting and grants access","设备支持并允许读取时才会显示百分比","機器が対応し読み取りを許可した場合にパーセンテージを表示","장치가 지원하고 읽기를 허용하면 백분율 표시"],"สถานะการเชื่อมต่อ: กำลังตรวจสอบ":["Connection status: Checking","连接状态：正在检查","接続状態：確認中","연결 상태: 확인 중"],"แหล่งข้อมูลแบตเตอรี่: กำลังตรวจสอบ":["Battery source: Checking","电池数据来源：正在检查","バッテリー情報源：確認中","배터리 정보 출처: 확인 중"],"แรงดันไฟฟ้า / อุณหภูมิ / สุขภาพแบตเตอรี่: รอข้อมูลจากอุปกรณ์":["Voltage / temperature / battery health: Waiting for device data","电压 / 温度 / 电池健康：等待设备数据","電圧 / 温度 / バッテリー状態：デバイス情報を待機中","전압 / 온도 / 배터리 상태: 장치 데이터 대기 중"],"ตัวอย่างใกล้เต็มสเกล (%)":["Near-full-scale sample (%)","接近满量程的采样值（%）","フルスケールに近いサンプル（%）","풀 스케일 근접 샘플 (%)"],"Peak สูงสุด":["Maximum peak","最大峰值","最大ピーク","최대 피크"],"มิเตอร์นี้วัดได้เฉพาะเสียงทดสอบที่สร้างภายในหน้าแอป ไม่สามารถอ่านเสียงจาก YouTube, Spotify หรือแอปอื่นได้":["This meter measures only test audio generated in this app. It cannot read audio from YouTube, Spotify or other apps.","此电平表仅测量本应用生成的测试音频，无法读取 YouTube、Spotify 或其他应用的声音。","このメーターはアプリ内で生成したテスト音声のみ測定します。YouTube、Spotifyなど他アプリの音声は読み取れません。","이 미터는 앱 내에서 생성된 테스트 오디오만 측정합니다. YouTube, Spotify 등 다른 앱의 오디오는 읽을 수 없습니다."],"เปิดไมโครโฟนแล้ววางมือถือห่างลำโพงประมาณ 30–50 ซม. ค่าที่แสดงเป็น dBFS จากไมค์ ไม่ใช่ dB SPL มาตรฐาน และขึ้นกับไมค์/ระยะ/ห้อง":["Enable the microphone and place the phone 30–50 cm from the speaker. Values are microphone dBFS, not calibrated dB SPL, and depend on the mic, distance and room.","开启麦克风并将手机放在距离扬声器约 30–50 厘米处。显示值为麦克风 dBFS，并非标准校准 dB SPL，且受麦克风、距离和房间影响。","マイクをオンにし、スピーカーから約30～50 cm離してスマートフォンを置いてください。表示値はマイクのdBFSで、標準校正されたdB SPLではなく、マイク・距離・部屋に依存します。","마이크를 켜고 스피커에서 약 30~50cm 떨어진 곳에 휴대폰을 놓으세요. 표시값은 마이크 dBFS이며 표준 보정 dB SPL이 아니고 마이크, 거리, 공간에 따라 달라집니다."],"ลดระดับเสียงก่อนเริ่มทุกครั้ง • Sweep ใช้เสียงไซน์ไล่ 35 Hz–16 kHz • การทดสอบซ้าย/ขวาเป็นการฟังยืนยัน ไม่ใช่การวัดแยกช่องด้วยไมค์โมโน":["Lower the volume before every test • Sweep uses a 35 Hz–16 kHz sine sweep • Left/right tests are listening checks, not separate-channel measurements with a mono mic","每次测试前请降低音量 • 扫频使用 35 Hz–16 kHz 正弦波 • 左右声道测试用于听觉确认，并非使用单声道麦克风分别测量","毎回テスト前に音量を下げてください • Sweepは35 Hz～16 kHzのサイン波を使用 • 左右テストは聴感確認であり、モノラルマイクによる個別測定ではありません","매 테스트 전 음량을 낮추세요 • Sweep는 35Hz~16kHz 사인파 사용 • 좌/우 테스트는 청취 확인이며 모노 마이크로 채널을 따로 측정하지 않습니다"],"ใช้กับลำโพงภายนอกหรือหูฟังที่เปิดเสียงทดสอบ • ค่าที่ได้เป็นการประเมินสัมพัทธ์ ขึ้นกับไมค์ ระยะ และสภาพห้อง ไม่ใช่ผลแล็บที่สอบเทียบแล้ว":["Use with an external speaker or headphones playing the test tone • Results are relative estimates affected by the mic, distance and room, not calibrated lab measurements","请配合播放测试音的外接扬声器或耳机使用 • 结果为相对估算，受麦克风、距离和房间影响，并非经校准的实验室测量","テスト音を再生する外部スピーカーまたはヘッドホンで使用してください • 結果は相対的な推定値で、マイク・距離・部屋に左右され、校正済みの実験室測定値ではありません","테스트 톤을 재생하는 외부 스피커 또는 헤드폰과 함께 사용하세요 • 결과는 마이크, 거리, 공간에 영향을 받는 상대 추정치이며 보정된 실험실 측정값이 아닙니다"],"ไล่เสียงทีละความถี่และอ่านระดับที่ไมค์รับได้ เพื่อดูย่านที่เด่นหรืออ่อน":["Sweep each frequency and read the microphone level to identify strong or weak bands","逐个扫描频率并读取麦克风电平，以识别突出的或较弱的频段","周波数ごとに音をスイープし、マイクレベルを読み取って強い帯域と弱い帯域を確認","주파수를 하나씩 스윕하고 마이크 레벨을 읽어 강하거나 약한 대역 확인"],"เล่นโทน 1 kHz แล้ววิเคราะห์ฮาร์มอนิกอันดับ 2–5 ที่ไมค์รับได้":["Play a 1 kHz tone and analyze the 2nd–5th harmonics received by the microphone","播放 1 kHz 音调并分析麦克风接收到的第 2–5 次谐波","1 kHzトーンを再生し、マイクが受信した第2～5次高調波を解析","1kHz 톤을 재생하고 마이크에 입력된 2~5차 고조파 분석"],"ผลเป็นค่าประเมินจากไมค์ ไม่ใช่ค่า THD มาตรฐานของอุปกรณ์":["Microphone-based estimate, not the device's standardized THD value","基于麦克风的估算值，并非设备的标准 THD 值","マイクによる推定値であり、機器の標準THD値ではありません","마이크 기반 추정값이며 장치의 표준 THD 값이 아닙니다"],"Rainbow Flow • ไฟวิ่งไล่สี":["Rainbow Flow • Color-flow lights","Rainbow Flow • 彩虹流光","Rainbow Flow • レインボーフロー","Rainbow Flow • 레인보우 플로우"],"Bass Pulse • ไฟเต้นตามเบส":["Bass Pulse • Bass-reactive lights","Bass Pulse • 低音律动灯光","Bass Pulse • ベース連動ライト","Bass Pulse • 베이스 반응 조명"],"Edge Equalizer • ไฟแถบเสียง":["Edge Equalizer • Edge spectrum lights","Edge Equalizer • 边缘频谱灯","Edge Equalizer • エッジスペクトラムライト","Edge Equalizer • 엣지 스펙트럼 조명"],"Neon Comet • แสงดาววิ่ง":["Neon Comet • Moving comet light","Neon Comet • 流星灯光","Neon Comet • 流れる彗星ライト","Neon Comet • 움직이는 혜성 조명"],"Neon Strobe • แฟลชขอบไฟ":["Neon Strobe • Edge flash","Neon Strobe • 边缘闪光","Neon Strobe • エッジフラッシュ","Neon Strobe • 엣지 플래시"],"Turbo Chase • ไฟวิ่งเป็นชุด":["Turbo Chase • Sequential lights","Turbo Chase • 连续追逐灯","Turbo Chase • 連続チェイスライト","Turbo Chase • 연속 추적 조명"],"Star Spark • ประกายดาว":["Star Spark • Star sparkles","Star Spark • 星光闪烁","Star Spark • 星のきらめき","Star Spark • 별빛 반짝임"],"ปิดไฟ":["Lights off","关闭灯光","ライトをオフ","조명 끄기"],"จับเสียงภายใน":["Capture internal audio","捕获内部音频","内部音声をキャプチャ","내부 오디오 캡처"],"หยุดจับเสียง":["Stop capture","停止捕获","キャプチャを停止","캡처 중지"],"ขนาด / ความหนาของไฟ":["Light size / thickness","灯光大小 / 粗细","ライトのサイズ / 太さ","조명 크기 / 두께"],"ความเร็วไฟวิ่ง":["Light speed","灯光速度","ライト速度","조명 속도"],"ความแรงไฟกระพริบ":["Flash intensity","闪光强度","フラッシュ強度","플래시 강도"],"ความถี่การกระพริบ":["Flash frequency","闪烁频率","点滅周波数","깜박임 주파수"],"เลือกแบบสลับสีได้ หรือเลือกสีคงที่จากชุด 12 สีด้านล่าง":["Choose an automatic color mode or one of the 12 fixed colors below","选择自动切换模式，或从下方 12 种颜色中选择固定颜色","自動切替モード、または下の12色から固定色を選択","자동 색상 모드 또는 아래 12가지 고정 색상 중 선택"],"รูปแบบสลับสีอัตโนมัติ (4 แบบ)":["Automatic color modes (4 styles)","自动切换颜色模式（4种）","自動カラーモード（4種類）","자동 색상 모드 (4가지)"],"กดจับเสียงภายในเพื่อให้ไฟตอบสนองตามจังหวะเพลง":["Start internal audio capture to make the lights react to music","开始内部音频捕获，让灯光随音乐变化","内部音声キャプチャを開始してライトを音楽に連動させます","내부 오디오 캡처를 시작해 조명이 음악에 반응하도록 합니다"],"ปรับความเร็วและจังหวะกระพริบได้เอง • ค่ากระพริบ 0% คือปิดไฟกระพริบ":["Adjust speed and flash timing • 0% flash intensity disables flashing","可调整速度和闪烁节奏 • 闪烁强度为 0% 时关闭闪烁","速度と点滅タイミングを調整できます • 点滅強度0%で点滅をオフ","속도와 점멸 타이밍 조절 가능 • 점멸 강도 0%는 점멸 끄기"]});
+  Object.assign(APP_I18N, {"ศิลปิน: ":["Artist: ","艺术家：","アーティスト：","아티스트: "],"อัลบั้ม: ":["Album: ","专辑：","アルバム：","앨범: "],"แอป: ":["App: ","应用：","アプリ：","앱: "],"พรีเซ็ตปัจจุบัน: ":["Current preset: ","当前预设：","現在のプリセット：","현재 프리셋: "],"ใช้พรีเซ็ต ":["Applied preset ","已应用预设 ","プリセットを適用：","프리셋 적용 "],"DSP มีข้อผิดพลาด • ":["DSP error • ","DSP 错误 • ","DSPエラー • ","DSP 오류 • "],"ระบบจับเสียงผิดพลาด: ":["Audio capture error: ","音频捕获错误：","音声キャプチャエラー：","오디오 캡처 오류: "],"เริ่มจับเสียงไม่สำเร็จ: ":["Could not start capture: ","无法开始捕获：","キャプチャを開始できません：","캡처 시작 실패: "],"จับเสียงภายในไม่สำเร็จ: ":["Internal audio capture failed: ","内部音频捕获失败：","内部音声キャプチャに失敗：","내부 오디오 캡처 실패: "],"สถานะการเชื่อมต่อ: ":["Connection status: ","连接状态：","接続状態：","연결 상태: "]," • ประเภท: ":[" • Type: "," • 类型："," • 種類："," • 유형: "]," | แหล่งข้อมูลแบตเตอรี่: ":[" | Battery source: "," | 电池数据来源："," | バッテリー情報源："," | 배터리 정보 출처: "]," | แรงดันไฟฟ้า: ไม่มีข้อมูลจากอุปกรณ์":[" | Voltage: No device data"," | 电压：无设备数据"," | 電圧：デバイス情報なし"," | 전압: 장치 데이터 없음"]," | อุณหภูมิแบตเตอรี่: ไม่มีข้อมูลจากอุปกรณ์":[" | Battery temperature: No device data"," | 电池温度：无设备数据"," | バッテリー温度：デバイス情報なし"," | 배터리 온도: 장치 데이터 없음"]," | สถานะชาร์จ: ไม่มีข้อมูลจากอุปกรณ์":[" | Charging status: No device data"," | 充电状态：无设备数据"," | 充電状態：デバイス情報なし"," | 충전 상태: 장치 데이터 없음"]," | สุขภาพแบตเตอรี่: ไม่มีข้อมูลจากอุปกรณ์":[" | Battery health: No device data"," | 电池健康：无设备数据"," | バッテリー状態：デバイス情報なし"," | 배터리 상태: 장치 데이터 없음"],"ค่าที่ตั้งอยู่ • EQ เปิด":["Configured • EQ on","已设置 • EQ 开启","設定済み • EQオン","설정됨 • EQ 켜짐"],"ค่าที่ตั้งอยู่ • EQ ปิด":["Configured • EQ off","已设置 • EQ 关闭","設定済み • EQオフ","설정됨 • EQ 꺼짐"],"แชนเนลซ้ายและขวาใช้ค่า EQ ชุดเดียวกัน":["Left and right channels share the same EQ settings","左右声道使用相同的 EQ 设置","左右チャンネルは同じEQ設定を使用します","좌우 채널은 동일한 EQ 설정 사용"],"พรีเซ็ตปัจจุบัน: AUTO-EQ • สมดุลอัตโนมัติ":["Current preset: AUTO-EQ • Automatic balance","当前预设：AUTO-EQ • 自动平衡","現在のプリセット：AUTO-EQ • 自動バランス","현재 프리셋: AUTO-EQ • 자동 균형"],"ปรับ EQ 31 แบนด์แล้ว • เบสแน่น กลางชัด แหลมไม่บาดหู • ระบบเผื่อ Headroom ป้องกันเสียงแตก":["31-band EQ adjusted • Firm bass, clear mids, smooth highs • Headroom reserved to prevent clipping","31 段 EQ 已调整 • 低音紧实、中音清晰、高音柔和 • 保留余量以防削波","31バンドEQを調整 • 締まった低音、明瞭な中音、耳に刺さらない高音 • クリッピング防止のヘッドルームを確保","31밴드 EQ 조정 완료 • 단단한 저음, 선명한 중음, 부드러운 고음 • 클리핑 방지를 위해 헤드룸 확보"],"AUTO-EQ ปรับกราฟ EQ อัตโนมัติแล้ว":["AUTO-EQ adjusted the EQ curve automatically","AUTO-EQ 已自动调整 EQ 曲线","AUTO-EQがEQカーブを自動調整しました","AUTO-EQ가 EQ 곡선을 자동 조정했습니다"],"วิเคราะห์ครบแล้ว • กราฟปรับฐานเทียบจุดที่ดังสุดเป็น 0 dB":["Analysis complete • Curve normalized to the loudest point at 0 dB","分析完成 • 曲线已将最高点归一化为 0 dB","解析完了 • 最も大きいポイントを0 dBとしてカーブを正規化","분석 완료 • 가장 큰 지점을 0dB로 그래프 정규화"],"วิเคราะห์เสร็จแล้ว กำลังใช้ค่าชดเชย AUTO-EQ":["Analysis complete. Applying AUTO-EQ compensation.","分析完成，正在应用 AUTO-EQ 补偿。","解析完了。AUTO-EQ補正を適用中です。","분석 완료. AUTO-EQ 보정 적용 중입니다."],"เทียบระดับสูงสุดในรอบนี้: เบส ":["Peak levels this run: Bass ","本轮峰值：低音 ","今回のピークレベル：ベース ","이번 측정 최고 레벨: 저음 "]," dB • กลาง ":[" dB • Mid "," dB • 中音 "," dB • ミッド "," dB • 중음 "]," dB • แหลม ":[" dB • Treble "," dB • 高音 "," dB • トレブル "," dB • 고음 "]," dB (เป็นค่าคร่าว ๆ)":[" dB (approximate values)"," dB（近似值）"," dB（概算値）"," dB (대략적인 값)"],"กำลังวัด ":["Measuring ","正在测量 ","測定中 ","측정 중 "],"กำลังไล่ความถี่ 35 Hz–":["Sweeping 35 Hz–","正在扫描 35 Hz–","35 Hz～をスイープ中","35Hz~ 스윕 중"]," Hz • 10 วินาที":[" Hz • 10 seconds"," Hz • 10 秒"," Hz • 10秒"," Hz • 10초"]," 440 Hz • สัญญาณ ":[" 440 Hz • Signal "," 440 Hz • 信号 "," 440 Hz • 信号 "," 440Hz • 신호 "],"เลือก PEQ band ":["Select PEQ band ","选择 PEQ 频段 ","PEQバンドを選択 ","PEQ 밴드 선택 "],"พรีเซ็ตปัจจุบัน: กำหนดเอง":["Current preset: Custom","当前预设：自定义","現在のプリセット：カスタム","현재 프리셋: 사용자 지정"],"กลาง (0%)":["Center (0%)","居中（0%）","中央（0%）","중앙 (0%)"],"ซ้าย ":["Left ","左 ","左 ","왼쪽 "],"ขวา ":["Right ","右 ","右 ","오른쪽 "],"เปิดใช้งาน":["Enabled","已启用","有効","활성화됨"],"ปิดใช้งาน":["Disabled","已禁用","無効","비활성화됨"],"เปิด":["On","开启","オン","켜짐"],"ปิด":["Off","关闭","オフ","꺼짐"],"เบสหนัก":["Heavy bass","重低音","重低音","강한 저음"],"เบสนุ่มลึก":["Soft deep bass","柔和深沉低音","柔らかく深い低音","부드럽고 깊은 저음"],"เสียงร้อง":["Vocals","人声","ボーカル","보컬"],"ร้องหวาน":["Sweet vocals","甜美人声","甘いボーカル","부드러운 보컬"],"สเปกตรัมเสียง":["Audio spectrum","音频频谱","オーディオスペクトラム","오디오 스펙트럼"]});
   Object.assign(APP_I18N, {"31 แบนด์":["31 bands","31 个频段","31バンド","31밴드"],"15 แบนด์":["15 bands","15 个频段","15バンド","15밴드"],"10 แบนด์":["10 bands","10 个频段","10バンド","10밴드"],"ปรับความดังเสียงไมค์ที่ส่งผ่านแอปนี้เท่านั้น แนะนำให้ใช้หูฟังเพื่อป้องกันเสียงหวีด":["Adjusts only microphone audio routed through this app. Headphones are recommended to prevent feedback.","仅调整通过此应用传输的麦克风音量。建议使用耳机以避免啸叫。","このアプリ経由のマイク音量のみを調整します。ハウリング防止のためヘッドホンを推奨します。","이 앱을 통해 전달되는 마이크 음량만 조절합니다. 하울링 방지를 위해 헤드폰 사용을 권장합니다."],"ระดับเสียงของอุปกรณ์ (Device Volume)":["Device volume","设备音量","デバイス音量","장치 음량"],"ภาษาแอป":["App language","应用语言","アプリの言語","앱 언어"],"เลือกภาษาที่ต้องการใช้ในทุกหน้าของแอป":["Choose the language used throughout the app","选择整个应用使用的语言","アプリ全体で使用する言語を選択","앱 전체에서 사용할 언어 선택"],"ไทย":["Thai","泰语","タイ語","태국어"],"ธีม: Thanadon Flame":["Theme: Thanadon Flame","主题：Thanadon Flame","テーマ：Thanadon Flame","테마: Thanadon Flame"],"ซ่อนสถานะ":["Hide status","隐藏状态","状態を隠す","상태 숨기기"],"กำลังแสดงค่าปัจจุบัน":["Showing current values","正在显示当前值","現在値を表示中","현재 값 표시 중"],"แสดงสีธีม":["Show themes","显示主题","テーマを表示","테마 표시"],"ซ่อนสีธีม":["Hide themes","隐藏主题","テーマを非表示","테마 숨기기"]});
   Object.assign(APP_I18N, {"ซับนุ่มลึก":["Soft deep sub","柔和深沉超低音","柔らかく深いサブ","부드럽고 깊은 서브"],"ปิดไฟวิ่งแล้ว":["Lighting effects stopped","灯光效果已关闭","ライト効果を停止しました","조명 효과 중지됨"],"ไฟกำลังตอบสนองตามจังหวะเพลง":["Lights are reacting to the music","灯光正在随音乐响应","ライトが音楽に反応中","조명이 음악에 반응 중"],"เปิดจับเสียงภายในเพื่อให้ไฟวิ่งตามจังหวะเพลง":["Start internal audio capture to sync lights with music","开始内部音频捕获以使灯光跟随音乐","内部音声キャプチャを開始してライトを音楽に同期","내부 오디오 캡처를 시작해 조명을 음악에 동기화"],"กำหนดเอง":["Custom","自定义","カスタム","사용자 지정"],"พรีเซ็ต":["Preset","预设","プリセット","프리셋"],"แบนด์":["Band","频段","バンド","밴드"]," ย่าน":[" bands"," 个频段","バンド","개 밴드"],"ค่าที่เปลี่ยน":["Changed values","已更改数值","変更された値","변경된 값"],"โหมดเบส":["Bass mode","低音模式","ベースモード","베이스 모드"],"ความเข้มเบส":["Bass intensity","低音强度","ベースの強さ","베이스 강도"],"Master รวม":["Master total","主音量总计","マスター合計","마스터 합계"]," แล้ว":[" applied"," 已应用"," を適用しました"," 적용됨"],"DSP พร้อมทำงาน":["DSP ready","DSP 已就绪","DSP準備完了","DSP 준비 완료"],"ไม่ทราบสาเหตุ":["Unknown reason","未知原因","不明な理由","알 수 없는 이유"],"เปิดใช้งาน EQ":["Enable EQ","启用 EQ","EQを有効化","EQ 활성화"],"In-app EQ • ทดสอบในแอป":["In-app EQ • In-app testing","应用内 EQ • 应用内测试","アプリ内EQ • アプリ内テスト","앱 내 EQ • 앱 내 테스트"],"เบราว์เซอร์ไม่รองรับ Web Audio":["Browser does not support Web Audio","浏览器不支持 Web Audio","ブラウザーはWeb Audioに対応していません","브라우저가 Web Audio를 지원하지 않습니다"],"สถานะสัญญาณ: ระดับสูง อาจเกิดคลิปปิง":["Signal status: High level, clipping may occur","信号状态：电平过高，可能发生削波","信号状態：レベルが高く、クリッピングの可能性があります","신호 상태: 레벨이 높아 클리핑이 발생할 수 있습니다"],"หยุดเสียงทดสอบแล้ว":["Test tone stopped","测试音已停止","テスト音を停止しました","테스트 톤 중지됨"],"กำลังเล่นเสียงทดสอบ 60 Hz":["Playing 60 Hz test tone","正在播放 60 Hz 测试音","60 Hzテスト音を再生中","60Hz 테스트 톤 재생 중"],"เริ่มเสียงทดสอบไม่สำเร็จ":["Could not start test tone","无法启动测试音","テスト音を開始できませんでした","테스트 톤 시작 실패"],"แสดงคลื่นเสียง":["Show spectrum","显示频谱","スペクトラムを表示","스펙트럼 표시"],"ไม่พบระบบอ่านคลื่นเสียงใน APK":["Audio spectrum reader not found in APK","APK 中未找到音频频谱读取模块","APKにスペクトラム読み取り機能がありません","APK에서 오디오 스펙트럼 리더를 찾을 수 없습니다"],"ระบบจับเสียงทำงาน • ยังไม่ได้รับเสียงจากแอปต้นทาง":["Capture is active • No audio received from the source app yet","捕获已启动 • 尚未收到源应用的音频","キャプチャ中 • ソースアプリから音声を受信していません","캡처 활성화 • 원본 앱에서 오디오가 아직 수신되지 않음"],"ระบบจับเสียงหยุดทำงาน":["Audio capture stopped","音频捕获已停止","音声キャプチャを停止しました","오디오 캡처 중지됨"],"กำลังเล่นเพลง • พบสัญญาณเสียง":["Music playing • Audio signal detected","正在播放音乐 • 检测到音频信号","音楽再生中 • 音声信号を検出","음악 재생 중 • 오디오 신호 감지"],"กำลังจับเสียง • รอเพลงเล่น":["Capturing audio • Waiting for music","正在捕获音频 • 等待音乐播放","音声キャプチャ中 • 音楽を待機","오디오 캡처 중 • 음악 대기 중"],"กำลังเริ่มระบบจับเสียง...":["Starting audio capture...","正在启动音频捕获...","音声キャプチャを開始中...","오디오 캡처 시작 중..."],"ระบบจับเสียงหยุดทำงาน • ลองเริ่มใหม่":["Audio capture stopped • Try starting again","音频捕获已停止 • 请尝试重新启动","音声キャプチャが停止しました • 再度開始してください","오디오 캡처 중지됨 • 다시 시작해 보세요"],"อ่านสัญญาณเสียงไม่ได้":["Unable to read audio signal","无法读取音频信号","音声信号を読み取れません","오디오 신호를 읽을 수 없습니다"],"กำลังตรวจสอบระบบจับเสียงภายใน...":["Checking internal audio capture...","正在检查内部音频捕获...","内部音声キャプチャを確認中...","내부 오디오 캡처 확인 중..."],"ไม่พบระบบจับเสียงภายในใน APK นี้":["Internal audio capture is not available in this APK","此 APK 中没有内部音频捕获功能","このAPKでは内部音声キャプチャを利用できません","이 APK에서는 내부 오디오 캡처를 사용할 수 없습니다"],"ไม่พบ Native Internal Audio Capture":["Native internal audio capture not found","未找到原生内部音频捕获","ネイティブ内部音声キャプチャが見つかりません","네이티브 내부 오디오 캡처를 찾을 수 없습니다"],"กรุณายืนยันคำขอจับเสียงจาก Android...":["Please confirm the audio capture request from Android...","请在 Android 中确认音频捕获请求...","Androidの音声キャプチャ要求を確認してください...","Android 오디오 캡처 요청을 확인하세요..."],"อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง":["Audio capture allowed • Waiting for audio signal","已允许音频捕获 • 正在等待音频信号","音声キャプチャを許可しました • 音声信号を待機中","오디오 캡처 허용됨 • 오디오 신호 대기 중"],"กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง":["Waiting for music signal to drive the lights","正在等待音乐信号以驱动灯光","ライトを動かす音楽信号を待機中","조명을 구동할 음악 신호 대기 중"],"Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ":["Android asks for permission before capture • The source app must allow audio capture • This app reads audio only and does not record the screen","Android 会在捕获前请求权限 • 源应用也必须允许音频捕获 • 此应用仅读取音频，不录制屏幕","キャプチャ前にAndroidが許可を求めます • ソースアプリ側も音声キャプチャを許可する必要があります • このアプリは音声のみを読み取り画面を録画しません","캡처 전에 Android가 권한을 요청합니다 • 원본 앱도 오디오 캡처를 허용해야 합니다 • 이 앱은 오디오만 읽고 화면을 녹화하지 않습니다"],"หยุดจับเสียงภายในแล้ว":["Internal audio capture stopped","内部音频捕获已停止","内部音声キャプチャを停止しました","내부 오디오 캡처 중지됨"],"รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง":["Waiting for music • Lights react when an audio signal is detected","等待音乐播放 • 检测到音频信号时灯光会响应","音楽を待機中 • 音声信号を検出するとライトが反応します","음악 대기 중 • 오디오 신호가 감지되면 조명이 반응합니다"],"ปิดการแสดงข้อมูลเพลงแล้ว":["Music information display turned off","已关闭歌曲信息显示","曲情報の表示をオフにしました","음악 정보 표시를 껐습니다"],"ฟังก์ชันนี้ใช้งานผ่าน APK Android":["This feature is available in the Android APK","此功能仅在 Android APK 中可用","この機能はAndroid APKで利用できます","이 기능은 Android APK에서 사용할 수 있습니다"],"ต้องอนุญาตก่อนใช้งาน":["Permission required before use","使用前需要授权","使用前に許可が必要です","사용 전에 권한이 필요합니다"],"เปิดสิทธิ์การเข้าถึงการแจ้งเตือนของ No12":["Open No12 notification access settings","打开 No12 通知访问权限设置","No12の通知アクセス設定を開く","No12 알림 접근 설정 열기"],"รออนุญาต":["Waiting for permission","等待授权","許可待ち","권한 대기 중"],"กำลังเล่นสื่อ":["Media playing","正在播放媒体","メディア再生中","미디어 재생 중"],"ไม่มีข้อมูล":["No information","无信息","情報なし","정보 없음"],"ไม่ทราบชื่อ":["Unknown name","未知名称","不明な名前","알 수 없는 이름"],"กำลังเล่นสื่ออยู่":["Media is playing","媒体正在播放","メディアを再生中","미디어 재생 중"],"พบสื่อในเครื่อง":["Media detected on device","检测到设备媒体","デバイス上のメディアを検出","기기에서 미디어 감지됨"],"ยังไม่มีเพลงหรือคลิปที่กำลังเล่น":["No song or video is currently playing","当前没有正在播放的歌曲或视频","現在再生中の曲や動画はありません","현재 재생 중인 음악이나 동영상이 없습니다"],"แอป: รอ Media Session":["App: Waiting for Media Session","应用：等待 Media Session","アプリ：Media Sessionを待機中","앱: Media Session 대기 중"],"กำลังรอข้อมูลจาก Android":["Waiting for data from Android","正在等待 Android 数据","Androidからのデータを待機中","Android 데이터 대기 중"],"ว่าง":["Idle","空闲","待機中","대기"],"อ่านข้อมูล Media Session ไม่สำเร็จ":["Could not read Media Session information","无法读取 Media Session 信息","Media Session情報を読み取れませんでした","Media Session 정보를 읽을 수 없습니다"],"ตรวจสอบได้ใน APK Android เท่านั้น":["Available only in the Android APK","仅可在 Android APK 中检查","Android APKでのみ確認できます","Android APK에서만 확인할 수 있습니다"],"ต้องใช้รุ่นที่ติดตั้งบน Android เพื่ออ่านอุปกรณ์เสียงจากระบบ":["Install the Android version to read system audio devices","需要安装 Android 版本才能读取系统音频设备","システムのオーディオ機器を読み取るにはAndroid版が必要です","시스템 오디오 장치를 읽으려면 Android 설치 버전이 필요합니다"],"เชื่อมต่อ Bluetooth":["Connect Bluetooth","连接蓝牙","Bluetoothを接続","Bluetooth 연결"],"ใช้อุปกรณ์ USB Audio":["Using USB audio device","使用 USB 音频设备","USBオーディオ機器を使用中","USB 오디오 장치 사용"],"เชื่อมต่อหูฟัง / อุปกรณ์แบบสาย":["Connect wired headphones / device","连接有线耳机 / 设备","有線ヘッドホン / 機器を接続","유선 헤드폰 / 장치 연결"],"เชื่อมต่อเอาต์พุต HDMI":["Connect HDMI output","连接 HDMI 输出","HDMI出力を接続","HDMI 출력 연결"],"ใช้ลำโพงมือถือ":["Using phone speaker","使用手机扬声器","スマートフォンのスピーカーを使用中","휴대폰 스피커 사용"],"ไม่สามารถตรวจสอบอุปกรณ์เสียงได้":["Unable to check audio devices","无法检查音频设备","オーディオ機器を確認できません","오디오 장치를 확인할 수 없습니다"],"ตรวจพบอุปกรณ์เสียงภายนอก":["External audio device detected","检测到外部音频设备","外部オーディオ機器を検出","외부 오디오 장치 감지"],"ไม่พบอุปกรณ์เสียงภายนอก":["No external audio device found","未找到外部音频设备","外部オーディオ機器が見つかりません","외부 오디오 장치를 찾을 수 없음"],"อ่านสถานะอุปกรณ์เสียงไม่สำเร็จ":["Could not read audio device status","无法读取音频设备状态","オーディオ機器の状態を読み取れませんでした","오디오 장치 상태를 읽을 수 없습니다"],"กำลังลองตรวจสอบใหม่อัตโนมัติ":["Retrying automatically","正在自动重试","自動的に再確認中","자동으로 다시 확인 중"],"อุปกรณ์นี้ไม่รองรับการรับเสียงไมค์ใน WebView":["This device does not support microphone input in WebView","此设备的 WebView 不支持麦克风输入","このデバイスのWebViewはマイク入力に対応していません","이 장치의 WebView는 마이크 입력을 지원하지 않습니다"],"กำลังขออนุญาตไมโครโฟน…":["Requesting microphone permission…","正在请求麦克风权限…","マイクの許可を要求中…","마이크 권한 요청 중…"],"กำลังส่งเสียงไมค์ผ่านแอป":["Routing microphone audio through the app","正在通过应用传输麦克风音频","アプリ経由でマイク音声を送信中","앱을 통해 마이크 오디오 전달 중"],"เปิดไมโครโฟนแล้ว • ควรใช้หูฟังเพื่อป้องกันเสียงหวีด":["Microphone enabled • Use headphones to prevent feedback","麦克风已启用 • 建议使用耳机以防啸叫","マイクオン • ハウリング防止のためヘッドホンを使用してください","마이크 켜짐 • 하울링 방지를 위해 헤드폰을 사용하세요"],"ไม่ได้รับอนุญาตใช้ไมโครโฟน":["Microphone permission denied","麦克风权限被拒绝","マイクの使用が許可されていません","마이크 권한이 거부되었습니다"],"เปิดไมโครโฟนไม่สำเร็จ":["Could not enable microphone","无法启用麦克风","マイクをオンにできませんでした","마이크를 켤 수 없습니다"],"ใช้ได้ใน APK Android":["Available in the Android APK","可在 Android APK 中使用","Android APKで利用可能","Android APK에서 사용 가능"],"ล็อกโดยระบบ":["Locked by system","系统锁定","システムによってロック","시스템에 의해 잠김"],"อ่านระดับเสียงไม่ได้":["Could not read volume level","无法读取音量级别","音量レベルを読み取れませんでした","음량 수준을 읽을 수 없습니다"],"ต้องใช้ APK Android รุ่นใหม่":["Requires a newer Android APK","需要较新的 Android APK","新しいAndroid APKが必要です","최신 Android APK가 필요합니다"],"ฟังก์ชันอ่านแบตเตอรี่ Bluetooth ยังไม่พร้อมใช้งานในรุ่นนี้":["Bluetooth battery reading is not available in this version","此版本暂不支持读取蓝牙电量","このバージョンではBluetoothバッテリーの読み取りを利用できません","이 버전에서는 Bluetooth 배터리 읽기를 사용할 수 없습니다"],"เชื่อมต่ออยู่":["Connected","已连接","接続済み","연결됨"],"ไม่ได้เชื่อมต่อ":["Not connected","未连接","未接続","연결되지 않음"],"อุปกรณ์ไม่ได้ส่งข้อมูลระดับแบตเตอรี่":["The device does not report battery level","设备未报告电池电量","デバイスはバッテリー残量を報告していません","장치가 배터리 잔량을 보고하지 않습니다"],"ต้องอนุญาตสิทธิ์อุปกรณ์ใกล้เคียง":["Nearby devices permission required","需要附近设备权限","付近のデバイス権限が必要です","주변 기기 권한이 필요합니다"],"กดตรวจแบตเตอรี่อีกครั้งและอนุญาต Bluetooth":["Check the battery again and allow Bluetooth access","再次检查电量并允许蓝牙访问","バッテリーを再確認しBluetoothアクセスを許可してください","배터리를 다시 확인하고 Bluetooth 접근을 허용하세요"],"อุปกรณ์ Bluetooth":["Bluetooth device","蓝牙设备","Bluetooth機器","Bluetooth 장치"],"ระดับแบตเตอรี่ที่อุปกรณ์รายงานจริง":["Battery level reported by the device","设备报告的实际电量","デバイスが報告したバッテリー残量","장치가 보고한 배터리 잔량"],"ไม่สามารถยืนยันระดับแบตเตอรี่ได้":["Unable to verify battery level","无法确认电池电量","バッテリー残量を確認できません","배터리 잔량을 확인할 수 없습니다"],"ยังไม่พบอุปกรณ์ Bluetooth":["No Bluetooth device found yet","尚未发现蓝牙设备","Bluetooth機器がまだ見つかりません","Bluetooth 장치를 아직 찾지 못했습니다"],"อุปกรณ์นี้อาจไม่รองรับการรายงานเปอร์เซ็นต์แบตเตอรี่":["This device may not report battery percentage","此设备可能不支持报告电池百分比","このデバイスはバッテリー残量のパーセント報告に対応していない可能性があります","이 장치는 배터리 백분율 보고를 지원하지 않을 수 있습니다"],"อ่านแบตเตอรี่ไม่สำเร็จ":["Could not read battery","无法读取电池信息","バッテリーを読み取れませんでした","배터리를 읽을 수 없습니다"],"ตรวจสอบสิทธิ์อุปกรณ์ใกล้เคียงหรือเชื่อมต่อ Bluetooth ใหม่":["Check nearby-device permission or reconnect Bluetooth","检查附近设备权限或重新连接蓝牙","付近のデバイス権限を確認するかBluetoothを再接続してください","주변 기기 권한을 확인하거나 Bluetooth를 다시 연결하세요"],"กรุณาใช้ APK Android รุ่นที่รองรับการควบคุมเพลง":["Use an Android APK version that supports media controls","请使用支持媒体控制的 Android APK 版本","メディア操作に対応したAndroid APKを使用してください","미디어 제어를 지원하는 Android APK 버전을 사용하세요"],"แอปต้นทางไม่รองรับคำสั่งนี้":["The source app does not support this command","源应用不支持此命令","ソースアプリはこのコマンドに対応していません","원본 앱이 이 명령을 지원하지 않습니다"],"ส่งคำสั่งควบคุมเพลงไม่สำเร็จ":["Could not send media control command","无法发送媒体控制命令","メディア操作コマンドを送信できませんでした","미디어 제어 명령을 보내지 못했습니다"],"ต้องติดตั้ง APK Android รุ่นที่รองรับ":["A supported Android APK must be installed","必须安装受支持的 Android APK","対応するAndroid APKをインストールする必要があります","지원되는 Android APK를 설치해야 합니다"],"กำลังวิเคราะห์เสียงจากไมโครโฟน":["Analyzing microphone audio","正在分析麦克风音频","マイク音声を解析中","마이크 오디오 분석 중"],"เปิดไมค์แล้ว • รอรับเสียง":["Microphone on • Waiting for audio","麦克风已开启 • 等待音频","マイクオン • 音声を待機中","마이크 켜짐 • 오디오 대기 중"],"WebView นี้ไม่รองรับไมโครโฟน":["This WebView does not support the microphone","此 WebView 不支持麦克风","このWebViewはマイクに対応していません","이 WebView는 마이크를 지원하지 않습니다"],"อุปกรณ์ไม่รองรับ Web Audio":["Device does not support Web Audio","设备不支持 Web Audio","デバイスはWeb Audioに対応していません","장치가 Web Audio를 지원하지 않습니다"],"ยกเลิกการวิเคราะห์แล้ว":["Analysis cancelled","分析已取消","解析をキャンセルしました","분석 취소됨"],"เปิดไมค์แล้ว • วางมือถือห่างลำโพงประมาณ 30–50 ซม.":["Microphone on • Place the phone 30–50 cm from the speaker","麦克风已开启 • 将手机放在距离扬声器约 30–50 厘米处","マイクオン • スピーカーから約30～50 cm離してスマートフォンを置いてください","마이크 켜짐 • 스피커에서 30~50cm 떨어진 곳에 휴대폰을 놓으세요"],"เปิดตัววิเคราะห์ไม่ได้: ":["Could not start analyzer: ","无法启动分析器：","アナライザーを起動できません：","분석기를 시작할 수 없습니다: "],"ตรวจสอบสิทธิ์ไมโครโฟน":["Check microphone permission","检查麦克风权限","マイクの許可を確認してください","마이크 권한을 확인하세요"],"ปิดไมโครโฟนวิเคราะห์แล้ว":["Analysis microphone turned off","分析麦克风已关闭","解析用マイクをオフにしました","분석 마이크 꺼짐"],"สั่งหยุดเสียงแล้ว":["Stop audio command sent","已发送停止音频命令","音声停止を指示しました","오디오 중지 명령 전송됨"],"ระบบเสียงยังไม่พร้อม (AudioContext ไม่ทำงาน)":["Audio system is not ready (AudioContext is inactive)","音频系统尚未就绪（AudioContext 未运行）","オーディオシステムの準備ができていません（AudioContextが動作していません）","오디오 시스템이 준비되지 않았습니다 (AudioContext 비활성)"],"อัตราสุ่มเสียงของอุปกรณ์ไม่รองรับช่วงความถี่นี้":["The device sample rate does not support this frequency range","设备采样率不支持此频率范围","デバイスのサンプルレートはこの周波数範囲に対応していません","장치 샘플 레이트가 이 주파수 범위를 지원하지 않습니다"],"Sweep เสร็จแล้ว":["Sweep complete","扫频完成","スイープ完了","스윕 완료"],"เริ่ม Sweep ไม่สำเร็จ: ":["Could not start sweep: ","无法开始扫频：","スイープを開始できません：","스윕 시작 실패: "],"ตรวจสอบระบบเสียง":["Check the audio system","检查音频系统","オーディオシステムを確認してください","오디오 시스템을 확인하세요"],"กำลังทดสอบช่องซ้าย":["Testing left channel","正在测试左声道","左チャンネルをテスト中","왼쪽 채널 테스트 중"],"กำลังทดสอบช่องขวา":["Testing right channel","正在测试右声道","右チャンネルをテスト中","오른쪽 채널 테스트 중"],"L เท่านั้น":["Left only","仅左声道","左のみ","왼쪽만"],"R เท่านั้น":["Right only","仅右声道","右のみ","오른쪽만"]," ช่อง":[" channel"," 声道"," チャンネル"," 채널"],"ทดสอบช่องเสียงไม่สำเร็จ: ":["Channel test failed: ","声道测试失败：","チャンネルテストに失敗しました：","채널 테스트 실패: "],"หยุดการวิเคราะห์แล้ว":["Analysis stopped","分析已停止","解析を停止しました","분석 중지됨"],"กำลังขอสิทธิ์ไมโครโฟน…":["Requesting microphone permission…","正在请求麦克风权限…","マイクの許可を要求中…","마이크 권한 요청 중…"],"วิเคราะห์ไม่สำเร็จ: ":["Analysis failed: ","分析失败：","解析に失敗しました：","분석 실패: "],"ตรวจสอบไมโครโฟน":["Check the microphone","检查麦克风","マイクを確認してください","마이크를 확인하세요"],"กำลังเตรียมไมโครโฟนและโทนทดสอบ…":["Preparing microphone and test tone…","正在准备麦克风和测试音…","マイクとテスト音を準備中…","마이크와 테스트 톤 준비 중…"],"วัดไม่ได้":["Unable to measure","无法测量","測定できません","측정할 수 없음"],"ฮาร์มอนิก 2–5: ":["Harmonics 2–5: ","谐波 2–5：","高調波 2～5：","고조파 2~5: "]," | ค่าประเมินจากไมค์ อาจรวมเสียงห้องและการประมวลผลของ Android":[" | Microphone estimate; may include room sound and Android processing"," | 麦克风估算值；可能包含房间声音和 Android 处理影响"," | マイクによる推定値。部屋の音やAndroid処理が含まれる場合があります"," | 마이크 추정값이며 공간 소리와 Android 처리가 포함될 수 있습니다"],"ประเมินเสร็จแล้ว • ไม่ใช่ค่า THD มาตรฐาน":["Estimate complete • Not a standardized THD value","估算完成 • 非标准 THD 值","推定完了 • 標準THD値ではありません","추정 완료 • 표준 THD 값이 아닙니다"],"วัดไม่สำเร็จ: ":["Measurement failed: ","测量失败：","測定に失敗しました：","측정 실패: "],"บันทึกค่ากำหนดเองแล้ว":["Custom settings saved","自定义设置已保存","カスタム設定を保存しました","사용자 설정 저장됨"],"ปรับไม่ได้":["Unable to adjust","无法调整","調整できません","조정할 수 없음"],"ปรับระดับเสียงไม่ได้: ":["Could not adjust volume: ","无法调整音量：","音量を調整できません：","음량 조정 실패: "],"ไม่ทราบแอป":["Unknown app","未知应用","不明なアプリ","알 수 없는 앱"],"อ่านสถานะเซสชัน Android แล้ว":["Read Android session status","已读取 Android 会话状态","Androidセッション状態を読み取りました","Android 세션 상태 읽음"],"ไม่พบข้อมูลเซสชันเสียง Android • EQ ทดสอบได้เฉพาะภายในแอป":["No Android audio session data • EQ testing is available only in-app","未找到 Android 音频会话数据 • EQ 仅可在应用内测试","Androidオーディオセッション情報がありません • EQテストはアプリ内のみ利用可能","Android 오디오 세션 데이터 없음 • EQ 테스트는 앱 내에서만 가능"],"ไม่พบข้อมูลเซสชันเสียงจาก Android":["No audio session data from Android","未从 Android 获取音频会话数据","Androidからオーディオセッション情報を取得できません","Android에서 오디오 세션 데이터를 찾을 수 없습니다"],"ปรับเสียง":["Adjust audio","调整音频","音声を調整","오디오 조정"],"ใส่ค่าที่ต้องการ ":["Enter desired value ","输入所需数值 ","希望する値を入力 ","원하는 값 입력 "]});
   Object.assign(APP_I18N, {"ซับนุ่มลึก 20–120 Hz • อิ่มนุ่มที่ 48 Hz ลดแรงสั่นต่ำกว่า 24 Hz และคุมย่านบวม":["Soft deep sub 20–120 Hz • Full at 48 Hz, reduced rumble below 24 Hz and controlled boom","柔和深沉超低音 20–120 Hz • 48 Hz 饱满，减少 24 Hz 以下震动并控制浑浊","柔らかく深いサブ20～120 Hz • 48 Hzを豊かにし、24 Hz以下の振動と膨らみを抑制","부드럽고 깊은 서브 20~120Hz • 48Hz를 풍성하게, 24Hz 이하 진동과 부밍 억제"],"ทดสอบสัญญาณ & วัดคลิปปิงในตัว:":["Signal test & built-in clipping meter:","信号测试和内置削波计：","信号テストと内蔵クリッピングメーター：","신호 테스트 및 내장 클리핑 미터:"]});
@@ -2494,11 +2657,20 @@
   }
   let appLanguageObserver = null;
   function translateAppAttribute(el, attr) {
-    const dataKey = "data-i18n-" + attr;
-    const source = el.getAttribute(dataKey) || el.getAttribute(attr);
-    if (source && !el.hasAttribute(dataKey)) el.setAttribute(dataKey, source);
-    const key = el.getAttribute(dataKey), entry = key && APP_I18N[key];
-    if (entry) el.setAttribute(attr, entry[APP_LANG_INDEX[appLanguage]] || entry[0]);
+    const dataKey = "data-i18n-" + attr, lastKey = "data-i18n-last-" + attr;
+    const current = el.getAttribute(attr);
+    if (current === null) return;
+    let key = el.getAttribute(dataKey);
+    // A value that we did not write is new source text from the app.
+    if (!key || (current !== key && current !== el.getAttribute(lastKey))) {
+      key = current;
+      el.setAttribute(dataKey, key);
+    }
+    const entry = APP_I18N[key];
+    const next = entry ? appLocalized(entry, key) : key;
+    if (el.getAttribute(lastKey) !== next) el.setAttribute(lastKey, next);
+    // Writing an unchanged value still raises a mutation record, which looped the observer.
+    if (current !== next) el.setAttribute(attr, next);
   }
   function observeAppLanguageChanges() {
     if (appLanguageObserver || !document.body) return;
@@ -2525,10 +2697,7 @@
     const select = $("appLanguageSelect");
     if (select) select.addEventListener("change", () => applyAppLanguage(select.value));
     applyAppLanguage(saved, false);
-    // Diagnostic isolation: disable the body-wide MutationObserver temporarily.
-    // Static UI text is translated on startup; dynamic text observation can be restored
-    // after vertical scrolling is verified on the Android WebView.
-    // observeAppLanguageChanges();
+    observeAppLanguageChanges();
   }
 
   function init() {
@@ -2574,7 +2743,7 @@
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
     wireSlider("preampSlider","preampVal",dbText);wireSlider("masterGainSlider","masterGainVal",dbText);wireSlider("masterBoostSlider","masterBoostVal",dbText);
-    wireSlider("balanceSlider","balanceVal",v=>v===0?"กลาง (0%)":(v<0?"ซ้าย ":"ขว ")+Math.abs(v)+"%");
+    wireSlider("balanceSlider","balanceVal",v=>v===0?"กลาง (0%)":(v<0?"ซ้าย ":"ขวา ")+Math.abs(v)+"%");
     wireSlider("deviceVolSlider","deviceVolVal",v=>v+"%");wireSlider("subCutoffSlider","subCutoffVal",v=>v+" Hz");wireSlider("subGainSlider","subGainVal",v=>"+"+Number(v).toFixed(1)+" dB");
     ["bassBoostSlider","midBoostSlider","trebleBoostSlider","preampSlider","masterGainSlider","masterBoostSlider","subCutoffSlider","subGainSlider"].forEach(id=>$(id).addEventListener("input",applyAudioSettings));
     $("balanceSlider").addEventListener("input",applyAudioSettings);
@@ -2613,6 +2782,8 @@
   function installRotaryControls() {
     const format=(input)=>{
       const v=Number(input.value),min=Number(input.min||0),max=Number(input.max||100),id=input.id||"";
+      if(id==="peqFreq")return Math.round(peqSliderToFrequency(v))+" Hz";
+      if(id==="peqQ")return v.toFixed(2);
       if(id.includes("Sensitivity"))return v.toFixed(1)+"x";
       if(id.includes("Amount")||id.includes("micGain"))return Math.round(v)+"%";
       if(id.toLowerCase().includes("freq")||id.includes("subCutoff"))return Math.round(v)+" Hz";
@@ -2628,7 +2799,8 @@
       const band=input.closest(".band-col"),item=input.closest(".ctrl-item"),peq=input.closest(".peq-control");if(!band&&!item&&!peq)return;
       if(input.id==="spectrumSensitivity"||input.id==="bluetoothBatterySlider")return;
       input.dataset.rotaryMounted="1";input.classList.add("rotary-source");if(band)band.classList.add("has-rotary");if(item)item.classList.add("has-rotary");
-      const min=Number(input.min||0),max=Number(input.max||100),step=Number(input.step)||1;
+      const isFreq=input.id==="peqFreq";
+      let min=Number(input.min||0),max=Number(input.max||100),step=Number(input.step)||1;
       const root=document.createElement("div");root.className="rotary-control";
       const dial=document.createElement("div");dial.className="rotary-dial";dial.tabIndex=0;dial.setAttribute("role","slider");dial.setAttribute("aria-label",labelFor(input));
       const ticks=document.createElement("div");ticks.className="rotary-ticks";
@@ -2636,16 +2808,21 @@
       const indicator=document.createElement("span");indicator.className="rotary-indicator";
       const number=document.createElement("span");number.className="rotary-number";dial.append(ticks,indicator,number);
       const caption=document.createElement("div");caption.className="rotary-caption";caption.textContent=labelFor(input);
-      const exact=document.createElement("input");exact.type="number";exact.className="rotary-exact";exact.setAttribute("aria-label","ใส่ค่าที่ต้องการ "+labelFor(input));exact.min=String(min);exact.max=String(max);exact.step=String(step);exact.inputMode="decimal";
-      const range=document.createElement("div");range.className="rotary-range";const lo=document.createElement("span"),hi=document.createElement("span");lo.textContent=min;hi.textContent=max;range.append(lo,hi);root.append(dial,exact,caption,range);
+      const exact=document.createElement("input");exact.type="number";exact.className="rotary-exact";exact.setAttribute("aria-label","ใส่ค่าที่ต้องการ "+labelFor(input));exact.min=isFreq?"20":String(min);exact.max=isFreq?"20000":String(max);exact.step=isFreq?"any":String(step);exact.inputMode="decimal";
+      const range=document.createElement("div");range.className="rotary-range";const lo=document.createElement("span"),hi=document.createElement("span");lo.textContent=isFreq?"20":min;hi.textContent=isFreq?"20k":max;range.append(lo,hi);root.append(dial,exact,caption,range);
       const wrap=input.closest(".v-slider-wrap");if(wrap){wrap.insertAdjacentElement("afterend",root);wrap.style.display="none";}else input.insertAdjacentElement("afterend",root);
       const sync=()=>{
+        min=Number(input.min||0);max=Number(input.max||100);step=Number(input.step)||1;
+        if(!isFreq){exact.min=String(min);exact.max=String(max);exact.step=String(step);lo.textContent=min;hi.textContent=max;}
         const p=Math.max(0,Math.min(1,(Number(input.value)-min)/(max-min||1)));
         root.style.setProperty("--rotary-p",p);indicator.style.transform="rotate("+(-135+p*270)+"deg)";
-        number.textContent=format(input);exact.value=input.value;
+        number.textContent=format(input);exact.value=isFreq?String(Math.round(peqSliderToFrequency(input.value)*10)/10):input.value;
         dial.setAttribute("aria-valuemin",min);dial.setAttribute("aria-valuemax",max);dial.setAttribute("aria-valuenow",input.value);
       };
       input.addEventListener("input",sync);input.addEventListener("change",sync);sync();
+      // Code that assigns input.value fires no event, so mirror assignments into the dial.
+      const native=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+      Object.defineProperty(input,"value",{configurable:true,get(){return native.get.call(this);},set(v){native.set.call(this,v);sync();}});
       const applyValue=raw=>{
         if(!Number.isFinite(raw))return;
         const bounded=Math.max(min,Math.min(max,raw));
@@ -2655,9 +2832,10 @@
         if(String(clean)===input.value){sync();return;}
         input.value=String(clean);input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));
       };
-      exact.addEventListener("change",()=>applyValue(Number(exact.value)));
-      exact.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();applyValue(Number(exact.value));exact.blur();}});
-      exact.addEventListener("blur",()=>{if(exact.value==="")sync();else applyValue(Number(exact.value));});
+      exact.addEventListener("change",()=>applyTyped());
+      exact.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();applyTyped();exact.blur();}});
+      exact.addEventListener("blur",()=>{if(exact.value==="")sync();else applyTyped();});
+      const applyTyped=()=>{const typed=Number(exact.value);applyValue(isFreq?peqFrequencyToSlider(typed):typed);};
       let activePointer=null,startY=0,startX=0,startValue=0,gestureMode=null;
       dial.addEventListener("pointerdown",ev=>{
         if(ev.pointerType==="mouse"&&ev.button!==0)return;
