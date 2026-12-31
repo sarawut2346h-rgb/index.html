@@ -1086,6 +1086,7 @@
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
+    const masterDb=(Number($("masterGainSlider")?.value)||0)+(Number($("masterBoostSlider")?.value)||0);
     const safePreampDb=getSafePreampDb();
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
     // Bass/Mid/Treble are already included in the shared frequency-response curve.
