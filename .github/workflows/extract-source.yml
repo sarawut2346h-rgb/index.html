@@ -1,0 +1,55 @@
+name: Extract T Equalizer Pro source ZIP
+
+on:
+  push:
+    branches: ["teqpro-final-build-1"]
+    paths:
+      - "T_Equalizer_Pro_final_source(1).zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  extract-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - name: Extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
+          test -n "$ZIP_FILE" || { echo "Source ZIP not found"; exit 1; }
+          mkdir -p /tmp/teq-source
+          unzip -q "$ZIP_FILE" -d /tmp/teq-source
+          ROOT="/tmp/teq-source"
+          if [ "$(find "$ROOT" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ] && [ -d "$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d | head -1)" ]; then
+            ROOT="$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d | head -1)"
+          fi
+          test -f "$ROOT/www/index.html" -o -f "$ROOT/index.html" || { echo "Archive does not contain expected app source"; find /tmp/teq-source -maxdepth 3 -type f | head -80; exit 1; }
+          find . -maxdepth 1 -type f -iname '*.zip' -delete
+          cp -a "$ROOT"/. .
+          rm -rf /tmp/teq-source
+          git status --short
+          test -f www/index.html || test -f index.html
+      - name: Commit extracted source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract final T Equalizer Pro source archive"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+      - name: Start APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "${{ github.ref_name }}"
