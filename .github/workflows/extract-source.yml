@@ -3,8 +3,6 @@ name: Extract T Equalizer Pro source ZIP
 on:
   push:
     branches: ["teqpro-final-build-1"]
-    paths:
-      - "T_Equalizer_Pro_final_source(1).zip"
   workflow_dispatch:
 
 permissions:
