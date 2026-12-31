@@ -43,6 +43,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          git reset -- .github/workflows || true
           if ! git diff --cached --quiet; then
             git commit -m "Extract final T Equalizer Pro source archive"
             git push origin "HEAD:${{ github.ref_name }}"
