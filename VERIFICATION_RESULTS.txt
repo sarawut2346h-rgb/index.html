@@ -1,0 +1,23 @@
+T Equalizer Pro final source verification — 2026-12-31
+
+verify_all_files.py: PASS
+- JS files and inline blocks: 8 PASS
+- HTML files: 5 parsed; duplicate IDs: 0 (165 IDs)
+- CSS blocks/inline declarations: 101 parsed
+- XML files: 5 parsed
+- JSON files: 8 parsed
+- YAML files: 5 parsed
+- Source invariants: 32 PASS
+
+verify_source.py: PASS
+- YAML parse PASS
+- GitHub Actions shell blocks: 9 bash -n PASS
+- Embedded Python heredocs: 3 syntax PASS
+- Native bridge JavaScript syntax PASS
+- app.js syntax PASS
+- index.html inline JavaScript: 3 syntax PASS
+- Root manifest XML PASS
+- Generated Java source: 6 heredocs; no Java syntax diagnostics (not a full Android compile)
+- git diff --check PASS
+
+Not performed: APK build, GitHub Actions run, ADB installation, physical-device audio test.
