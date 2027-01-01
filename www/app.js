@@ -387,20 +387,39 @@
     ctx.quadraticCurveTo(x,y,x+radius,y);
     ctx.closePath();
   }
+  const beatReducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let beatLightCtx=null, beatLightCanvasRef=null;
+  function stopBeatLightLoop(){
+    if(beatLightFrame){cancelAnimationFrame(beatLightFrame);beatLightFrame=0;}
+    beatLightLastTime=0;
+  }
+  // Draw again after the loop went idle (new signal, beat-light control change, resize, visibility).
+  function wakeBeatLight(){
+    if(beatLightMode==="off"||document.hidden||beatReducedMotion?.matches){stopBeatLightLoop();return;}
+    if(beatLightFrame)return;
+    beatLightLastTime=0;beatLightFrame=requestAnimationFrame(drawBeatLight);
+  }
+  window.addEventListener("resize",wakeBeatLight,{passive:true});
+  beatReducedMotion?.addEventListener?.("change",wakeBeatLight);
   function drawBeatLight(timestamp){
     beatLightFrame=0;
-    if(beatLightMode==="off"||document.hidden)return;
-    if(timestamp-beatLightLastTime<30){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
+    if(beatLightMode==="off"||document.hidden||beatReducedMotion?.matches)return;
+    if(beatLightLastTime&&timestamp-beatLightLastTime<1000/30-4){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
     const canvas=ensureBeatLightCanvas(),rect=canvas.getBoundingClientRect();
-    if(rect.width<2||rect.height<2){beatLightFrame=requestAnimationFrame(drawBeatLight);return;}
+    if(rect.width<2||rect.height<2)return;
     const dpr=Math.min(1.5,window.devicePixelRatio||1),w=rect.width,h=rect.height;
     const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
     if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;}
-    const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):30;beatLightLastTime=timestamp;
+    if(beatLightCanvasRef!==canvas){beatLightCanvasRef=canvas;beatLightCtx=canvas.getContext("2d");}
+    const ctx=beatLightCtx;if(!ctx)return;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const dt=beatLightLastTime?Math.min(50,timestamp-beatLightLastTime):1000/30;beatLightLastTime=timestamp;
     // Advance the animation only while captured audio is present. When playback
     // stops, the lights settle instead of continuing to run on a timer.
-    beatLightBass+=(beatLightLevel-beatLightBass)*(beatLightLevel > beatLightBass ? 0.42 : 0.16);
+    beatLightBass+=(beatLightLevel-beatLightBass)*frameBlend(beatLightLevel > beatLightBass ? 0.42 : 0.16,dt);
+    const idle=beatLightLevel===0&&beatLightBass<=.004;
+    if(idle)beatLightBass=0;
+    const liveBins=!idle&&Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
     const audioActive=beatLightBass>.018;
     if(audioActive){
       beatLightPhase=(beatLightPhase+dt*.00016*beatLightSpeed)%1;
@@ -416,7 +435,7 @@
     ctx.lineCap="round";ctx.lineJoin="round";
     if(beatLightMode==="tube"){
       // Crystal Glass EQ: individual vertical glass columns with audio level glowing inside.
-      const bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const bins=liveBins;
       const count=Math.max(14,Math.min(28,Math.round(w/17)));
       const gap=Math.max(3,w*.012);
       const margin=Math.max(12,w*.035);
@@ -442,30 +461,25 @@
         const level=Math.max(0,Math.min(1,raw/100));
         const color=beatLightColor(count>1?i/(count-1):.5);
         const shellX=xPos,shellY=top,shellW=colW,shellH=tubeH;
-        // Frosted outer glass shell.
+        // Frosted outer glass shell (lightweight fill without per-column gradient/shadowBlur spam).
         round(shellX,shellY,shellW,shellH,radius);
-        const shell=ctx.createLinearGradient(shellX,0,shellX+shellW,0);
-        shell.addColorStop(0,"rgba(210,245,255,.06)");
-        shell.addColorStop(.28,"rgba(255,255,255,.19)");
-        shell.addColorStop(.58,"rgba(120,190,255,.07)");
-        shell.addColorStop(1,"rgba(255,255,255,.16)");
-        ctx.fillStyle=shell;ctx.fill();
-        ctx.strokeStyle="rgba(220,245,255,.58)";ctx.lineWidth=1;ctx.shadowColor=color;ctx.shadowBlur=5*sizeScale;ctx.stroke();
+        ctx.globalAlpha=1;ctx.shadowBlur=0;
+        ctx.fillStyle="rgba(185,228,255,.11)";ctx.fill();
+        ctx.strokeStyle="rgba(220,245,255,.52)";ctx.lineWidth=1;ctx.stroke();
         // Audio level glows upward from the bottom inside each glass column.
         const innerPad=Math.max(2,colW*.17);
         const innerX=shellX+innerPad,innerW=Math.max(2,shellW-innerPad*2);
         const innerH=Math.max(3,(shellH-6)*Math.max(.025,level));
         const innerY=shellY+shellH-3-innerH;
-        const glow=ctx.createLinearGradient(0,innerY+innerH,0,innerY);
-        glow.addColorStop(0,color);glow.addColorStop(.62,color);glow.addColorStop(1,"rgba(255,255,255,.96)");
         round(innerX,innerY,innerW,innerH,Math.min(innerW/2,5));
-        ctx.fillStyle=glow;ctx.globalAlpha=Math.min(1,.30+level*.85);ctx.shadowColor=color;
-        ctx.shadowBlur=(7+level*22)*sizeScale;ctx.fill();
+        ctx.fillStyle=color;ctx.globalAlpha=Math.min(1,.32+level*.68);
+        if(level>.08){ctx.shadowColor=color;ctx.shadowBlur=(5+level*14)*sizeScale;}else{ctx.shadowBlur=0;}
+        ctx.fill();
         // Thin white reflection on the glass edge.
-        ctx.globalAlpha=.38;ctx.shadowBlur=0;ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=Math.max(.6,colW*.07);
+        ctx.globalAlpha=.36;ctx.shadowBlur=0;ctx.strokeStyle="rgba(255,255,255,.88)";ctx.lineWidth=Math.max(.6,colW*.07);
         ctx.beginPath();ctx.moveTo(shellX+shellW*.25,shellY+7);ctx.lineTo(shellX+shellW*.25,shellY+shellH-7);ctx.stroke();
         // Small illuminated cap follows the instantaneous level.
-        ctx.globalAlpha=Math.min(1,.35+level*.65);ctx.fillStyle="#ffffff";ctx.shadowColor=color;ctx.shadowBlur=10*sizeScale;
+        ctx.globalAlpha=Math.min(1,.42+level*.58);ctx.fillStyle="#ffffff";
         ctx.beginPath();ctx.arc(shellX+shellW/2,innerY,Math.max(1.1,innerW*.48),0,Math.PI*2);ctx.fill();
       }
       ctx.globalAlpha=1;ctx.shadowBlur=0;
@@ -485,25 +499,31 @@
       ctx.setLineDash([Math.max(18,w*.075),Math.max(18,w*.055)]);ctx.lineDashOffset=-beatLightPhase*(w+h)*10;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }else if(beatLightMode==="sparkle"){
-      const count=70,bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=70,bins=liveBins;
+      ctx.shadowBlur=0;
       for(let i=0;i<count;i++){
         const t=(i/count+beatLightPhase*.22)%1,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[i%bins.length])||0)/100)):0;
         const twinkle=.25+.75*Math.abs(Math.sin(beatLightFlashPhase+i*2.399));
         const size=(1.2+twinkle*(1+v*3))*sizeScale;
-        ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fillStyle=beatLightColor(t);
-        ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=(6+twinkle*15)*sizeScale;ctx.globalAlpha=Math.min(1,twinkle*(.35+v*.65));ctx.fill();
+        const col=beatLightColor(t),alpha=Math.min(1,twinkle*(.35+v*.65));
+        ctx.fillStyle=col;
+        ctx.globalAlpha=alpha*.26;ctx.beginPath();ctx.arc(pt.x,pt.y,size*2.2,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=alpha;ctx.beginPath();ctx.arc(pt.x,pt.y,size,0,Math.PI*2);ctx.fill();
       }
-      ctx.globalAlpha=1;ctx.shadowBlur=0;
+      ctx.globalAlpha=1;
     }else if(beatLightMode==="equalizer"){
-      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=Array.isArray(spectrumLatestValues)?spectrumLatestValues:[];
+      const count=Math.max(36,Math.min(100,Math.round((w+h)/12))),bins=liveBins;
+      ctx.shadowBlur=0;
       for(let i=0;i<count;i++){
         const v=bins.length?Math.max(0,Math.min(1,(Number(bins[Math.floor(i/count*bins.length)])||0)/100)):0;
         const lit=Math.max(.07,v*1.35)*(.4+beatLightBass*.8),t=i/count,pt=beatLightPerimeterPoint(t,x,y,pw,ph,r);
-        ctx.beginPath();ctx.arc(pt.x,pt.y,(1.2+lit*2.5)*sizeScale,0,Math.PI*2);
-        ctx.fillStyle=beatLightColor(t+beatLightPhase*.7);ctx.globalAlpha=Math.min(1,(.2+lit*.9)*strobe);ctx.shadowColor=beatLightColor(t);ctx.shadowBlur=(5+lit*12)*sizeScale;ctx.fill();
+        const rad=(1.2+lit*2.5)*sizeScale,col=beatLightColor(t+beatLightPhase*.7),alpha=Math.min(1,(.2+lit*.9)*strobe);
+        ctx.fillStyle=col;
+        ctx.globalAlpha=alpha*.25;ctx.beginPath();ctx.arc(pt.x,pt.y,rad*2.1,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=alpha;ctx.beginPath();ctx.arc(pt.x,pt.y,rad,0,Math.PI*2);ctx.fill();
       }
-      ctx.globalAlpha=1;ctx.shadowBlur=0;
+      ctx.globalAlpha=1;
     }else{
       const gradient=ctx.createLinearGradient(0,0,w,h);
       if(beatLightMode==="flow") beatLightPalette.forEach((color,i)=>gradient.addColorStop(i/(beatLightPalette.length-1),color));
@@ -515,11 +535,11 @@
       ctx.lineDashOffset=-beatLightPhase*(w+h)*7;ctx.stroke();
       ctx.setLineDash([]);ctx.globalAlpha=1;ctx.shadowBlur=0;
     }
-    beatLightFrame=requestAnimationFrame(drawBeatLight);
+    if(!idle)beatLightFrame=requestAnimationFrame(drawBeatLight);
   }
   function updateBeatLightSignal(values,hasSignal,inputRms=0){
     const bins=Array.isArray(values)?values:[];
-    if(!hasSignal||!bins.length){beatLightLevel=0;return;}
+    if(!hasSignal||!bins.length){beatLightLevel=0;if(beatLightBass>0)wakeBeatLight();return;}
     // Weight the low-frequency bins more heavily so the border reacts to bass,
     // while retaining a little energy from nearby bands for kick/snare impact.
     const n=Math.max(1,Math.min(10,Math.ceil(bins.length*.22)));
@@ -534,9 +554,10 @@
     const rmsLevel=Math.max(0,Math.min(100,(rmsDb+90)*1.5));
     const level=Math.max(spectrumLevel,rmsLevel*.65);
     beatLightLevel=Math.max(0,Math.min(1,(level-0.8)/42));
+    if(beatLightLevel>0||beatLightBass>0)wakeBeatLight();
   }
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden&&beatLightMode!=="off"&&!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+    if(document.hidden)stopBeatLightLoop();else wakeBeatLight();
   });
   function setupBeatLightControls(){
     const autoPicker=$("beatLightAutoColorPicker");
@@ -555,7 +576,7 @@
         if(!allowed.includes(button.dataset.autoColor))return;
         beatLightAutoColorMode=button.dataset.autoColor;
         try{localStorage.setItem("no12-beatLightAutoColorMode",beatLightAutoColorMode);}catch(_){}
-        paintAuto();
+        paintAuto();wakeBeatLight();
       });
       paintAuto();
     }
@@ -575,6 +596,7 @@
         try{localStorage.setItem("no12-beatLightColor",beatLightSelectedColor);localStorage.setItem("no12-beatLightAutoColorMode","manual");}catch(_){}
         paint();
         autoPicker?.querySelectorAll("[data-auto-color]").forEach(item=>item.classList.remove("active"));
+        wakeBeatLight();
       });
       paint();
     }
@@ -594,6 +616,7 @@
       const update=()=>{
         const value=Number(input.value);apply(value);label.textContent=format(value);
         try{localStorage.setItem(key,String(value));}catch(_){}
+        wakeBeatLight();
       };
       input.addEventListener("input",update);update();
     });
@@ -610,7 +633,7 @@
     } else {
       document.body.dataset.special=selected;
       ensureBeatLightCanvas();
-      if(!beatLightFrame)beatLightFrame=requestAnimationFrame(drawBeatLight);
+      wakeBeatLight();
     }
     document.querySelectorAll("[data-special-mode]").forEach(button => {
       button.classList.toggle("active", button.dataset.specialMode === selected);
@@ -774,6 +797,7 @@
       fullEqMode = !fullEqMode;
       persist();
       renderBands();
+      wakeSpectrumRender();
     });
     const responseToggle = document.createElement("button");
     responseToggle.type = "button";
@@ -788,6 +812,7 @@
       responseToggle.setAttribute("aria-pressed", String(spectrumResponseMode === "frequency"));
       updateEqSpectrumMeters(spectrumLatestValues, spectrumLatestSignal);
       updateEqModeStatus(spectrumLatestSignal);
+      wakeSpectrumRender();
     });
     const peaksToggle = document.createElement("button");
     peaksToggle.type = "button";
@@ -801,6 +826,7 @@
       peaksToggle.textContent = "PEAKS: " + (spectrumPeaksVisible ? "ON" : "OFF");
       peaksToggle.setAttribute("aria-pressed", String(spectrumPeaksVisible));
       updateEqModeStatus(spectrumLatestSignal);
+      wakeSpectrumRender();
     });
     toolbar.append(title, linked, responseToggle, viewToggle, peaksToggle);
     const modeStatus = document.createElement("div");
@@ -1101,9 +1127,11 @@
     // Sub boost is part of the shared EQ curve, not a second parallel low-pass path.
     nodes.subGain.gain.setTargetAtTime(0,now,.05);
   }
+  let meterBuffer=null;
   function updateMeter() {
     if(!nodes||!toneOn)return;
-    const data=new Float32Array(nodes.analyser.fftSize);nodes.analyser.getFloatTimeDomainData(data);
+    if(!meterBuffer||meterBuffer.length!==nodes.analyser.fftSize)meterBuffer=new Float32Array(nodes.analyser.fftSize);
+    const data=meterBuffer;nodes.analyser.getFloatTimeDomainData(data);
     let p=0;for(let i=0;i<data.length;i++)p=Math.max(p,Math.abs(data[i]));
     const db=p>0?20*Math.log10(p):-60;peak=Math.max(-60,db);maxPeak=Math.max(maxPeak,peak);
     let near=0;for(let i=0;i<data.length;i++)if(Math.abs(data[i])>.98)near++;
@@ -1127,9 +1155,12 @@
 
 
   let capturePolling = false, captureTimer = null, captureStarting = false, captureStartedAt = 0;
+  function setText(el,text){if(el&&el.textContent!==text)el.textContent=text;}
+  // Smoothing factors were tuned per 33 ms frame; scale them by real elapsed time.
+  function frameBlend(factor,dt){return 1-Math.pow(1-factor,dt/(1000/30));}
   function setMusicStatus(message, live=false) {
     const label=$("musicStatusText"), dot=$("musicStatusDot");
-    if(label)label.textContent=message;
+    setText(label,message);
     if(dot)dot.classList.toggle("live",!!live);
   }
   // Spectrum display controls: visibility and visual gain are saved locally.
@@ -1141,35 +1172,81 @@
   let spectrumVolumeLastReadAt = 0;
   let spectrumRenderFrame = 0;
   let spectrumLastFrameAt = 0;
-  function canRenderMusicSpectrum() {
-    const musicCanvas=$("musicSpectrumCanvas");
-    const peqCanvas=$("peqSpectrumBackground");
-    const musicVisible=!!musicCanvas&&musicCanvas.getClientRects().length>0;
-    const peqVisible=!!peqCanvas&&peqCanvas.getClientRects().length>0;
-    // Keep the shared playback-capture animation alive when either visualizer is on screen.
-    // The Parametric EQ background must not depend on the separate Music Spectrum panel.
-    return capturePolling&&!document.hidden&&spectrumVisible&&(musicVisible||peqVisible);
+  function getSpectrumCanvasRect(canvas) {
+    if (!canvas || !spectrumVisible || document.hidden) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return null;
+    const style = window.getComputedStyle(canvas);
+    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return null;
+    if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= window.innerHeight || rect.left >= window.innerWidth) return null;
+    return rect;
+  }
+  function isSpectrumCanvasRenderable(canvas) { return !!getSpectrumCanvasRect(canvas); }
+  let spectrumIdleKey = "";
+  let spectrumPageObserver = null;
+  // Everything that changes how an idle (silent) canvas looks.
+  function getSpectrumIdleKey() {
+    const canvases=[$("musicSpectrumCanvas"),$("peqSpectrumBackground")];
+    return canvases.map(c=>{const r=getSpectrumCanvasRect(c);return r?[1,Math.round(r.width),Math.round(r.height)].join():"0";}).join("|")
+      +document.body.className+JSON.stringify(document.body.dataset)+document.body.style.cssText;
   }
   function runSpectrumRenderFrame(timestamp) {
     spectrumRenderFrame = 0;
-    if (!canRenderMusicSpectrum()) return;
-    if (timestamp - spectrumLastFrameAt >= 33) {
-      spectrumLastFrameAt = timestamp;
-      drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal);
-      drawParametricSpectrumBackground(spectrumLatestValues, spectrumLatestSignal);
-    }
+    if (!capturePolling || document.hidden || !spectrumVisible) return;
+    const elapsed = timestamp - spectrumLastFrameAt;
+    if (spectrumLastFrameAt && elapsed < 1000/30-4) { spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame); return; }
+    const dt = spectrumLastFrameAt ? Math.min(100, elapsed) : 1000/30;
+    spectrumLastFrameAt = timestamp;
+    // Measure layout once per frame and pass rects directly into each canvas renderer.
+    const musicRect = getSpectrumCanvasRect($("musicSpectrumCanvas"));
+    const peqRect = getSpectrumCanvasRect($("peqSpectrumBackground"));
+    if (!musicRect && !peqRect) return;
+    if (musicRect) drawMusicSpectrum(spectrumLatestValues, spectrumLatestSignal, dt, musicRect);
+    else if (!spectrumLatestSignal) spectrumCurve.fill(0);
+    if (peqRect) drawParametricSpectrumBackground(spectrumLatestValues, spectrumLatestSignal, dt, peqRect);
+    else if (!spectrumLatestSignal) { peqVisualizerLevels.fill(0); peqVisualizerPeaks.fill(0); }
+    const settled = !spectrumLatestSignal && spectrumCurve.every(v=>v===0)
+      && peqVisualizerLevels.every(v=>v===0) && peqVisualizerPeaks.every(v=>v<=1);
+    if (settled) { spectrumIdleKey = getSpectrumIdleKey(); return; }
     spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
   }
   function startSpectrumRender() {
-    if (canRenderMusicSpectrum()&&!spectrumRenderFrame) spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
+    if (spectrumRenderFrame || !capturePolling || document.hidden || !spectrumVisible) return;
+    if (spectrumLatestSignal) spectrumIdleKey = "";
+    else if (spectrumIdleKey && spectrumIdleKey === getSpectrumIdleKey()) return;
+    spectrumLastFrameAt = 0;
+    spectrumRenderFrame = requestAnimationFrame(runSpectrumRenderFrame);
+  }
+  function wakeSpectrumRender() {
+    spectrumIdleKey = "";
+    if (capturePolling && !document.hidden && spectrumVisible && !spectrumRenderFrame) {
+      startSpectrumRender();
+    }
+  }
+  function setupSpectrumResumeObservers() {
+    if (spectrumPageObserver) return;
+    const pages = document.querySelectorAll(".app-page");
+    if (pages.length && typeof MutationObserver === "function") {
+      spectrumPageObserver = new MutationObserver(() => wakeSpectrumRender());
+      pages.forEach(p => spectrumPageObserver.observe(p, {attributes: true, attributeFilter: ["class"]}));
+    }
+    window.addEventListener("resize", wakeSpectrumRender, {passive: true});
+    window.addEventListener("scroll", () => {
+      if (capturePolling && spectrumVisible && !spectrumRenderFrame && !document.hidden) startSpectrumRender();
+    }, {passive: true});
   }
   function stopSpectrumRender() {
     if (spectrumRenderFrame) cancelAnimationFrame(spectrumRenderFrame);
     spectrumRenderFrame = 0;
+    spectrumLastFrameAt = 0;
+    spectrumIdleKey = "";
+    spectrumCurve.fill(0);
     peqVisualizerLevels.fill(0);
     peqVisualizerPeaks.fill(0);
     const background=$("peqSpectrumBackground");
     if(background){const context=background.getContext("2d");context?.clearRect(0,0,background.width,background.height);}
+    const music=$("musicSpectrumCanvas");
+    if(music){const context=music.getContext("2d");context?.clearRect(0,0,music.width,music.height);}
   }
   let spectrumSensitivity = 1.8;
   let spectrumMeterMode = "all";
@@ -1195,6 +1272,12 @@
     if(peqBackground)peqBackground.style.visibility=spectrumVisible?"visible":"hidden";
     if(button){button.textContent=spectrumVisible?"ซ่อนคลื่นเสียง":"แสดงคลื่นเสียง";button.setAttribute("aria-pressed",String(spectrumVisible));}
     try{localStorage.setItem("thanadon-spectrum-visible",spectrumVisible?"1":"0");}catch(_){}
+    if(spectrumVisible){
+      wakeSpectrumRender();
+      if(!capturePolling)drawMusicSpectrum([],false);
+    }else{
+      stopSpectrumRender();
+    }
   }
   function setSpectrumSensitivity(value){
     spectrumSensitivity=Math.max(1,Math.min(3,Number(value)||1.8));
@@ -1202,6 +1285,7 @@
     if(slider)slider.value=String(spectrumSensitivity);
     if(label)label.textContent=spectrumSensitivity.toFixed(1)+"×";
     try{localStorage.setItem("thanadon-spectrum-sensitivity",String(spectrumSensitivity));}catch(_){}
+    wakeSpectrumRender();
   }
   // Estimate the app's EQ curve for the visualizer when native capture is pre-DSP.
   // This is a display estimate, not a microphone measurement of the speaker output.
@@ -1242,10 +1326,10 @@
     const view=status.querySelector("[data-status-view]");
     const signal=status.querySelector("[data-status-signal]");
     const peaks=status.querySelector("[data-status-peaks]");
-    if(response)response.textContent="RESPONSE: "+(spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL");
-    if(range)range.textContent=spectrumMeterMode==="bass"?"RANGE: BASS ONLY • 20–160 Hz":"RANGE: FULL SPECTRUM • 20 Hz–20 kHz";
-    if(view)view.textContent="VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ");
-    if(signal)signal.textContent=hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING";
+    setText(response,"RESPONSE: "+(spectrumResponseMode==="frequency"?"FREQUENCY":"NORMAL"));
+    setText(range,spectrumMeterMode==="bass"?"RANGE: BASS ONLY • 20–160 Hz":"RANGE: FULL SPECTRUM • 20 Hz–20 kHz");
+    setText(view,"VIEW: "+(fullEqMode?"FULL EQ":"SCROLL EQ"));
+    setText(signal,hasSignal&&spectrumLatestValues.length?"SIGNAL: LIVE":"SIGNAL: WAITING");
     if(peaks){
       peaks.hidden=!spectrumPeaksVisible;
       peaks.style.display=spectrumPeaksVisible?"":"none";
@@ -1258,9 +1342,21 @@
           return {hz,level:Number(level)||0};
         }).filter(item=>item.hz>=17.8&&item.level>0).sort((a,b)=>b.level-a.level).slice(0,3);
         const formatHz=hz=>hz>=1000?(hz/1000).toFixed(hz>=10000?1:2)+" kHz":hz.toFixed(1)+" Hz";
-        peaks.textContent="PEAKS: "+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—");
+        setText(peaks,"PEAKS: "+(strongest.length?strongest.map(item=>formatHz(item.hz)).join(" / "):"—"));
       }
     }
+  }
+  let eqMeterCache=[], eqConsoleCache=null;
+  function getEqConsole(){
+    if(!eqConsoleCache||!eqConsoleCache.isConnected)eqConsoleCache=document.querySelector(".eq-console");
+    return eqConsoleCache;
+  }
+  function getEqMeters(){
+    // renderBands() replaces the nodes, which invalidates the cache.
+    if(!eqMeterCache.length||!eqMeterCache[0].cell.isConnected){
+      eqMeterCache=Array.from(document.querySelectorAll(".eq-console-band"),cell=>({cell,meter:cell.querySelector(".eq-console-spectrum-meter")}));
+    }
+    return eqMeterCache;
   }
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
@@ -1268,9 +1364,7 @@
       : (Array.isArray(values)?values:[]);
     const active=!!hasSignal&&source.length>0;
     updateEqModeStatus(active);
-    const bands=document.querySelectorAll(".eq-console-band");
-    for(let b=0;b<bands.length;b++){
-      const cell=bands[b],meter=cell.querySelector(".eq-console-spectrum-meter");
+    for(const {cell,meter} of getEqMeters()){
       if(!meter)continue;
       const freq=Number(cell.dataset.eqFrequency)||20;
       const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
@@ -1304,7 +1398,7 @@
         meter.classList.toggle("is-active",isOn);
       }
     }
-    const consoleRoot=document.querySelector(".eq-console");
+    const consoleRoot=getEqConsole();
     if(consoleRoot&&consoleRoot.dataset.signal!==String(active)){
       consoleRoot.dataset.signal=String(active);
       consoleRoot.classList.toggle("has-signal",active);
@@ -1316,15 +1410,17 @@
   const peqVisualizerBars = 128;
   const peqVisualizerLevels = new Array(peqVisualizerBars).fill(0);
   const peqVisualizerPeaks = new Array(peqVisualizerBars).fill(0);
-  function drawParametricSpectrumBackground(values, hasSignal) {
+  let peqCtxCache=null, peqCanvasRef=null, peqThemeKey="", peqHighlight="#20c8ff", peqGradient=null, peqGradHeight=0;
+  function drawParametricSpectrumBackground(values, hasSignal, dt=1000/30, preRect=null) {
     const canvas=$("peqSpectrumBackground");
     if(!canvas)return;
-    const rect=canvas.getBoundingClientRect();
+    const rect=preRect||canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2)return;
-    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    const dpr=Math.max(1,Math.min(1.5,window.devicePixelRatio||1));
     const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-    const ctx=canvas.getContext("2d");
+    if(peqCanvasRef!==canvas){peqCanvasRef=canvas;peqCtxCache=canvas.getContext("2d");peqThemeKey="";}
+    const ctx=peqCtxCache;
     if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     const w=rect.width,h=rect.height;
@@ -1336,54 +1432,62 @@
     const usableW=Math.max(1,w-left-right);
     const step=usableW/peqVisualizerBars;
     const maxHeight=Math.max(8,h-top-bottom);
-    const theme=getComputedStyle(document.body);
-    const primary=theme.getPropertyValue("--accent-primary").trim()||"#20c8ff";
-    const secondary=theme.getPropertyValue("--accent-secondary").trim()||"#8b5cf6";
-    const highlight=theme.getPropertyValue("--accent-highlight").trim()||primary;
-    const gradient=ctx.createLinearGradient(0,top,0,h-bottom);
-    gradient.addColorStop(0,highlight);
-    gradient.addColorStop(.52,primary);
-    gradient.addColorStop(1,secondary);
+    const themeKey=document.body.className+"|"+(document.body.dataset.theme||"")+"|"+(document.body.dataset.appearance||"")+"|"+document.body.style.cssText;
+    if(!peqGradient||peqThemeKey!==themeKey||peqGradHeight!==h){
+      peqThemeKey=themeKey;peqGradHeight=h;
+      const theme=getComputedStyle(document.body);
+      const primary=theme.getPropertyValue("--accent-primary").trim()||"#20c8ff";
+      const secondary=theme.getPropertyValue("--accent-secondary").trim()||"#8b5cf6";
+      peqHighlight=theme.getPropertyValue("--accent-highlight").trim()||primary;
+      peqGradient=ctx.createLinearGradient(0,top,0,h-bottom);
+      peqGradient.addColorStop(0,peqHighlight);
+      peqGradient.addColorStop(.52,primary);
+      peqGradient.addColorStop(1,secondary);
+    }
+    const attackBlend=frameBlend(0.48,dt), releaseBlend=frameBlend(0.16,dt), peakDrop=.65*dt/(1000/30);
+    const barW=Math.max(.8,step*.62), barXOff=left+step*.19, baseY=h-bottom, heightScale=maxHeight*.78/100;
+    const scale=spectrumSensitivity*spectrumDeviceVolumeScale, srcMax=Math.max(0,source.length-1);
     for(let i=0;i<peqVisualizerBars;i++){
-      const position=(i+.5)/peqVisualizerBars;
-      const sample=position*Math.max(0,source.length-1);
-      const low=Math.floor(sample),high=Math.min(source.length-1,low+1);
+      const sample=((i+.5)/peqVisualizerBars)*srcMax;
+      const low=Math.floor(sample),high=Math.min(srcMax,low+1);
       const mix=sample-low;
       let raw=active?((Number(source[low])||0)*(1-mix)+(Number(source[high])||0)*mix):0;
-      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
+      raw=Math.max(0,Math.min(100,raw*scale));
       const target=active?raw:0;
       const current=peqVisualizerLevels[i];
-      peqVisualizerLevels[i]=current+(target-current)*(target > current ? 0.48 : 0.16);
+      peqVisualizerLevels[i]=current+(target-current)*(target > current ? attackBlend : releaseBlend);
       if(!active&&peqVisualizerLevels[i]<.18)peqVisualizerLevels[i]=0;
+      peqVisualizerPeaks[i]=Math.max(peqVisualizerLevels[i],peqVisualizerPeaks[i]-peakDrop);
+    }
+    // Pass 1: all bars in a single fillStyle/globalAlpha state.
+    ctx.globalAlpha=active ? 0.42 : 0.12;
+    ctx.fillStyle=peqGradient;
+    for(let i=0;i<peqVisualizerBars;i++){
       const level=peqVisualizerLevels[i];
-      peqVisualizerPeaks[i]=Math.max(level,peqVisualizerPeaks[i]-.65);
-      const barHeight=Math.max(level>1?1:0,(level/100)*maxHeight*.78);
-      const x=left+i*step+step*.19;
-      const barW=Math.max(.8,step*.62);
-      if(barHeight>0){
-        ctx.globalAlpha=active ? 0.42 : 0.12;
-        ctx.fillStyle=gradient;
-        ctx.fillRect(x,h-bottom-barHeight,barW,barHeight);
-      }
-      if(peqVisualizerPeaks[i]>1){
-        const peakY=h-bottom-(peqVisualizerPeaks[i]/100)*maxHeight*.78;
-        ctx.globalAlpha=active ? 0.55 : 0.16;
-        ctx.fillStyle=highlight;
-        ctx.fillRect(x,peakY,barW,1.2);
-      }
+      const barHeight=level>1?Math.max(1,level*heightScale):0;
+      if(barHeight>0)ctx.fillRect(barXOff+i*step,baseY-barHeight,barW,barHeight);
+    }
+    // Pass 2: all peak caps in a single fillStyle/globalAlpha state.
+    ctx.globalAlpha=active ? 0.55 : 0.16;
+    ctx.fillStyle=peqHighlight;
+    for(let i=0;i<peqVisualizerBars;i++){
+      if(peqVisualizerPeaks[i]>1)ctx.fillRect(barXOff+i*step,baseY-peqVisualizerPeaks[i]*heightScale,barW,1.2);
     }
     ctx.globalAlpha=1;
   }
 
-  function drawMusicSpectrum(values, hasSignal) {
+  const spectrumPoints = Array.from({length: spectrumCurve.length}, () => ({x: 0, y: 0}));
+  let musicCtxCache=null, musicCanvasRef=null, musicFillGrad=null, musicGradHeight=0;
+  function drawMusicSpectrum(values, hasSignal, dt=1000/30, preRect=null) {
     const canvas=$("musicSpectrumCanvas");
     if(!canvas)return;
-    const rect=canvas.getBoundingClientRect();
+    const rect=preRect||canvas.getBoundingClientRect();
     if(rect.width<2||rect.height<2)return;
-    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    const dpr=Math.max(1,Math.min(1.5,window.devicePixelRatio||1));
     const width=Math.round(rect.width*dpr),height=Math.round(rect.height*dpr);
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-    const ctx=canvas.getContext("2d");
+    if(musicCanvasRef!==canvas){musicCanvasRef=canvas;musicCtxCache=canvas.getContext("2d");musicFillGrad=null;}
+    const ctx=musicCtxCache;
     if(!ctx)return;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     const w=rect.width,h=rect.height;
@@ -1392,98 +1496,122 @@
     const count=spectrumCurve.length;
     const side=12,centerY=h*.53,usableW=Math.max(1,w-side*2);
     const active=!!hasSignal&&source.length>0;
-    const points=[];
+    const attackBlend=frameBlend(0.52,dt), releaseBlend=frameBlend(0.28,dt);
+    const scale=spectrumSensitivity*spectrumDeviceVolumeScale, srcMax=Math.max(1,source.length-1);
     for(let i=0;i<count;i++){
       const position=i/(count-1);
-      const sourceIndex=Math.min(source.length-1,Math.floor(position*Math.max(1,source.length-1)));
+      const sourceIndex=Math.min(source.length-1,Math.floor(position*srcMax));
       let raw=active?Number(source[sourceIndex])||0:0;
-      raw=Math.max(0,Math.min(100,raw*spectrumSensitivity*spectrumDeviceVolumeScale));
+      raw=Math.max(0,Math.min(100,raw*scale));
       const target=active?raw:0;
-      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? 0.52 : 0.28);
+      spectrumCurve[i]+=(target-spectrumCurve[i])*(target > spectrumCurve[i] ? attackBlend : releaseBlend);
       if(!active&&spectrumCurve[i]<.2)spectrumCurve[i]=0;
-      const x=side+position*usableW;
-      const y=centerY-(spectrumCurve[i]/100)*(h*.39);
-      points.push({x,y});
+      const pt=spectrumPoints[i];
+      pt.x=side+position*usableW;
+      pt.y=centerY-(spectrumCurve[i]/100)*(h*.39);
     }
     // Subtle frequency guide, not the former bar-style visualizer.
     ctx.strokeStyle="rgba(120,170,190,.13)";
     ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(side,centerY);ctx.lineTo(w-side,centerY);ctx.stroke();
     const glow=active?1:.22;
-    const drawWave=(offset,stroke,width,blur,alpha)=>{
+    const drawWave=(offset,stroke,lineW,blur,alpha)=>{
       ctx.save();
       ctx.globalAlpha=alpha*glow;
       ctx.strokeStyle=stroke;
-      ctx.lineWidth=width;
+      ctx.lineWidth=lineW;
       ctx.lineJoin="round";
       ctx.lineCap="round";
       ctx.shadowColor=stroke;
       ctx.shadowBlur=blur;
       ctx.beginPath();
-      points.forEach((p,i)=>{
+      for(let i=0;i<count;i++){
+        const p=spectrumPoints[i];
         const y=centerY+(p.y-centerY)*offset;
         if(i===0)ctx.moveTo(p.x,y);else ctx.lineTo(p.x,y);
-      });
+      }
       ctx.stroke();
       ctx.restore();
     };
     // Neon underglow plus a crisp mint waveform, driven by live playback spectrum.
-    drawWave(1.28,"#087cff",5,18,.48);
-    drawWave(1,"#28ffd0",2.6,13,.95);
-    drawWave(.72,"#a1fff0",1.1,7,.72);
+    drawWave(1.28,"#087cff",5,14,.48);
+    drawWave(1,"#28ffd0",2.6,10,.95);
+    drawWave(.72,"#a1fff0",1.1,0,.72);
     if(active){
-      const first=points[0],last=points[points.length-1];
-      const fill=ctx.createLinearGradient(0,0,0,h);
-      fill.addColorStop(0,"rgba(38,255,208,.20)");
-      fill.addColorStop(1,"rgba(38,255,208,0)");
-      ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=fill;
+      if(!musicFillGrad||musicGradHeight!==h){
+        musicGradHeight=h;
+        musicFillGrad=ctx.createLinearGradient(0,0,0,h);
+        musicFillGrad.addColorStop(0,"rgba(38,255,208,.20)");
+        musicFillGrad.addColorStop(1,"rgba(38,255,208,0)");
+      }
+      const first=spectrumPoints[0],last=spectrumPoints[count-1];
+      ctx.save();ctx.globalAlpha=.8;ctx.fillStyle=musicFillGrad;
       ctx.beginPath();ctx.moveTo(first.x,centerY);
-      points.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);});
+      for(let i=0;i<count;i++){const p=spectrumPoints[i];if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);}
       ctx.lineTo(last.x,centerY);ctx.closePath();ctx.fill();ctx.restore();
     }
-    const deck=document.querySelector(".eq-console");
-    if(deck)deck.classList.toggle("has-signal",active);
+  }
+  // One poll in flight at a time; results from a stopped session are discarded.
+  let capturePollBusy=false, captureGeneration=0, captureLastSignalAt=0, captureLastRawSignalAt=0, volumeReadBusy=false;
+  function publishSpectrum(values,active){
+    window.dispatchEvent(new CustomEvent("no12:spectrum",{detail:{values,active}}));
+  }
+  function resetSpectrumState(){
+    spectrumLatestValues=[];spectrumLatestFrequencyValues=[];spectrumLatestPeakFrequencies=[];spectrumLatestSignal=false;captureLastRawSignalAt=0;
+    publishSpectrum([],false);
+  }
+  function refreshSpectrumDeviceVolume(plugin){
+    if(!plugin?.getDeviceVolume||volumeReadBusy||Date.now()-spectrumVolumeLastReadAt<500)return;
+    volumeReadBusy=true;spectrumVolumeLastReadAt=Date.now();
+    Promise.resolve(plugin.getDeviceVolume()).then(volume=>{
+      if(volume?.available&&Number.isFinite(Number(volume.percent))){
+        spectrumDeviceVolumePercent=Math.max(0,Math.min(100,Number(volume.percent)));
+        spectrumDeviceVolumeScale=Math.pow(spectrumDeviceVolumePercent/100,1.35);
+      }
+    }).catch(()=>{}).finally(()=>{volumeReadBusy=false;});
   }
   async function pollPlaybackCapture() {
-    if(!capturePolling)return;
+    clearTimeout(captureTimer);
+    if(!capturePolling||capturePollBusy||document.hidden)return;
+    capturePollBusy=true;
+    const generation=captureGeneration, startedAt=performance.now();
+    let failed=false;
     const plugin=getPlugin();
     try {
       if(!plugin?.getVisualizerData)throw new Error("ไม่พบระบบอ่านคลื่นเสียงใน APK");
-      const result=await plugin.getVisualizerData({frequencyMode:spectrumResponseMode==="frequency"});
-      // Playback capture can be pre-device-volume; read Android's actual output
-      // level periodically so the visualizer follows hardware volume keys too.
-      if(plugin?.getDeviceVolume&&Date.now()-spectrumVolumeLastReadAt>=500){
-        spectrumVolumeLastReadAt=Date.now();
-        try{
-          const volume=await plugin.getDeviceVolume();
-          if(volume?.available&&Number.isFinite(Number(volume.percent))){
-            spectrumDeviceVolumePercent=Math.max(0,Math.min(100,Number(volume.percent)));
-            spectrumDeviceVolumeScale=Math.pow(spectrumDeviceVolumePercent/100,1.35);
-          }
-        }catch(_){}
-      }
+      // Read Android's output level in parallel so it never delays the spectrum.
+      refreshSpectrumDeviceVolume(plugin);
+      const result=await plugin.getVisualizerData({frequencyMode:spectrumResponseMode==="frequency",peaks:spectrumPeaksVisible});
+      if(generation!==captureGeneration||!capturePolling)return;
       const values=Array.isArray(result?.spectrum)?result.spectrum:[];
       // Keep native capture alive at 0% volume; only mute the visual signal.
       const active=!!result?.active;
       const inputRms=Number(result?.inputRms)||0;
       const peak=values.reduce((m,v)=>Math.max(m,Number(v)||0),0);
       const average=values.length?values.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0)/values.length:0;
-      // Ignore capture noise and hide bars at zero device volume without stopping capture.
-      const signal=active&&spectrumDeviceVolumePercent>0&&(inputRms>0.00012||(peak>=3&&average>=0.8));
+      // Schmitt-trigger hysteresis + 350 ms release hold: detects quiet single tones (-80 dBFS)
+      // while preventing LIVE/WAITING and Beat Light flicker on brief musical pauses.
+      const nowMs=Date.now();
+      const canShowSignal=active&&spectrumDeviceVolumePercent>0;
+      const rawSignal=canShowSignal&&(inputRms>0.00008||peak>=6||(peak>=3&&average>=0.8));
+      if(rawSignal)captureLastRawSignalAt=nowMs;
+      const holdSignal=canShowSignal&&spectrumLatestSignal&&(inputRms>0.00005||peak>=3||(captureLastRawSignalAt>0&&nowMs-captureLastRawSignalAt<350));
+      const signal=rawSignal||holdSignal;
       const nativeError=String(result?.captureError||"").trim();
       const nativeFailed=result?.captureStatus==="error";
       spectrumLatestValues = values;
       spectrumLatestFrequencyValues = Array.isArray(result?.frequencySpectrum)?result.frequencySpectrum:[];
       spectrumLatestPeakFrequencies = Array.isArray(result?.peakFrequenciesHz)?result.peakFrequenciesHz:[];
       spectrumLatestSignal = signal;
+      if(signal)captureLastSignalAt=nowMs;
+      publishSpectrum(values,signal);
       updateEqSpectrumMeters(values,signal);
-      document.querySelector(".eq-console")?.classList.toggle("has-signal",signal);
       updateBeatLightSignal(values,signal,inputRms);
       const beatStatus=$("beatLightStatus");
       if(beatStatus&&beatLightMode!=="off"&&signal&&beatStatus.dataset.state!=="active"){beatStatus.dataset.state="active";beatStatus.textContent="ไฟกำลังตอบสนองตามจังหวะเพลง";}
       startSpectrumRender();
       if(nativeFailed){
-        capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+        capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();resetSpectrumState();
         $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
         setMusicStatus("ระบบจับเสียงผิดพลาด: "+(nativeError||"ไม่ทราบสาเหตุ"));
       } else if(active&&Number(result?.readCount)>0&&!signal&&Date.now()-captureStartedAt>2500){
@@ -1493,17 +1621,39 @@
         if(!active && Date.now()-captureStartedAt < 8000){
           setMusicStatus("กำลังเริ่มระบบจับเสียง...");
         } else if(!active){
-          capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+          capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();resetSpectrumState();
           $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
           setMusicStatus("ระบบจับเสียงหยุดทำงาน • ลองเริ่มใหม่");
         }
       }
     } catch(err) {
+      if(generation!==captureGeneration)return;
+      failed=true;
       setMusicStatus("อ่านสัญญาณเสียงไม่ได้");
       console.warn("[No12] Visualizer polling failed",err);
     }
-    if(capturePolling)captureTimer=setTimeout(pollPlaybackCapture,120);
+    finally {
+      capturePollBusy=false;
+      if(capturePolling&&!document.hidden){
+        // ~30 reads/s with sound, ~10/s after 2 s of silence, 2/s while failing.
+        const period=failed?500:Date.now()-captureLastSignalAt<2000?33:100;
+        clearTimeout(captureTimer);
+        captureTimer=setTimeout(pollPlaybackCapture,Math.max(0,period-(performance.now()-startedAt)));
+      }
+    }
   }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      clearTimeout(captureTimer);
+      if(spectrumRenderFrame){cancelAnimationFrame(spectrumRenderFrame);spectrumRenderFrame=0;}
+      spectrumLastFrameAt=0;
+    }else if(capturePolling){
+      captureLastSignalAt=Date.now();
+      spectrumIdleKey="";
+      pollPlaybackCapture();
+      startSpectrumRender();
+    }
+  });
   async function startPlaybackCapture() {
     if(captureStarting||capturePolling)return;
     captureStarting=true;$("startMusicCaptureBtn").disabled=true;setMusicStatus("กำลังตรวจสอบระบบจับเสียงภายใน...");
@@ -1512,7 +1662,7 @@
     setMusicStatus("กรุณายืนยันคำขอจับเสียงจาก Android...");
     try {
       await plugin.startPlaybackCapture();
-      captureStartedAt=Date.now();capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
+      captureStartedAt=Date.now();captureGeneration++;captureLastSignalAt=Date.now();captureLastRawSignalAt=0;capturePolling=true;$("stopMusicCaptureBtn").disabled=false;
       setMusicStatus("อนุญาตจับเสียงแล้ว • กำลังรอสัญญาณเสียง");
       const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="กำลังรอสัญญาณเพลงเพื่อขับไฟวิ่ง";
       $("musicCaptureHint").textContent="Android จะขออนุญาตก่อนจับเสียง • แอปต้นทางต้องอนุญาตการจับเสียงด้วย • แอปนี้อ่านเฉพาะเสียง ไม่บันทึกภาพหน้าจอ";
@@ -1526,11 +1676,12 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;clearTimeout(captureTimer);stopSpectrumRender();
+    capturePolling=false;captureGeneration++;clearTimeout(captureTimer);stopSpectrumRender();resetSpectrumState();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
-    updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);setMusicStatus("หยุดจับเสียงภายในแล้ว");
-    const beatStatus=$("beatLightStatus");if(beatStatus&&beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";
+    updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);wakeBeatLight();setMusicStatus("หยุดจับเสียงภายในแล้ว");
+    const beatStatus=$("beatLightStatus");
+    if(beatStatus){beatStatus.dataset.state="";if(beatLightMode!=="off")beatStatus.textContent="รอเพลงเล่น • ไฟจะตอบสนองเมื่อมีสัญญาณเสียง";}
     $("startMusicCaptureBtn").disabled=false;$("stopMusicCaptureBtn").disabled=true;
   }
 
@@ -2545,6 +2696,7 @@
     try{setSpectrumVisible(localStorage.getItem("thanadon-spectrum-visible")!=="0");}catch(_){setSpectrumVisible(true);}
     try{setSpectrumSensitivity(localStorage.getItem("thanadon-spectrum-sensitivity")||"1.8");}catch(_){setSpectrumSensitivity(1.8);}
     $("stopMusicCaptureBtn")?.addEventListener("click", stopPlaybackCapture);
+    setupSpectrumResumeObservers();
     setupMicMonitor();
     setupBluetoothBatteryMonitor();
     setupSpeakerAnalyzerTools();
