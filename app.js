@@ -52,7 +52,7 @@
   let peqBands = DEFAULT_PEQ_BANDS.map(band=>({...band}));
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
-  let subEnabled = false;
+  let subEnabled = false, autoHeadroomEnabled = false, limiterEnabled = true;
 
   let bassProfile = "off", bassProfileAmount = 50;
   const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม",sub:"ซับนุ่มลึก"};
@@ -241,7 +241,7 @@
       subGain: Number($("subGainSlider")?.value || 0) * SUB_RESPONSE_SCALE,
       subCutoff: Number($("subCutoffSlider")?.value || 80),
       crossover: Number($("subCutoffSlider")?.value || 80) / 200,
-      limiter: true,
+      limiter: !!limiterEnabled,
       bandMode: String(bandCount)
     };
 
@@ -960,6 +960,8 @@
       ["Master รวม",dbText(Number($("masterGainSlider").value)+Number($("masterBoostSlider").value))],
       ["Balance",balance===0?"กลาง (0%)":(balance<0?"ซ้าย ":"ขว ")+Math.abs(balance)+"%"],
       ["Device Volume",$("deviceVolSlider").value+"%"],
+      ["Auto Headroom",autoHeadroomEnabled?"เปิด":"ปิด"],
+      ["Output Limiter",limiterEnabled?"เปิด":"ปิด"],
       ["Low-pass Blend",subEnabled?"เปิด":"ปิด"],
       ["Sub Cutoff",$("subCutoffSlider").value+" Hz"],
       ["Sub Gain",dbText($("subGainSlider").value)]
@@ -1005,7 +1007,7 @@
     try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,fullEqMode,customPreset:presets["กำหนดเอง"]||null,peqBands,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
-      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
+      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,autoHeadroom:autoHeadroomEnabled,limiter:limiterEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
   }
   function restore() {
     try {
@@ -1036,6 +1038,8 @@
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
+      autoHeadroomEnabled=s.autoHeadroom===true;if($("autoHeadroomToggle"))$("autoHeadroomToggle").checked=autoHeadroomEnabled;
+      limiterEnabled=s.limiter!==false;if($("limiterToggle"))$("limiterToggle").checked=limiterEnabled;
     } catch (_) {}
   }
 
@@ -1096,6 +1100,7 @@
   }
   function getSafePreampDb() {
     const manualPreamp=Number($("preampSlider")?.value)||0;
+    if(!autoHeadroomEnabled)return manualPreamp;
     // Apply only gentle headroom above +3 dB EQ boost (capped at -4 dB);
     // never cancel out Master Gain / Master Boost and rely on native DynamicsProcessing Limiter (-1 dB) for peaks.
     const eqPeakDb=estimateEqPeakBoostDb();
@@ -1120,6 +1125,11 @@
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     // Sub boost is part of the shared EQ curve, not a second parallel low-pass path.
     nodes.subGain.gain.setTargetAtTime(0,now,.05);
+    if(nodes.comp){
+      const useLim=on&&limiterEnabled;
+      nodes.comp.threshold.setTargetAtTime(useLim?-1:0,now,.05);
+      nodes.comp.ratio.setTargetAtTime(useLim?16:1,now,.05);
+    }
   }
   let meterBuffer=null;
   function updateMeter() {
@@ -2806,6 +2816,22 @@
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();syncNative();persist();renderAdjustmentStatus();});
+    if($("autoHeadroomToggle")){
+      $("autoHeadroomToggle").checked=autoHeadroomEnabled;
+      $("autoHeadroomToggle").addEventListener("change",()=>{
+        autoHeadroomEnabled=$("autoHeadroomToggle").checked;
+        applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+        notify(autoHeadroomEnabled?"เปิด Auto Headroom แล้ว":"ปิด Auto Headroom แล้ว • เสียงดังตามสไลเดอร์");
+      });
+    }
+    if($("limiterToggle")){
+      $("limiterToggle").checked=limiterEnabled;
+      $("limiterToggle").addEventListener("change",()=>{
+        limiterEnabled=$("limiterToggle").checked;
+        applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+        notify(limiterEnabled?"เปิด Output Limiter แล้ว":"ปิด Output Limiter แล้ว • ปลดล็อกความดังเต็มที่");
+      });
+    }
     $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
