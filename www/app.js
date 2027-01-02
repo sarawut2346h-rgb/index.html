@@ -52,7 +52,7 @@
   let peqBands = DEFAULT_PEQ_BANDS.map(band=>({...band}));
   let peqSelectedBand = 0, peqDragPointer = null;
   let peak = -60, maxPeak = -60, clipped = 0, audio = null, nodes = null, toneOn = false, toneOsc = null, toneGain = null, meterFrame = 0;
-  let subEnabled = false;
+  let subEnabled = false, autoHeadroomEnabled = false, limiterEnabled = true;
 
   let bassProfile = "off", bassProfileAmount = 50;
   const bassProfileNames = {off:"ปิด",deep:"เบสลึก",soft:"เบสนิ่ม",sub:"ซับนุ่มลึก"};
@@ -241,7 +241,7 @@
       subGain: Number($("subGainSlider")?.value || 0) * SUB_RESPONSE_SCALE,
       subCutoff: Number($("subCutoffSlider")?.value || 80),
       crossover: Number($("subCutoffSlider")?.value || 80) / 200,
-      limiter: true,
+      limiter: !!limiterEnabled,
       bandMode: String(bandCount)
     };
 
@@ -960,6 +960,8 @@
       ["Master รวม",dbText(Number($("masterGainSlider").value)+Number($("masterBoostSlider").value))],
       ["Balance",balance===0?"กลาง (0%)":(balance<0?"ซ้าย ":"ขว ")+Math.abs(balance)+"%"],
       ["Device Volume",$("deviceVolSlider").value+"%"],
+      ["Auto Headroom",autoHeadroomEnabled?"เปิด":"ปิด"],
+      ["Output Limiter",limiterEnabled?"เปิด":"ปิด"],
       ["Low-pass Blend",subEnabled?"เปิด":"ปิด"],
       ["Sub Cutoff",$("subCutoffSlider").value+" Hz"],
       ["Sub Gain",dbText($("subGainSlider").value)]
@@ -1005,7 +1007,7 @@
     try { localStorage.setItem("no12-eq-state",JSON.stringify({gains,bandCount,activePreset,enabled,fullEqMode,customPreset:presets["กำหนดเอง"]||null,peqBands,
       bass:$("bassBoostSlider")?.value,bassProfile,bassProfileAmount,mid:$("midBoostSlider")?.value,treble:$("trebleBoostSlider")?.value,
       preamp:$("preampSlider")?.value,master:$("masterGainSlider")?.value,boost:$("masterBoostSlider")?.value,
-      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
+      balance:$("balanceSlider")?.value,device:$("deviceVolSlider")?.value,sub:subEnabled,autoHeadroom:autoHeadroomEnabled,limiter:limiterEnabled,cutoff:$("subCutoffSlider")?.value,subGain:$("subGainSlider")?.value})); } catch (_) {}
   }
   function restore() {
     try {
@@ -1036,6 +1038,8 @@
       const map={bassBoostSlider:"bass",midBoostSlider:"mid",trebleBoostSlider:"treble",preampSlider:"preamp",masterGainSlider:"master",masterBoostSlider:"boost",balanceSlider:"balance",deviceVolSlider:"device",subCutoffSlider:"cutoff",subGainSlider:"subGain"};
       Object.entries(map).forEach(([id,key])=>{if(s[key]!==undefined&&$(id))$(id).value=s[key];});
       subEnabled=!!s.sub;$("subToggle").checked=subEnabled;
+      autoHeadroomEnabled=s.autoHeadroom===true;if($("autoHeadroomToggle"))$("autoHeadroomToggle").checked=autoHeadroomEnabled;
+      limiterEnabled=s.limiter!==false;if($("limiterToggle"))$("limiterToggle").checked=limiterEnabled;
     } catch (_) {}
   }
 
@@ -1085,33 +1089,28 @@
     applyAudioSettings();return audio;
   }
   function estimateEqPeakBoostDb() {
-    // Estimate the largest combined boost across the audible spectrum.
-    // This is used only for output headroom, not to alter the EQ curve.
+    // True peak positive band boost across the 31-band curve (no 2.3x Gaussian over-summing).
     let peakDb = 0;
     const effectiveGains = getEffectiveGains();
-    for (let i = 0; i < frequencies.length; i++) {
-      const hz = frequencies[i];
-      let bandDb = 0;
-      for (let j = 0; j < frequencies.length; j++) {
-        const octaveDistance = Math.log2(hz / frequencies[j]);
-        const weight = Math.exp(-0.5 * Math.pow(octaveDistance / 0.30, 2));
-        bandDb += (Number(effectiveGains[j]) || 0) * weight;
-      }
-      const combined = bandDb;
-      peakDb = Math.max(peakDb, combined);
+    for (let i = 0; i < effectiveGains.length; i++) {
+      const g = Number(effectiveGains[i]) || 0;
+      if (g > peakDb) peakDb = g;
     }
     return peakDb;
   }
   function getSafePreampDb() {
     const manualPreamp=Number($("preampSlider")?.value)||0;
-    const masterDb=(Number($("masterGainSlider")?.value)||0)+(Number($("masterBoostSlider")?.value)||0);
-    // Share exactly the same headroom compensation with the native DSP payload.
-    const autoHeadroomDb=Math.max(0,estimateEqPeakBoostDb()+Math.max(0,masterDb)+1.5);
+    if(!autoHeadroomEnabled)return manualPreamp;
+    // Apply only gentle headroom above +3 dB EQ boost (capped at -4 dB);
+    // never cancel out Master Gain / Master Boost and rely on native DynamicsProcessing Limiter (-1 dB) for peaks.
+    const eqPeakDb=estimateEqPeakBoostDb();
+    const autoHeadroomDb=eqPeakDb>3?Math.min(4.0,(eqPeakDb-3)*0.35):0;
     return manualPreamp-autoHeadroomDb;
   }
   function applyAudioSettings() {
     if(!nodes||!audio)return;
     const now=audio.currentTime, on=enabled;
+    const masterDb=(Number($("masterGainSlider")?.value)||0)+(Number($("masterBoostSlider")?.value)||0);
     const safePreampDb=getSafePreampDb();
     nodes.pre.gain.setTargetAtTime(on?Math.pow(10,safePreampDb/20):1,now,.05);
     // Bass/Mid/Treble are already included in the shared frequency-response curve.
@@ -1126,6 +1125,11 @@
     nodes.sub.frequency.setTargetAtTime(Number($("subCutoffSlider").value),now,.05);
     // Sub boost is part of the shared EQ curve, not a second parallel low-pass path.
     nodes.subGain.gain.setTargetAtTime(0,now,.05);
+    if(nodes.comp){
+      const useLim=on&&limiterEnabled;
+      nodes.comp.threshold.setTargetAtTime(useLim?-1:0,now,.05);
+      nodes.comp.ratio.setTargetAtTime(useLim?16:1,now,.05);
+    }
   }
   let meterBuffer=null;
   function updateMeter() {
@@ -1221,6 +1225,9 @@
     spectrumIdleKey = "";
     if (capturePolling && !document.hidden && spectrumVisible && !spectrumRenderFrame) {
       startSpectrumRender();
+    }
+    if (capturePolling && !document.hidden) {
+      startEqMeterRender();
     }
   }
   function setupSpectrumResumeObservers() {
@@ -1346,62 +1353,147 @@
       }
     }
   }
-  let eqMeterCache=[], eqConsoleCache=null;
+  let eqMeterCache=[], eqConsoleCache=null, eqConsoleSignalState=null;
+  let eqMeterFrame=0, eqMeterLastTime=0;
+  const EQ_LOG_SPAN = Math.log(20000 / 20);
   function getEqConsole(){
-    if(!eqConsoleCache||!eqConsoleCache.isConnected)eqConsoleCache=document.querySelector(".eq-console");
+    if(!eqConsoleCache||!eqConsoleCache.isConnected){
+      eqConsoleCache=document.querySelector(".eq-console");
+      eqConsoleSignalState=null;
+    }
     return eqConsoleCache;
   }
   function getEqMeters(){
     // renderBands() replaces the nodes, which invalidates the cache.
     if(!eqMeterCache.length||!eqMeterCache[0].cell.isConnected){
-      eqMeterCache=Array.from(document.querySelectorAll(".eq-console-band"),cell=>({cell,meter:cell.querySelector(".eq-console-spectrum-meter")}));
+      eqMeterCache=Array.from(document.querySelectorAll(".eq-console-band"),cell=>{
+        const meter=cell.querySelector(".eq-console-spectrum-meter");
+        const freq=Number(cell.dataset.eqFrequency)||20;
+        const position=Math.max(0,Math.min(1,Math.log(freq/20)/EQ_LOG_SPAN));
+        const exactBandIndex=frequencies.indexOf(freq);
+        return {
+          cell, meter, freq, position, exactBandIndex,
+          isBass: freq<=160,
+          current: 0, target: 0,
+          lastScaleInt: -1, lastOn: false
+        };
+      });
     }
     return eqMeterCache;
+  }
+  function applyEqMeterStyle(entry, scale){
+    const meter=entry.meter;
+    if(!meter)return;
+    const clamped=scale<=0.004?0:Math.min(1,scale);
+    const scaleInt=Math.round(clamped*200);
+    if(scaleInt!==entry.lastScaleInt){
+      entry.lastScaleInt=scaleInt;
+      meter.style.transform="translate3d(-50%,0,0) scaleY("+(scaleInt*0.005)+")";
+    }
+    const isOn=scaleInt>0;
+    if(isOn!==entry.lastOn){
+      entry.lastOn=isOn;
+      meter.classList.toggle("is-active",isOn);
+    }
+  }
+  function stopEqMeterRender(){
+    if(eqMeterFrame){cancelAnimationFrame(eqMeterFrame);eqMeterFrame=0;}
+    eqMeterLastTime=0;
+  }
+  function runEqMeterFrame(timestamp){
+    eqMeterFrame=0;
+    if(document.hidden)return;
+    const consoleRoot=getEqConsole();
+    if(!consoleRoot||consoleRoot.offsetParent===null){eqMeterLastTime=0;return;}
+    const dt=eqMeterLastTime?Math.min(50,Math.max(8,timestamp-eqMeterLastTime)):(1000/60);
+    eqMeterLastTime=timestamp;
+    const attack=frameBlend(0.65,dt);
+    const decay=frameBlend(0.24,dt);
+    const meters=getEqMeters();
+    let anyMoving=false;
+    for(let i=0;i<meters.length;i++){
+      const entry=meters[i];
+      if(!entry.meter)continue;
+      const target=entry.target;
+      let cur=entry.current;
+      const diff=target-cur;
+      if(Math.abs(diff)>0.002){
+        cur+=diff*(diff>0?attack:decay);
+        if(target===0&&cur<0.004)cur=0;
+        else if(Math.abs(target-cur)<=0.002)cur=target;
+        else anyMoving=true;
+      }else{
+        cur=target;
+      }
+      entry.current=cur;
+      applyEqMeterStyle(entry,cur);
+    }
+    if(anyMoving){
+      eqMeterFrame=requestAnimationFrame(runEqMeterFrame);
+    }else{
+      eqMeterLastTime=0;
+    }
+  }
+  function startEqMeterRender(){
+    if(eqMeterFrame||document.hidden)return;
+    const consoleRoot=getEqConsole();
+    if(!consoleRoot||consoleRoot.offsetParent===null)return;
+    eqMeterLastTime=0;
+    eqMeterFrame=requestAnimationFrame(runEqMeterFrame);
   }
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
       ? spectrumLatestFrequencyValues
       : (Array.isArray(values)?values:[]);
-    const active=!!hasSignal&&source.length>0;
+    const srcLen=source.length;
+    const active=!!hasSignal&&srcLen>0;
     updateEqModeStatus(active);
-    for(const {cell,meter} of getEqMeters()){
-      if(!meter)continue;
-      const freq=Number(cell.dataset.eqFrequency)||20;
-      const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
-      const exactBandIndex=frequencies.indexOf(freq);
-      const center=source.length?(source.length===31&&exactBandIndex>=0?exactBandIndex:position*(source.length-1)):0;
-      let energy=0,total=0;
-      if(source.length&&spectrumResponseMode==="frequency"){
-        const exactIndex=frequencies.indexOf(freq);
-        const index=exactIndex>=0&&source.length===31?exactIndex:Math.max(0,Math.min(source.length-1,Math.round(center)));
-        energy=Math.max(0,Number(source[index])||0);
-        total=1;
-      }else if(source.length){
-        const nearest=Math.round(center);
-        for(let offset=-1;offset<=1;offset++){
-          const index=Math.max(0,Math.min(source.length-1,nearest+offset));
-          const weight=offset===0?2:1;
-          energy+=(Number(source[index])||0)*weight;total+=weight;
+    const isFreqMode=spectrumResponseMode==="frequency";
+    const isBassOnly=spectrumMeterMode==="bass";
+    const scaleFactor=spectrumSensitivity*spectrumDeviceVolumeScale;
+    const meters=getEqMeters();
+    const consoleRoot=getEqConsole();
+    const consoleVisible=!!(consoleRoot&&consoleRoot.offsetParent!==null&&!document.hidden);
+    const snapZero=!active&&!capturePolling;
+    let needsAnim=false;
+    for(let i=0;i<meters.length;i++){
+      const entry=meters[i];
+      if(!entry.meter)continue;
+      let target=0;
+      if(active&&(!isBassOnly||entry.isBass)){
+        let energy=0;
+        if(isFreqMode){
+          const idx=(srcLen===31&&entry.exactBandIndex>=0)
+            ? entry.exactBandIndex
+            : Math.max(0,Math.min(srcLen-1,Math.round(entry.position*(srcLen-1))));
+          energy=Math.max(0,Number(source[idx])||0);
+        }else{
+          const center=(srcLen===31&&entry.exactBandIndex>=0)?entry.exactBandIndex:entry.position*(srcLen-1);
+          const nearest=Math.round(center);
+          const idx0=nearest>0?nearest-1:0;
+          const idx2=nearest<srcLen-1?nearest+1:srcLen-1;
+          energy=((Number(source[idx0])||0)+(Number(source[nearest])||0)*2+(Number(source[idx2])||0))*0.25;
         }
+        const raw=Math.max(0,Math.min(100,energy*scaleFactor));
+        target=raw<1?0:raw*0.01;
       }
-      const meterEnergy=spectrumMeterMode==="bass"?(freq<=160?(total?energy/total:0):0):(total?energy/total:0);
-      const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
-      const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
-      const percent=(level/14*100).toFixed(1)+"%";
-      if(meter.dataset.level!==String(level)){
-        meter.dataset.level=String(level);
-        meter.style.setProperty("--meter-level",percent);
-      }
-      const isOn=active&&level>0;
-      if(meter.dataset.active!==String(isOn)){
-        meter.dataset.active=String(isOn);
-        meter.classList.toggle("is-active",isOn);
+      entry.target=target;
+      if(snapZero){
+        entry.current=0;
+        applyEqMeterStyle(entry,0);
+      }else if(Math.abs(entry.target-entry.current)>0.002||entry.lastScaleInt<0){
+        needsAnim=true;
       }
     }
-    const consoleRoot=getEqConsole();
-    if(consoleRoot&&consoleRoot.dataset.signal!==String(active)){
+    if(consoleRoot&&eqConsoleSignalState!==active){
+      eqConsoleSignalState=active;
       consoleRoot.dataset.signal=String(active);
       consoleRoot.classList.toggle("has-signal",active);
+    }
+    if(snapZero){
+      stopEqMeterRender();
+    }else if(needsAnim&&consoleVisible){
+      startEqMeterRender();
     }
   }
 
@@ -1647,11 +1739,13 @@
       clearTimeout(captureTimer);
       if(spectrumRenderFrame){cancelAnimationFrame(spectrumRenderFrame);spectrumRenderFrame=0;}
       spectrumLastFrameAt=0;
+      stopEqMeterRender();
     }else if(capturePolling){
       captureLastSignalAt=Date.now();
       spectrumIdleKey="";
       pollPlaybackCapture();
       startSpectrumRender();
+      startEqMeterRender();
     }
   });
   async function startPlaybackCapture() {
@@ -1676,7 +1770,7 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;captureGeneration++;clearTimeout(captureTimer);stopSpectrumRender();resetSpectrumState();
+    capturePolling=false;captureGeneration++;clearTimeout(captureTimer);stopSpectrumRender();stopEqMeterRender();resetSpectrumState();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);wakeBeatLight();setMusicStatus("หยุดจับเสียงภายในแล้ว");
@@ -2722,6 +2816,22 @@
     $("resetPeakBtn").addEventListener("click",()=>{peak=-60;maxPeak=-60;clipped=0;$("peakDbVal").textContent="-60.0 dB";$("maxPeakVal").textContent="-60.0 dB";$("clipCountLabel").textContent="Clipped: 0";});
     $("testToneBtn").addEventListener("click",toggleTone);
     $("subToggle").addEventListener("change",()=>{subEnabled=$("subToggle").checked;applyAudioSettings();syncNative();persist();renderAdjustmentStatus();});
+    if($("autoHeadroomToggle")){
+      $("autoHeadroomToggle").checked=autoHeadroomEnabled;
+      $("autoHeadroomToggle").addEventListener("change",()=>{
+        autoHeadroomEnabled=$("autoHeadroomToggle").checked;
+        applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+        notify(autoHeadroomEnabled?"เปิด Auto Headroom แล้ว":"ปิด Auto Headroom แล้ว • เสียงดังตามสไลเดอร์");
+      });
+    }
+    if($("limiterToggle")){
+      $("limiterToggle").checked=limiterEnabled;
+      $("limiterToggle").addEventListener("change",()=>{
+        limiterEnabled=$("limiterToggle").checked;
+        applyAudioSettings();syncNative();persist();renderAdjustmentStatus();
+        notify(limiterEnabled?"เปิด Output Limiter แล้ว":"ปิด Output Limiter แล้ว • ปลดล็อกความดังเต็มที่");
+      });
+    }
     $("bassProfileSelect")?.addEventListener("change",e=>setBassProfile(e.target.value));
     $("bassProfileAmount")?.addEventListener("input",e=>setBassProfileAmount(e.target.value));
     wireSlider("bassBoostSlider","bassBoostVal",dbText);wireSlider("midBoostSlider","midBoostVal",dbText);wireSlider("trebleBoostSlider","trebleBoostVal",dbText);
