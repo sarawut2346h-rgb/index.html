@@ -1,0 +1,44 @@
+name: Publish APK Release
+on:
+  workflow_run:
+    workflows: ["Build T Equalizer Pro APK"]
+    types: [completed]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download signed Release APK artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Thanadon-Eq-Pro-release-apk
+          path: ./release
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Publish signed Release APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BUILD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILD_BRANCH" != "main" ]; then
+            echo "::notice::Build came from branch '$BUILD_BRANCH'; only main is allowed to publish a release."
+            exit 0
+          fi
+          if [ "$BUILD_CONCLUSION" != "success" ]; then
+            echo "::notice::Source Build did not succeed; skipping publication."
+            exit 0
+          fi
+          APK="$(find ./release -type f -name 'app-release.apk' -print -quit || true)"
+          if [ -z "$APK" ]; then
+            echo "::notice::No signed Release APK artifact was produced. Skipping publication; Debug APKs are never published as production releases."
+            exit 0
+          fi
+          TAG="apk-release-${RUN_NUMBER}"
+          gh release create "$TAG" "$APK" --repo "${GITHUB_REPOSITORY}" --title "Thanadon Eq Pro ${TAG}" --notes "Signed Release APK. Commit: ${SHA}"
