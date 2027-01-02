@@ -683,8 +683,8 @@
     .eq-console-freq{min-height:14px;color:#b6c6d0;font-size:.58rem;font-weight:750;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
     .eq-console-band{position:relative;overflow:hidden}
     .eq-console-track{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2px}
-    .eq-console-spectrum-meter{position:relative;z-index:1;display:block;width:5px;height:104px;flex:0 0 5px;overflow:hidden;border-radius:2px;background:linear-gradient(to top,#347bff 0% 6%,transparent 6% 8%,#347bff 8% 14%,transparent 14% 16%,#19bfff 16% 22%,transparent 22% 24%,#19bfff 24% 30%,transparent 30% 32%,#20e2cf 32% 38%,transparent 38% 40%,#20e2cf 40% 46%,transparent 46% 48%,#65e66d 48% 54%,transparent 54% 56%,#65e66d 56% 62%,transparent 62% 64%,#d5ed4b 64% 70%,transparent 70% 72%,#d5ed4b 72% 78%,transparent 78% 80%,#ffd044 80% 86%,transparent 86% 88%,#ffd044 88% 92%,transparent 92% 94%,#ff853c 94% 97%,transparent 97% 98%,#ff4d70 98% 100%);clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);transition:clip-path 115ms linear;will-change:clip-path}
-    .eq-console-spectrum-meter.is-active{filter:drop-shadow(0 0 3px #20c9ff)}
+    .eq-console-spectrum-meter{position:relative;z-index:1;display:block;width:5px;height:104px;flex:0 0 5px;overflow:hidden;border-radius:2px;background:linear-gradient(to top,#347bff 0%,#19bfff 28%,#20e2cf 52%,#65e66d 68%,#d5ed4b 80%,#ffd044 90%,#ff4d70 100%);transform:scaleY(0);transform-origin:50% 100%;opacity:0;will-change:transform,opacity;contain:layout paint style}
+    .eq-console-spectrum-meter.is-active{opacity:1}
     input[type="range"].eq-console-slider{position:relative;z-index:1;-webkit-appearance:slider-vertical;appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;width:23px;height:110px;margin:0;background:transparent;accent-color:#57d9bc;cursor:pointer;touch-action:pan-x}
     .eq-console-slider::-webkit-slider-runnable-track{background:linear-gradient(90deg,#101923,#273642,#101923);border:1px solid rgba(150,175,190,.28);border-radius:4px;width:5px}
     .eq-console-slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:11px;border-radius:3px;background:linear-gradient(180deg,#f1f5f6,#778995 48%,#263642);border:1px solid #9eb1bb;box-shadow:0 1px 4px #000}
@@ -2359,16 +2359,15 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       left:50%;
       width:4px!important;
       height:auto!important;
-      transform:translateX(-50%);
+      transform:translate3d(-50%,0,0) scaleY(0);
+      transform-origin:50% 100%;
       border-radius:999px;
       overflow:hidden;
-      clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);
-      -webkit-clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);
     }
     .eq-console.is-full .eq-console-spectrum-tube{width:7px}
     .eq-console.is-full .eq-console-spectrum-meter{width:3px!important}
     .eq-console .eq-console-spectrum-meter.is-active{
-      filter:drop-shadow(0 0 3px rgba(68,220,235,.58));
+      opacity:1;
     }
 
     /* Dec 28: the thick glass tube is the actual EQ rail; remove the legacy thin rail. */
@@ -2442,20 +2441,16 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       height:auto!important;
       min-height:0!important;
       flex:none!important;
-      transform:translateX(-50%)!important;
+      transform:translate3d(-50%,0,0) scaleY(0);
+      transform-origin:50% 100%;
       border-radius:999px!important;
       overflow:hidden!important;
       background:linear-gradient(to top,
         #2563eb 0%,#0ea5e9 24%,#22d3ee 48%,#6366f1 72%,#a855f7 100%);
-      clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);
-      -webkit-clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0);
-      filter:drop-shadow(0 0 4px rgba(34,211,238,.55));
-      transition:clip-path 90ms linear;
       pointer-events:none;
     }
     .eq-console .eq-console-spectrum-meter.is-active{
-      filter:drop-shadow(0 0 5px rgba(34,211,238,.85))
-             drop-shadow(0 0 8px rgba(139,92,246,.55));
+      opacity:1;
     }
     .eq-console .eq-console-zero{
       z-index:4;
@@ -2565,6 +2560,7 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       box-shadow:inset 1px 0 2px rgba(220,248,255,.22),
         inset -1px 0 2px rgba(90,160,195,.18),
         0 0 4px rgba(105,205,235,.15)!important;
+      contain:layout paint style!important;
     }
     .eq-console .eq-console-spectrum-tube::before{
       content:"";position:absolute;left:1px;top:5px;bottom:5px;width:1px;
@@ -2585,17 +2581,24 @@ input[type="range"].eq-console-slider{accent-color:var(--accent-primary)!importa
       left:50%!important;top:3px!important;bottom:3px!important;
       width:4px!important;height:auto!important;max-height:none!important;
       min-height:0!important;flex:none!important;
-      transform:translateX(-50%)!important;border-radius:999px!important;
+      transform:translate3d(-50%,0,0) scaleY(0);
+      transform-origin:50% 100%!important;
+      border-radius:999px!important;
       overflow:hidden!important;
       background:linear-gradient(to top,#347bff 0%,#19bfff 28%,
         #20e2cf 52%,#65e66d 68%,#d5ed4b 80%,#ffd044 90%,#ff4d70 100%)!important;
-      clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0)!important;
-      -webkit-clip-path:inset(calc(100% - var(--meter-level,0%)) 0 0 0)!important;
-      transition:clip-path 115ms linear!important;
+      clip-path:none!important;
+      -webkit-clip-path:none!important;
+      filter:none!important;
+      transition:none!important;
+      opacity:0;
+      contain:layout paint style!important;
+      will-change:transform,opacity!important;
       pointer-events:none!important;
     }
     .eq-console .eq-console-spectrum-meter.is-active{
-      filter:drop-shadow(0 0 3px rgba(68,220,235,.7))!important;
+      filter:none!important;
+      opacity:1;
     }
     .eq-console .eq-console-zero{
       z-index:3!important;height:1px!important;

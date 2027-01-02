@@ -1222,6 +1222,9 @@
     if (capturePolling && !document.hidden && spectrumVisible && !spectrumRenderFrame) {
       startSpectrumRender();
     }
+    if (capturePolling && !document.hidden) {
+      startEqMeterRender();
+    }
   }
   function setupSpectrumResumeObservers() {
     if (spectrumPageObserver) return;
@@ -1346,62 +1349,147 @@
       }
     }
   }
-  let eqMeterCache=[], eqConsoleCache=null;
+  let eqMeterCache=[], eqConsoleCache=null, eqConsoleSignalState=null;
+  let eqMeterFrame=0, eqMeterLastTime=0;
+  const EQ_LOG_SPAN = Math.log(20000 / 20);
   function getEqConsole(){
-    if(!eqConsoleCache||!eqConsoleCache.isConnected)eqConsoleCache=document.querySelector(".eq-console");
+    if(!eqConsoleCache||!eqConsoleCache.isConnected){
+      eqConsoleCache=document.querySelector(".eq-console");
+      eqConsoleSignalState=null;
+    }
     return eqConsoleCache;
   }
   function getEqMeters(){
     // renderBands() replaces the nodes, which invalidates the cache.
     if(!eqMeterCache.length||!eqMeterCache[0].cell.isConnected){
-      eqMeterCache=Array.from(document.querySelectorAll(".eq-console-band"),cell=>({cell,meter:cell.querySelector(".eq-console-spectrum-meter")}));
+      eqMeterCache=Array.from(document.querySelectorAll(".eq-console-band"),cell=>{
+        const meter=cell.querySelector(".eq-console-spectrum-meter");
+        const freq=Number(cell.dataset.eqFrequency)||20;
+        const position=Math.max(0,Math.min(1,Math.log(freq/20)/EQ_LOG_SPAN));
+        const exactBandIndex=frequencies.indexOf(freq);
+        return {
+          cell, meter, freq, position, exactBandIndex,
+          isBass: freq<=160,
+          current: 0, target: 0,
+          lastScaleInt: -1, lastOn: false
+        };
+      });
     }
     return eqMeterCache;
+  }
+  function applyEqMeterStyle(entry, scale){
+    const meter=entry.meter;
+    if(!meter)return;
+    const clamped=scale<=0.004?0:Math.min(1,scale);
+    const scaleInt=Math.round(clamped*200);
+    if(scaleInt!==entry.lastScaleInt){
+      entry.lastScaleInt=scaleInt;
+      meter.style.transform="translate3d(-50%,0,0) scaleY("+(scaleInt*0.005)+")";
+    }
+    const isOn=scaleInt>0;
+    if(isOn!==entry.lastOn){
+      entry.lastOn=isOn;
+      meter.classList.toggle("is-active",isOn);
+    }
+  }
+  function stopEqMeterRender(){
+    if(eqMeterFrame){cancelAnimationFrame(eqMeterFrame);eqMeterFrame=0;}
+    eqMeterLastTime=0;
+  }
+  function runEqMeterFrame(timestamp){
+    eqMeterFrame=0;
+    if(document.hidden)return;
+    const consoleRoot=getEqConsole();
+    if(!consoleRoot||consoleRoot.offsetParent===null){eqMeterLastTime=0;return;}
+    const dt=eqMeterLastTime?Math.min(50,Math.max(8,timestamp-eqMeterLastTime)):(1000/60);
+    eqMeterLastTime=timestamp;
+    const attack=frameBlend(0.65,dt);
+    const decay=frameBlend(0.24,dt);
+    const meters=getEqMeters();
+    let anyMoving=false;
+    for(let i=0;i<meters.length;i++){
+      const entry=meters[i];
+      if(!entry.meter)continue;
+      const target=entry.target;
+      let cur=entry.current;
+      const diff=target-cur;
+      if(Math.abs(diff)>0.002){
+        cur+=diff*(diff>0?attack:decay);
+        if(target===0&&cur<0.004)cur=0;
+        else if(Math.abs(target-cur)<=0.002)cur=target;
+        else anyMoving=true;
+      }else{
+        cur=target;
+      }
+      entry.current=cur;
+      applyEqMeterStyle(entry,cur);
+    }
+    if(anyMoving){
+      eqMeterFrame=requestAnimationFrame(runEqMeterFrame);
+    }else{
+      eqMeterLastTime=0;
+    }
+  }
+  function startEqMeterRender(){
+    if(eqMeterFrame||document.hidden)return;
+    const consoleRoot=getEqConsole();
+    if(!consoleRoot||consoleRoot.offsetParent===null)return;
+    eqMeterLastTime=0;
+    eqMeterFrame=requestAnimationFrame(runEqMeterFrame);
   }
   function updateEqSpectrumMeters(values,hasSignal) {
     const source=spectrumResponseMode==="frequency"&&Array.isArray(spectrumLatestFrequencyValues)&&spectrumLatestFrequencyValues.length
       ? spectrumLatestFrequencyValues
       : (Array.isArray(values)?values:[]);
-    const active=!!hasSignal&&source.length>0;
+    const srcLen=source.length;
+    const active=!!hasSignal&&srcLen>0;
     updateEqModeStatus(active);
-    for(const {cell,meter} of getEqMeters()){
-      if(!meter)continue;
-      const freq=Number(cell.dataset.eqFrequency)||20;
-      const position=Math.max(0,Math.min(1,Math.log(freq/20)/Math.log(20000/20)));
-      const exactBandIndex=frequencies.indexOf(freq);
-      const center=source.length?(source.length===31&&exactBandIndex>=0?exactBandIndex:position*(source.length-1)):0;
-      let energy=0,total=0;
-      if(source.length&&spectrumResponseMode==="frequency"){
-        const exactIndex=frequencies.indexOf(freq);
-        const index=exactIndex>=0&&source.length===31?exactIndex:Math.max(0,Math.min(source.length-1,Math.round(center)));
-        energy=Math.max(0,Number(source[index])||0);
-        total=1;
-      }else if(source.length){
-        const nearest=Math.round(center);
-        for(let offset=-1;offset<=1;offset++){
-          const index=Math.max(0,Math.min(source.length-1,nearest+offset));
-          const weight=offset===0?2:1;
-          energy+=(Number(source[index])||0)*weight;total+=weight;
+    const isFreqMode=spectrumResponseMode==="frequency";
+    const isBassOnly=spectrumMeterMode==="bass";
+    const scaleFactor=spectrumSensitivity*spectrumDeviceVolumeScale;
+    const meters=getEqMeters();
+    const consoleRoot=getEqConsole();
+    const consoleVisible=!!(consoleRoot&&consoleRoot.offsetParent!==null&&!document.hidden);
+    const snapZero=!active&&!capturePolling;
+    let needsAnim=false;
+    for(let i=0;i<meters.length;i++){
+      const entry=meters[i];
+      if(!entry.meter)continue;
+      let target=0;
+      if(active&&(!isBassOnly||entry.isBass)){
+        let energy=0;
+        if(isFreqMode){
+          const idx=(srcLen===31&&entry.exactBandIndex>=0)
+            ? entry.exactBandIndex
+            : Math.max(0,Math.min(srcLen-1,Math.round(entry.position*(srcLen-1))));
+          energy=Math.max(0,Number(source[idx])||0);
+        }else{
+          const center=(srcLen===31&&entry.exactBandIndex>=0)?entry.exactBandIndex:entry.position*(srcLen-1);
+          const nearest=Math.round(center);
+          const idx0=nearest>0?nearest-1:0;
+          const idx2=nearest<srcLen-1?nearest+1:srcLen-1;
+          energy=((Number(source[idx0])||0)+(Number(source[nearest])||0)*2+(Number(source[idx2])||0))*0.25;
         }
+        const raw=Math.max(0,Math.min(100,energy*scaleFactor));
+        target=raw<1?0:raw*0.01;
       }
-      const meterEnergy=spectrumMeterMode==="bass"?(freq<=160?(total?energy/total:0):0):(total?energy/total:0);
-      const raw=active?Math.max(0,Math.min(100,meterEnergy*spectrumSensitivity*spectrumDeviceVolumeScale)):0;
-      const level=raw<1?0:Math.max(1,Math.min(14,Math.ceil(raw/100*14)));
-      const percent=(level/14*100).toFixed(1)+"%";
-      if(meter.dataset.level!==String(level)){
-        meter.dataset.level=String(level);
-        meter.style.setProperty("--meter-level",percent);
-      }
-      const isOn=active&&level>0;
-      if(meter.dataset.active!==String(isOn)){
-        meter.dataset.active=String(isOn);
-        meter.classList.toggle("is-active",isOn);
+      entry.target=target;
+      if(snapZero){
+        entry.current=0;
+        applyEqMeterStyle(entry,0);
+      }else if(Math.abs(entry.target-entry.current)>0.002||entry.lastScaleInt<0){
+        needsAnim=true;
       }
     }
-    const consoleRoot=getEqConsole();
-    if(consoleRoot&&consoleRoot.dataset.signal!==String(active)){
+    if(consoleRoot&&eqConsoleSignalState!==active){
+      eqConsoleSignalState=active;
       consoleRoot.dataset.signal=String(active);
       consoleRoot.classList.toggle("has-signal",active);
+    }
+    if(snapZero){
+      stopEqMeterRender();
+    }else if(needsAnim&&consoleVisible){
+      startEqMeterRender();
     }
   }
 
@@ -1647,11 +1735,13 @@
       clearTimeout(captureTimer);
       if(spectrumRenderFrame){cancelAnimationFrame(spectrumRenderFrame);spectrumRenderFrame=0;}
       spectrumLastFrameAt=0;
+      stopEqMeterRender();
     }else if(capturePolling){
       captureLastSignalAt=Date.now();
       spectrumIdleKey="";
       pollPlaybackCapture();
       startSpectrumRender();
+      startEqMeterRender();
     }
   });
   async function startPlaybackCapture() {
@@ -1676,7 +1766,7 @@
     } finally {captureStarting=false;}
   }
   async function stopPlaybackCapture() {
-    capturePolling=false;captureGeneration++;clearTimeout(captureTimer);stopSpectrumRender();resetSpectrumState();
+    capturePolling=false;captureGeneration++;clearTimeout(captureTimer);stopSpectrumRender();stopEqMeterRender();resetSpectrumState();
     try {const plugin=getPlugin();if(plugin?.stopPlaybackCapture)await plugin.stopPlaybackCapture();}catch(err){console.warn("[No12] Stop capture failed",err);}
 
     updateEqSpectrumMeters([],false);drawMusicSpectrum([],false);updateBeatLightSignal([],false);wakeBeatLight();setMusicStatus("หยุดจับเสียงภายในแล้ว");
