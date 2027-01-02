@@ -2379,54 +2379,510 @@ jobs:
           import android.util.Log;
 
           public class No12PlaybackCaptureService extends Service {
+            private static final int RELEASE_STATE_ACTIVE = 0;
+            private static final int RELEASE_STATE_RELEASING = 1;
+            private static final int RELEASE_STATE_RELEASED = 2;
+            private static final int RELEASE_STATE_FAILED = 3;
+            private static final int RELEASE_STATE_PERMANENTLY_FAILED = 4;
+            private static final int MAX_RELEASE_ATTEMPTS = 3;
+
+            private static final int TEARDOWN_STATE_PENDING = 0;
+            private static final int TEARDOWN_STATE_RUNNING = 1;
+            private static final int TEARDOWN_STATE_COMPLETED = 2;
+            private static final int TEARDOWN_STATE_FAILED = 3;
+            private static final int TEARDOWN_STATE_PERMANENTLY_FAILED = 4;
+
             private static final Object FRAME_LOCK = new Object();
             private static volatile No12Analyzer.Frame frame = No12Analyzer.Frame.EMPTY;
             private static volatile long lastDemandMs = 0;
             private static volatile boolean wantPeaks = false;
             private static volatile boolean active = false;
             private static volatile String captureStatus = "idle", captureError = "";
+            private static boolean captureErrorIsReleaseFailure = false;
             private static volatile int readCount = 0;
+            private static final java.util.concurrent.ExecutorService START_EXECUTOR =
+                java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                  Thread t = new Thread(r, "No12CaptureStart");
+                  t.setDaemon(true);
+                  return t;
+                });
+            private static final java.util.concurrent.ExecutorService TEARDOWN_EXECUTOR =
+                java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                  Thread t = new Thread(r, "No12CaptureTeardown");
+                  t.setDaemon(true);
+                  return t;
+                });
             private static long captureEpoch = 0L;
             private static long startSequence = 0L;
             private static int startingCount = 0;
             private static int liveRecorderCount = 0;
+            private static int liveProjectionCount = 0;
+            private static int pendingTeardownCount = 0;
+            private static int failedRecorderReleaseCount = 0;
+            private static int failedProjectionReleaseCount = 0;
+            private static int failedTeardownCount = 0;
+            private static int permanentFailureCount = 0;
+            private static boolean counterIntegrityError = false;
+            private static String counterIntegrityMessage = "";
+            private static final java.util.ArrayList<ManagedRecorder> FAILED_RECORDERS = new java.util.ArrayList<>();
+            private static final java.util.ArrayList<ManagedProjection> FAILED_PROJECTIONS = new java.util.ArrayList<>();
+            private static final java.util.ArrayList<DetachedCapture> FAILED_TEARDOWNS = new java.util.ArrayList<>();
             private static No12PlaybackCaptureService activeInstance = null;
+
+            private static final class StopSnapshot {
+              final long stopEpoch;
+              final long startSeq;
+              StopSnapshot(long stopEpoch, long startSeq) {
+                this.stopEpoch = stopEpoch;
+                this.startSeq = startSeq;
+              }
+            }
+
+            /**
+             * Detached native resource ownership bundle transferred from state transition to TEARDOWN_EXECUTOR.
+             * Tracks its own teardownState, attempts, and pendingTeardownCount ownership to prevent loss,
+             * duplicate concurrent teardown, or counter underflow/double-decrement.
+             */
+            private static final class DetachedCapture {
+              final StopSnapshot snapshot;
+              final long endedToken;
+              final ManagedRecorder recorder;
+              final boolean readerOwned;
+              final ManagedProjection projection;
+              private int teardownState = TEARDOWN_STATE_PENDING;
+              private int teardownAttempts = 0;
+              private boolean pendingCounted = false;
+              private boolean pendingCountDecremented = false;
+              private boolean permanentCounted = false;
+
+              DetachedCapture(StopSnapshot snapshot, long endedToken, ManagedRecorder recorder, boolean readerOwned,
+                              ManagedProjection projection) {
+                this.snapshot = snapshot;
+                this.endedToken = endedToken;
+                this.recorder = recorder;
+                this.readerOwned = readerOwned;
+                this.projection = projection;
+              }
+
+              boolean hasNativeResources() {
+                return recorder != null || projection != null;
+              }
+
+              void markPendingCountedLocked() {
+                if (pendingCounted) {
+                  recordCounterIntegrityErrorLocked("DetachedCapture double pendingTeardownCount increment");
+                  return;
+                }
+                pendingCounted = true;
+                pendingTeardownCount++;
+              }
+
+              void decrementPendingCountIfOwnedLocked() {
+                if (!pendingCounted || pendingCountDecremented) {
+                  recordCounterIntegrityErrorLocked("DetachedCapture invalid pendingTeardownCount decrement (counted="
+                      + pendingCounted + ", decremented=" + pendingCountDecremented + ")");
+                  return;
+                }
+                if (pendingTeardownCount <= 0) {
+                  recordCounterIntegrityErrorLocked("pendingTeardownCount underflow detected (count=" + pendingTeardownCount + ")");
+                  return;
+                }
+                pendingCountDecremented = true;
+                pendingTeardownCount--;
+              }
+            }
             private long activeCaptureToken = 0L;
             private boolean readerOwned = false;
             private volatile boolean running = false;
             private volatile ManagedRecorder recorder;
-            private MediaProjection projection;
-            private MediaProjection.Callback projectionCallback;
+            private ManagedProjection projection;
 
-            /** Ensures each AudioRecord is released at most once and notifies waiters strictly AFTER release() finishes. */
+            private static void recordCounterIntegrityErrorLocked(String msg) {
+              counterIntegrityError = true;
+              counterIntegrityMessage = msg;
+              Log.e("No12Capture", "Counter integrity violation: " + msg);
+              if (!active) {
+                captureStatus = "error";
+                captureError = "Counter integrity error: " + msg;
+                captureErrorIsReleaseFailure = true;
+                frame = No12Analyzer.Frame.EMPTY;
+              }
+              FRAME_LOCK.notifyAll();
+            }
+
+            /**
+             * Owns a single AudioRecord handle with explicit Release Attempt vs. Release Success states,
+             * per-resource liveRecorderCount ownership, reader-handoff tracking, and bounded background recovery.
+             * Lock hierarchy: stopReleaseLock -> FRAME_LOCK (leaf).
+             * Never decrements liveRecorderCount unless this specific recorder incremented it AND AudioRecord.release() succeeds.
+             */
             private static final class ManagedRecorder {
               final AudioRecord record;
-              private boolean released = false;
+              private final Object stopReleaseLock = new Object();
+              private int releaseState = RELEASE_STATE_ACTIVE;
+              private int releaseAttempts = 0;
+              private boolean liveCounted = false;
+              private boolean liveCountDecremented = false;
+              private boolean permanentCounted = false;
+              private boolean readerEntered = false;
+              private boolean readerExited = false;
+              private String lastReleaseError = "";
 
               ManagedRecorder(AudioRecord record) {
                 this.record = record;
               }
 
-              void stopOnly() {
-                try {
-                  if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
-                } catch (Throwable ignored) {}
+              void markLiveCountedLocked() {
+                if (liveCounted) {
+                  recordCounterIntegrityErrorLocked("ManagedRecorder double liveRecorderCount increment");
+                  return;
+                }
+                liveCounted = true;
+                liveRecorderCount++;
               }
 
-              void stopAndReleaseOnce() {
-                synchronized (FRAME_LOCK) {
-                  if (released) return;
-                  released = true;
+              private void decrementLiveCountIfOwnedLocked() {
+                if (!liveCounted || liveCountDecremented) {
+                  recordCounterIntegrityErrorLocked("ManagedRecorder invalid liveRecorderCount decrement (counted="
+                      + liveCounted + ", decremented=" + liveCountDecremented + ")");
+                  return;
                 }
-                try {
-                  if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
-                } catch (Throwable ignored) {}
-                try {
-                  record.release();
-                } catch (Throwable ignored) {}
+                if (liveRecorderCount <= 0) {
+                  recordCounterIntegrityErrorLocked("liveRecorderCount underflow detected (count=" + liveRecorderCount + ")");
+                  return;
+                }
+                liveCountDecremented = true;
+                liveRecorderCount--;
+              }
+
+              void markReaderEnteredLocked() {
+                readerEntered = true;
+              }
+
+              void markReaderExitedLocked() {
+                readerExited = true;
+                FRAME_LOCK.notifyAll();
+              }
+
+              boolean isReleased() {
                 synchronized (FRAME_LOCK) {
-                  if (liveRecorderCount > 0) liveRecorderCount--;
-                  FRAME_LOCK.notifyAll();
+                  return releaseState == RELEASE_STATE_RELEASED;
+                }
+              }
+
+              boolean stopOnly() {
+                synchronized (stopReleaseLock) {
+                  synchronized (FRAME_LOCK) {
+                    if (releaseState == RELEASE_STATE_RELEASED) return true;
+                    if (releaseState == RELEASE_STATE_RELEASING) return true;
+                    if (releaseState == RELEASE_STATE_FAILED || releaseState == RELEASE_STATE_PERMANENTLY_FAILED) return false;
+                  }
+                  try {
+                    if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
+                    return true;
+                  } catch (Throwable t) {
+                    Log.w("No12Capture", "AudioRecord.stop() failed", t);
+                    return false;
+                  }
+                }
+              }
+
+              boolean stopAndReleaseOnce() {
+                return releaseInternal(false);
+              }
+
+              boolean retryRelease() {
+                return releaseInternal(true);
+              }
+
+              private boolean releaseInternal(boolean allowRetry) {
+                synchronized (stopReleaseLock) {
+                  final boolean wasInFailedList;
+                  synchronized (FRAME_LOCK) {
+                    if (releaseState == RELEASE_STATE_RELEASED) return true;
+                    if (releaseState == RELEASE_STATE_RELEASING || releaseState == RELEASE_STATE_PERMANENTLY_FAILED) return false;
+                    if (releaseState == RELEASE_STATE_FAILED) {
+                      if (!allowRetry || releaseAttempts >= MAX_RELEASE_ATTEMPTS) return false;
+                      wasInFailedList = true;
+                    } else {
+                      wasInFailedList = false;
+                    }
+                    releaseState = RELEASE_STATE_RELEASING;
+                    releaseAttempts++;
+                  }
+                  boolean releaseSucceeded = false;
+                  String errMsg = null;
+                  try {
+                    try {
+                      if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
+                    } catch (Throwable t) {
+                      Log.w("No12Capture", "AudioRecord.stop() failed during release", t);
+                    }
+                    try {
+                      record.release();
+                      releaseSucceeded = true;
+                    } catch (Throwable t) {
+                      errMsg = "AudioRecord.release() failed (attempt " + releaseAttempts + "/" + MAX_RELEASE_ATTEMPTS + "): "
+                          + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                      Log.e("No12Capture", errMsg, t);
+                    }
+                  } finally {
+                    synchronized (FRAME_LOCK) {
+                      if (releaseSucceeded) {
+                        releaseState = RELEASE_STATE_RELEASED;
+                        decrementLiveCountIfOwnedLocked();
+                        if (FAILED_RECORDERS.remove(this)) {
+                          failedRecorderReleaseCount = FAILED_RECORDERS.size();
+                        }
+                        if (wasInFailedList && isFullyStoppedLocked() && captureErrorIsReleaseFailure && "error".equals(captureStatus)) {
+                          captureStatus = "stopped";
+                          captureError = "";
+                          captureErrorIsReleaseFailure = false;
+                        }
+                      } else {
+                        lastReleaseError = (errMsg != null) ? errMsg : "AudioRecord.release() aborted unexpectedly";
+                        if (releaseAttempts >= MAX_RELEASE_ATTEMPTS) {
+                          releaseState = RELEASE_STATE_PERMANENTLY_FAILED;
+                          if (!permanentCounted) {
+                            permanentCounted = true;
+                            permanentFailureCount++;
+                          }
+                        } else {
+                          releaseState = RELEASE_STATE_FAILED;
+                        }
+                        if (!FAILED_RECORDERS.contains(this)) {
+                          FAILED_RECORDERS.add(this);
+                          failedRecorderReleaseCount = FAILED_RECORDERS.size();
+                        }
+                        if (!active) {
+                          if (!"error".equals(captureStatus) || captureErrorIsReleaseFailure || captureError == null || captureError.isEmpty()) {
+                            captureStatus = "error";
+                            captureError = lastReleaseError;
+                            captureErrorIsReleaseFailure = true;
+                          }
+                          frame = No12Analyzer.Frame.EMPTY;
+                        }
+                      }
+                      FRAME_LOCK.notifyAll();
+                    }
+                  }
+                  return releaseSucceeded;
+                }
+              }
+            }
+
+            /**
+             * Owns a single MediaProjection + Callback pair with explicit Release Attempt vs. Release Success states,
+             * separated system onStop() state (stoppedBySystem), per-step idempotency (callbackUnregistered/projectionStopped),
+             * per-resource liveProjectionCount ownership, and bounded background recovery.
+             * Lock hierarchy: stopReleaseLock -> FRAME_LOCK (leaf).
+             * Never treats system onStop() as full release and never decrements liveProjectionCount unless
+             * both callback unregistration (if registered) and projection.stop() succeed.
+             */
+            private static final class ManagedProjection {
+              final MediaProjection projection;
+              private final Object stopReleaseLock = new Object();
+              private MediaProjection.Callback callback;
+              private boolean callbackRegistered = false;
+              private boolean callbackUnregistered = false;
+              private boolean projectionStopped = false;
+              private boolean stoppedBySystem = false;
+              private int releaseState = RELEASE_STATE_ACTIVE;
+              private int releaseAttempts = 0;
+              private boolean liveCounted = false;
+              private boolean liveCountDecremented = false;
+              private boolean permanentCounted = false;
+              private String lastReleaseError = "";
+
+              ManagedProjection(MediaProjection projection) {
+                this.projection = projection;
+              }
+
+              void markLiveCountedLocked() {
+                if (liveCounted) {
+                  recordCounterIntegrityErrorLocked("ManagedProjection double liveProjectionCount increment");
+                  return;
+                }
+                liveCounted = true;
+                liveProjectionCount++;
+              }
+
+              private void decrementLiveCountIfOwnedLocked() {
+                if (!liveCounted || liveCountDecremented) {
+                  recordCounterIntegrityErrorLocked("ManagedProjection invalid liveProjectionCount decrement (counted="
+                      + liveCounted + ", decremented=" + liveCountDecremented + ")");
+                  return;
+                }
+                if (liveProjectionCount <= 0) {
+                  recordCounterIntegrityErrorLocked("liveProjectionCount underflow detected (count=" + liveProjectionCount + ")");
+                  return;
+                }
+                liveCountDecremented = true;
+                liveProjectionCount--;
+              }
+
+              /**
+               * Registers callback under stopReleaseLock so stopAndReleaseOnce() cannot race with registration,
+               * and records callback reference before registration so an immediate onStop() is tracked consistently.
+               */
+              void registerCallback(MediaProjection.Callback cb, Handler handler) {
+                synchronized (stopReleaseLock) {
+                  synchronized (FRAME_LOCK) {
+                    if (releaseState != RELEASE_STATE_ACTIVE || stoppedBySystem) {
+                      throw new IllegalStateException("MediaProjection already stopped or releasing");
+                    }
+                    this.callback = cb;
+                  }
+                  boolean registered = false;
+                  try {
+                    projection.registerCallback(cb, handler);
+                    registered = true;
+                  } finally {
+                    synchronized (FRAME_LOCK) {
+                      if (registered) {
+                        this.callbackRegistered = true;
+                      } else {
+                        this.callback = null;
+                        this.callbackRegistered = false;
+                      }
+                    }
+                  }
+                }
+              }
+
+              /**
+               * Atomically records system onStop() at most once and rejects duplicate or post-release callbacks.
+               * Explicitly does NOT mark the projection as released or decrement liveProjectionCount.
+               */
+              boolean markStoppedBySystemOnceLocked() {
+                if (stoppedBySystem || releaseState != RELEASE_STATE_ACTIVE || callbackUnregistered || projectionStopped) {
+                  return false;
+                }
+                stoppedBySystem = true;
+                return true;
+              }
+
+              boolean isStoppedBySystemLocked() {
+                return stoppedBySystem;
+              }
+
+              boolean isStoppedBySystem() {
+                synchronized (FRAME_LOCK) {
+                  return stoppedBySystem;
+                }
+              }
+
+              boolean isReleased() {
+                synchronized (FRAME_LOCK) {
+                  return releaseState == RELEASE_STATE_RELEASED;
+                }
+              }
+
+              boolean stopAndReleaseOnce() {
+                return releaseInternal(false);
+              }
+
+              boolean retryRelease() {
+                return releaseInternal(true);
+              }
+
+              private boolean releaseInternal(boolean allowRetry) {
+                synchronized (stopReleaseLock) {
+                  final MediaProjection.Callback cb;
+                  final boolean needUnregister;
+                  final boolean needStop;
+                  final boolean wasInFailedList;
+                  synchronized (FRAME_LOCK) {
+                    if (releaseState == RELEASE_STATE_RELEASED) return true;
+                    if (releaseState == RELEASE_STATE_RELEASING || releaseState == RELEASE_STATE_PERMANENTLY_FAILED) return false;
+                    if (releaseState == RELEASE_STATE_FAILED) {
+                      if (!allowRetry || releaseAttempts >= MAX_RELEASE_ATTEMPTS) return false;
+                      wasInFailedList = true;
+                    } else {
+                      wasInFailedList = false;
+                    }
+                    releaseState = RELEASE_STATE_RELEASING;
+                    releaseAttempts++;
+                    cb = callback;
+                    needUnregister = callbackRegistered && !callbackUnregistered && cb != null;
+                    needStop = !projectionStopped;
+                  }
+                  boolean unregisterOk = !needUnregister;
+                  boolean stopOk = !needStop;
+                  String errMsg = null;
+                  try {
+                    if (needUnregister) {
+                      try {
+                        projection.unregisterCallback(cb);
+                        unregisterOk = true;
+                      } catch (Throwable t) {
+                        unregisterOk = false;
+                        errMsg = "MediaProjection.unregisterCallback failed (attempt " + releaseAttempts + "/" + MAX_RELEASE_ATTEMPTS + "): "
+                            + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                        Log.e("No12Capture", errMsg, t);
+                      }
+                    }
+                    if (needStop) {
+                      try {
+                        projection.stop();
+                        stopOk = true;
+                      } catch (Throwable t) {
+                        String stopErr = "MediaProjection.stop failed (attempt " + releaseAttempts + "/" + MAX_RELEASE_ATTEMPTS + "): "
+                            + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                        errMsg = (errMsg == null) ? stopErr : (errMsg + "; " + stopErr);
+                        Log.e("No12Capture", stopErr, t);
+                      }
+                    }
+                  } finally {
+                    boolean releaseSucceeded = unregisterOk && stopOk;
+                    synchronized (FRAME_LOCK) {
+                      if (unregisterOk && needUnregister) {
+                        callbackUnregistered = true;
+                        callback = null;
+                      }
+                      if (stopOk && needStop) {
+                        projectionStopped = true;
+                      }
+                      if (releaseSucceeded) {
+                        releaseState = RELEASE_STATE_RELEASED;
+                        callback = null;
+                        decrementLiveCountIfOwnedLocked();
+                        if (FAILED_PROJECTIONS.remove(this)) {
+                          failedProjectionReleaseCount = FAILED_PROJECTIONS.size();
+                        }
+                        if (wasInFailedList && isFullyStoppedLocked() && captureErrorIsReleaseFailure && "error".equals(captureStatus)) {
+                          captureStatus = "stopped";
+                          captureError = "";
+                          captureErrorIsReleaseFailure = false;
+                        }
+                      } else {
+                        lastReleaseError = (errMsg != null) ? errMsg : "MediaProjection teardown aborted unexpectedly";
+                        if (releaseAttempts >= MAX_RELEASE_ATTEMPTS) {
+                          releaseState = RELEASE_STATE_PERMANENTLY_FAILED;
+                          if (!permanentCounted) {
+                            permanentCounted = true;
+                            permanentFailureCount++;
+                          }
+                        } else {
+                          releaseState = RELEASE_STATE_FAILED;
+                        }
+                        if (!FAILED_PROJECTIONS.contains(this)) {
+                          FAILED_PROJECTIONS.add(this);
+                          failedProjectionReleaseCount = FAILED_PROJECTIONS.size();
+                        }
+                        if (!active) {
+                          if (!"error".equals(captureStatus) || captureErrorIsReleaseFailure || captureError == null || captureError.isEmpty()) {
+                            captureStatus = "error";
+                            captureError = lastReleaseError;
+                            captureErrorIsReleaseFailure = true;
+                          }
+                          frame = No12Analyzer.Frame.EMPTY;
+                        }
+                      }
+                      FRAME_LOCK.notifyAll();
+                    }
+                  }
+                  return unregisterOk && stopOk;
                 }
               }
             }
@@ -2483,53 +2939,196 @@ jobs:
             public static String captureError() { return captureError; }
             public static int readCount() { return readCount; }
 
+            private static boolean hasReleaseFailureLocked() {
+              return counterIntegrityError
+                  || failedRecorderReleaseCount > 0
+                  || failedProjectionReleaseCount > 0
+                  || failedTeardownCount > 0
+                  || permanentFailureCount > 0;
+            }
+
+            private static boolean hasPermanentReleaseFailureLocked() {
+              return counterIntegrityError || permanentFailureCount > 0;
+            }
+
+            private static boolean hasRecoverableFailureLocked() {
+              if (hasPermanentReleaseFailureLocked()) return false;
+              for (int i = 0; i < FAILED_TEARDOWNS.size(); i++) {
+                if (FAILED_TEARDOWNS.get(i).teardownState == TEARDOWN_STATE_FAILED) return true;
+              }
+              for (int i = 0; i < FAILED_RECORDERS.size(); i++) {
+                if (FAILED_RECORDERS.get(i).releaseState == RELEASE_STATE_FAILED) return true;
+              }
+              for (int i = 0; i < FAILED_PROJECTIONS.size(); i++) {
+                if (FAILED_PROJECTIONS.get(i).releaseState == RELEASE_STATE_FAILED) return true;
+              }
+              return false;
+            }
+
+            private static boolean isFullyStoppedLocked() {
+              if (startingCount < 0 || liveRecorderCount < 0 || liveProjectionCount < 0 || pendingTeardownCount < 0) {
+                recordCounterIntegrityErrorLocked("Negative counter state detected: starting=" + startingCount
+                    + ", rec=" + liveRecorderCount + ", proj=" + liveProjectionCount + ", td=" + pendingTeardownCount);
+                return false;
+              }
+              return startingCount == 0
+                  && liveRecorderCount == 0
+                  && liveProjectionCount == 0
+                  && pendingTeardownCount == 0
+                  && !hasReleaseFailureLocked()
+                  && !active;
+            }
+
+            public static boolean hasReleaseFailure() {
+              synchronized (FRAME_LOCK) {
+                return hasReleaseFailureLocked();
+              }
+            }
+
             public static boolean isFullyStopped() {
               synchronized (FRAME_LOCK) {
-                return startingCount == 0 && liveRecorderCount == 0 && !active;
+                return isFullyStoppedLocked();
               }
             }
 
             /**
+             * Bounded background-only recovery for transient native release/dispatch failures.
+             * Never removes entries from FAILED_TEARDOWNS or resets failedTeardownCount before recovery confirms success.
+             * Never runs on Android Main Thread and never executes duplicate retries on the same resource in one pass.
+             */
+            private static void recoverFailedResourcesOffMainThread() {
+              if (Looper.myLooper() == Looper.getMainLooper()) return;
+              java.util.ArrayList<DetachedCapture> teardownsToRetry = null;
+              java.util.ArrayList<ManagedRecorder> recsToRetry = null;
+              java.util.ArrayList<ManagedProjection> projsToRetry = null;
+              synchronized (FRAME_LOCK) {
+                if (hasPermanentReleaseFailureLocked()) return;
+                for (int i = 0; i < FAILED_TEARDOWNS.size(); i++) {
+                  DetachedCapture d = FAILED_TEARDOWNS.get(i);
+                  if (d.teardownState == TEARDOWN_STATE_FAILED) {
+                    if (teardownsToRetry == null) teardownsToRetry = new java.util.ArrayList<>();
+                    teardownsToRetry.add(d);
+                  }
+                }
+                for (int i = 0; i < FAILED_RECORDERS.size(); i++) {
+                  ManagedRecorder r = FAILED_RECORDERS.get(i);
+                  if (r.releaseState == RELEASE_STATE_FAILED) {
+                    if (recsToRetry == null) recsToRetry = new java.util.ArrayList<>();
+                    recsToRetry.add(r);
+                  }
+                }
+                for (int i = 0; i < FAILED_PROJECTIONS.size(); i++) {
+                  ManagedProjection p = FAILED_PROJECTIONS.get(i);
+                  if (p.releaseState == RELEASE_STATE_FAILED) {
+                    if (projsToRetry == null) projsToRetry = new java.util.ArrayList<>();
+                    projsToRetry.add(p);
+                  }
+                }
+              }
+              // Retry failed recorders & projections FIRST so reader-owned recorders and detached projections
+              // reach RELEASE_STATE_RELEASED before performNativeTeardown() verifies completion of FAILED_TEARDOWNS.
+              java.util.HashSet<ManagedRecorder> alreadyRetriedRecs = null;
+              java.util.HashSet<ManagedProjection> alreadyRetriedProjs = null;
+              if (recsToRetry != null) {
+                alreadyRetriedRecs = new java.util.HashSet<>(recsToRetry);
+                for (ManagedRecorder rec : recsToRetry) {
+                  rec.retryRelease();
+                }
+              }
+              if (projsToRetry != null) {
+                alreadyRetriedProjs = new java.util.HashSet<>(projsToRetry);
+                for (ManagedProjection proj : projsToRetry) {
+                  proj.retryRelease();
+                }
+              }
+              if (teardownsToRetry != null) {
+                for (DetachedCapture detached : teardownsToRetry) {
+                  boolean skipRecRetry = (alreadyRetriedRecs != null && detached.recorder != null && alreadyRetriedRecs.contains(detached.recorder));
+                  boolean skipProjRetry = (alreadyRetriedProjs != null && detached.projection != null && alreadyRetriedProjs.contains(detached.projection));
+                  performNativeTeardown(detached, true, skipRecRetry, skipProjRetry);
+                }
+              }
+            }
+
+            /**
+             * Non-blocking stop trigger for Android Main Thread teardown paths (e.g., handleOnDestroy).
+             * Performs pure-memory state detachment synchronously and offloads native AudioRecord/MediaProjection teardown
+             * to TEARDOWN_EXECUTOR without blocking the Main Thread.
+             */
+            public static void requestStopNonBlocking() {
+              stopCaptureInternal(null, false, false);
+            }
+
+            /**
              * Deterministically cancels any active or in-flight Playback Capture and waits (event-driven via FRAME_LOCK.wait,
-             * zero Thread.sleep) until AudioRecord.release() and MediaProjection teardown have actually completed.
+             * zero Thread.sleep) until native teardown (AudioRecord.release() and MediaProjection.stop()) is confirmed complete.
+             * Never blocks the Android Main Thread: if called on Main Thread, fails closed unless already fully stopped.
              */
             public static boolean stopAndAwaitRelease(long timeoutMs) {
               long seenStartSeq = stopCaptureInternal(null, false, false);
-              return awaitFullyStopped(seenStartSeq, timeoutMs);
+              if (Looper.myLooper() == Looper.getMainLooper()) {
+                return isFullyStopped();
+              }
+              recoverFailedResourcesOffMainThread();
+              return awaitFullyStopped(seenStartSeq, -1L, timeoutMs);
             }
 
             public static void resetStaticIfInactive() {
               synchronized (FRAME_LOCK) {
-                if (!active && startingCount == 0 && liveRecorderCount == 0) {
+                if (isFullyStoppedLocked()) {
                   captureStatus = "stopped";
                   captureError = "";
+                  captureErrorIsReleaseFailure = false;
                   frame = No12Analyzer.Frame.EMPTY;
                 }
               }
             }
 
-            private static boolean awaitFullyStopped(long expectedStartSeq, long timeoutMs) {
+            private static boolean awaitFullyStopped(long expectedStartSeq, long expectedEpoch, long timeoutMs) {
               long deadlineNs = System.nanoTime() + Math.max(0L, timeoutMs) * 1_000_000L;
-              synchronized (FRAME_LOCK) {
-                while (startingCount > 0 || liveRecorderCount > 0 || active) {
-                  if (expectedStartSeq >= 0L && startSequence != expectedStartSeq) {
-                    // Superseded by a newer capture startup.
-                    return false;
+              while (true) {
+                boolean needRecovery = false;
+                synchronized (FRAME_LOCK) {
+                  while (!isFullyStoppedLocked()) {
+                    if (hasPermanentReleaseFailureLocked()) {
+                      // Permanent Fail-Closed: bounded recovery exhausted or counter integrity violated.
+                      return false;
+                    }
+                    if (expectedStartSeq >= 0L && startSequence != expectedStartSeq) {
+                      // Superseded by a newer capture startup.
+                      return false;
+                    }
+                    if (expectedEpoch >= 0L && captureEpoch != expectedEpoch) {
+                      // Cancelled or superseded by a newer stop/start epoch.
+                      return false;
+                    }
+                    long remNs = deadlineNs - System.nanoTime();
+                    if (remNs <= 0L) {
+                      return false;
+                    }
+                    if (hasRecoverableFailureLocked() && Looper.myLooper() != Looper.getMainLooper()) {
+                      needRecovery = true;
+                      break;
+                    }
+                    if (hasReleaseFailureLocked() && Looper.myLooper() == Looper.getMainLooper()) {
+                      return false;
+                    }
+                    long remMs = remNs / 1_000_000L;
+                    int remNanos = (int) (remNs % 1_000_000L);
+                    try {
+                      FRAME_LOCK.wait(remMs, remNanos);
+                    } catch (InterruptedException ie) {
+                      Thread.currentThread().interrupt();
+                      return false;
+                    }
                   }
-                  long remNs = deadlineNs - System.nanoTime();
-                  if (remNs <= 0L) {
-                    return false;
-                  }
-                  long remMs = remNs / 1_000_000L;
-                  int remNanos = (int) (remNs % 1_000_000L);
-                  try {
-                    FRAME_LOCK.wait(remMs, remNanos);
-                  } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    return false;
+                  if (!needRecovery) {
+                    if (hasReleaseFailureLocked()) return false;
+                    if (expectedEpoch >= 0L && captureEpoch != expectedEpoch) return false;
+                    return expectedStartSeq < 0L || startSequence == expectedStartSeq;
                   }
                 }
-                return expectedStartSeq < 0L || startSequence == expectedStartSeq;
+                recoverFailedResourcesOffMainThread();
               }
             }
 
@@ -2542,6 +3141,16 @@ jobs:
             private static boolean isCaptureAuthorized(long myEpoch, long reqToken) {
               if (!isEpochCurrent(myEpoch)) return false;
               return reqToken <= 0L || No12AudioPlugin.isMediaProjectionTokenCurrent(reqToken);
+            }
+
+            private void safeStopService(int startId) {
+              boolean isCurrentInst;
+              synchronized (FRAME_LOCK) {
+                isCurrentInst = (activeInstance == this);
+              }
+              if (!isCurrentInst) return;
+              try { stopForeground(true); } catch (Throwable ignored) {}
+              try { stopSelfResult(startId); } catch (Throwable ignored) {}
             }
 
             @Override
@@ -2564,11 +3173,12 @@ jobs:
               }
               if (i == null || "STOP".equals(i.getAction())) {
                 stopCapture(false);
-                try { stopForeground(true); } catch (Throwable ignored) {}
-                stopSelfResult(id);
+                safeStopService(id);
                 return START_NOT_STICKY;
               }
               final long reqToken = i.getLongExtra("captureToken", 0L);
+              final int result = i.getIntExtra("resultCode", 0);
+              final Intent data = i.getParcelableExtra("projectionData");
               Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "no12internal") : new Notification.Builder(this);
               Notification n = b.setContentTitle("T Equalizer Pro").setContentText("กำลังวิเคราะห์เสียงภายในเครื่อง").setSmallIcon(android.R.drawable.ic_media_play).build();
               // Reject stale start intents if mode already changed to Output Mix, Idle, or a newer projection request.
@@ -2579,58 +3189,112 @@ jobs:
                 } catch (Throwable ignored) {}
                 if (!No12AudioPlugin.hasActiveMediaProjection()) {
                   stopCapture(false);
-                  try { stopForeground(true); } catch (Throwable ignored) {}
-                  stopSelfResult(id);
+                  safeStopService(id);
                 }
                 return START_NOT_STICKY;
               }
-              // Always stop any prior capture and wait for its AudioRecord release before starting a new one.
-              long priorStartSeq = stopCaptureInternal(this, false, false);
-              boolean priorStopped = awaitFullyStopped(priorStartSeq, 1500L);
-              if (!priorStopped) {
-                Log.w("No12Capture", "Prior playback capture did not stop within timeout or was superseded; aborting start");
+              // Satisfy Android O+/14+ startForeground contract immediately on Main Thread BEFORE offloading blocking wait,
+              // and strictly BEFORE startingCount++ so any ForegroundService exception can never leak startingCount.
+              try {
+                if (Build.VERSION.SDK_INT >= 29) startForeground(1208, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+                else startForeground(1208, n);
+              } catch (Throwable t) {
+                Log.e("No12Capture", "startForeground failed", t);
                 if (reqToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(reqToken);
                 synchronized (FRAME_LOCK) {
-                  if (startSequence == priorStartSeq && !active) {
+                  if (!hasReleaseFailureLocked()) {
                     captureStatus = "error";
-                    captureError = "Previous playback capture did not release in time";
+                    captureError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                    captureErrorIsReleaseFailure = false;
                     frame = No12Analyzer.Frame.EMPTY;
                   }
                 }
-                try {
-                  if (Build.VERSION.SDK_INT >= 29) startForeground(1208, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-                  else startForeground(1208, n);
-                } catch (Throwable ignored) {}
                 if (!No12AudioPlugin.hasActiveMediaProjection()) {
-                  try { stopForeground(true); } catch (Throwable ignored) {}
-                  stopSelfResult(id);
+                  stopCapture(true);
+                  safeStopService(id);
                 }
                 return START_NOT_STICKY;
               }
-              if (reqToken > 0L && !No12AudioPlugin.isMediaProjectionTokenCurrent(reqToken)) {
-                try {
-                  if (Build.VERSION.SDK_INT >= 29) startForeground(1208, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-                  else startForeground(1208, n);
-                } catch (Throwable ignored) {}
+              // Non-blocking stop of any prior capture on Main Thread; offload awaitFullyStopped + startCapture to serial worker.
+              final StopSnapshot prior = stopCaptureWithSnapshot(this, false);
+              try {
+                START_EXECUTOR.execute(() -> executeStartAsync(id, reqToken, result, data, prior.stopEpoch, prior.startSeq));
+              } catch (RuntimeException | Error e) {
+                Log.e("No12Capture", "Failed to schedule playback capture start worker", e);
+                if (reqToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(reqToken);
+                synchronized (FRAME_LOCK) {
+                  if (captureEpoch == prior.stopEpoch && !active && !hasReleaseFailureLocked()) {
+                    captureStatus = "error";
+                    captureError = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
+                    captureErrorIsReleaseFailure = false;
+                    frame = No12Analyzer.Frame.EMPTY;
+                  }
+                }
+                if (!No12AudioPlugin.hasActiveMediaProjection()) {
+                  safeStopService(id);
+                }
+              }
+              return START_NOT_STICKY;
+            }
+
+            /** Runs on START_EXECUTOR (off Android Main Thread) to await prior AudioRecord/MediaProjection release and start capture safely. */
+            private void executeStartAsync(final int id, final long reqToken, final int result, final Intent data,
+                                           final long expectedEpoch, final long priorStartSeq) {
+              if (!isCaptureAuthorized(expectedEpoch, reqToken)) {
+                if (!No12AudioPlugin.hasActiveMediaProjection()) {
+                  safeStopService(id);
+                }
+                return;
+              }
+              boolean priorStopped = awaitFullyStopped(priorStartSeq, expectedEpoch, 1500L);
+              if (!priorStopped) {
+                Log.w("No12Capture", "Prior playback capture did not confirm clean release (timeout, failure, or superseded); aborting start");
+                if (reqToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(reqToken);
+                synchronized (FRAME_LOCK) {
+                  if (captureEpoch == expectedEpoch && startSequence == priorStartSeq && !active) {
+                    captureStatus = "error";
+                    if (!hasReleaseFailureLocked() || captureError == null || captureError.isEmpty()) {
+                      if (counterIntegrityError) {
+                        captureError = "Counter integrity error: " + counterIntegrityMessage;
+                        captureErrorIsReleaseFailure = true;
+                      } else if (hasReleaseFailureLocked()) {
+                        captureError = "Previous native capture resource failed to release";
+                        captureErrorIsReleaseFailure = true;
+                      } else {
+                        captureError = "Previous playback capture did not release in time";
+                        captureErrorIsReleaseFailure = false;
+                      }
+                    }
+                    frame = No12Analyzer.Frame.EMPTY;
+                  }
+                }
+                if (!No12AudioPlugin.hasActiveMediaProjection()) {
+                  safeStopService(id);
+                }
+                return;
+              }
+              if (!isCaptureAuthorized(expectedEpoch, reqToken)) {
                 if (!No12AudioPlugin.hasActiveMediaProjection()) {
                   stopCapture(false);
-                  try { stopForeground(true); } catch (Throwable ignored) {}
-                  stopSelfResult(id);
+                  safeStopService(id);
                 }
-                return START_NOT_STICKY;
+                return;
               }
               final long myEpoch;
               boolean claimed = false;
+              boolean startingCounted = false;
               long nextEpoch = 0L;
               synchronized (FRAME_LOCK) {
-                if (startSequence == priorStartSeq && startingCount == 0 && liveRecorderCount == 0 && !active) {
-                  activeInstance = this;
+                if (activeInstance == this && captureEpoch == expectedEpoch && startSequence == priorStartSeq
+                    && isFullyStoppedLocked()) {
                   startSequence++;
                   nextEpoch = ++captureEpoch;
                   startingCount++;
+                  startingCounted = true;
                   activeCaptureToken = reqToken;
                   captureStatus = "starting";
                   captureError = "";
+                  captureErrorIsReleaseFailure = false;
                   readCount = 0;
                   frame = No12Analyzer.Frame.EMPTY;
                   lastDemandMs = SystemClock.elapsedRealtime();
@@ -2642,132 +3306,139 @@ jobs:
                 Log.w("No12Capture", "Playback capture start claim failed because service was not fully idle; aborting start");
                 if (reqToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(reqToken);
                 synchronized (FRAME_LOCK) {
-                  if (startSequence == priorStartSeq && !active) {
+                  if (captureEpoch == expectedEpoch && startSequence == priorStartSeq && !active) {
                     captureStatus = "error";
-                    captureError = "Previous playback capture did not release in time";
+                    if (!hasReleaseFailureLocked() || captureError == null || captureError.isEmpty()) {
+                      captureError = hasReleaseFailureLocked()
+                          ? "Previous native capture resource failed to release"
+                          : "Previous playback capture did not release in time";
+                      captureErrorIsReleaseFailure = hasReleaseFailureLocked();
+                    }
                     frame = No12Analyzer.Frame.EMPTY;
                   }
                 }
-                try {
-                  if (Build.VERSION.SDK_INT >= 29) startForeground(1208, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-                  else startForeground(1208, n);
-                } catch (Throwable ignored) {}
                 if (!No12AudioPlugin.hasActiveMediaProjection()) {
-                  try { stopForeground(true); } catch (Throwable ignored) {}
-                  stopSelfResult(id);
+                  safeStopService(id);
                 }
-                return START_NOT_STICKY;
+                return;
               }
               myEpoch = nextEpoch;
-              int result = i.getIntExtra("resultCode", 0);
-              Intent data = i.getParcelableExtra("projectionData");
-              if (Build.VERSION.SDK_INT >= 29) startForeground(1208, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-              else startForeground(1208, n);
+              boolean abortedEarly = false;
+              // Every exit path after startingCount++ is strictly inside this try/finally block.
               try {
                 if (!isCaptureAuthorized(myEpoch, reqToken)) {
-                  if (!No12AudioPlugin.hasActiveMediaProjection()) {
-                    try { stopForeground(true); } catch (Throwable ignored) {}
-                    stopSelfResult(id);
-                  }
-                  return START_NOT_STICKY;
+                  abortedEarly = true;
+                  return;
                 }
                 if (Build.VERSION.SDK_INT < 29) throw new Exception("Internal audio capture requires Android 10 or later");
                 if (data == null) throw new Exception("Permission data missing");
                 MediaProjectionManager m = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                 if (m == null) throw new Exception("MediaProjection service unavailable");
-                final MediaProjection nextProjection = m.getMediaProjection(result, data);
-                if (nextProjection == null) throw new Exception("MediaProjection unavailable");
-                MediaProjection.Callback cb = new MediaProjection.Callback() {
-                  @Override
-                  public void onStop() {
-                    synchronized (FRAME_LOCK) {
-                      if (projection != nextProjection || captureEpoch != myEpoch) return;
-                    }
-                    long afterStopEpoch = stopCaptureReturnEpoch(false);
-                    synchronized (FRAME_LOCK) {
-                      if (captureEpoch != afterStopEpoch) return;
-                    }
-                    try { stopForeground(true); } catch (Throwable ignored) {}
-                    stopSelfResult(id);
-                  }
-                };
-                nextProjection.registerCallback(cb, new Handler(Looper.getMainLooper()));
-                if (!isCaptureAuthorized(myEpoch, reqToken)) {
-                  try { nextProjection.unregisterCallback(cb); } catch (Throwable ignored) {}
-                  try { nextProjection.stop(); } catch (Throwable ignored) {}
-                  if (!No12AudioPlugin.hasActiveMediaProjection()) {
-                    stopCapture(false);
-                    try { stopForeground(true); } catch (Throwable ignored) {}
-                    stopSelfResult(id);
-                  }
-                  return START_NOT_STICKY;
-                }
-                boolean projAttached = false;
+                final MediaProjection rawProjection = m.getMediaProjection(result, data);
+                if (rawProjection == null) throw new Exception("MediaProjection unavailable");
+                final ManagedProjection nextProjection = new ManagedProjection(rawProjection);
                 synchronized (FRAME_LOCK) {
-                  if (captureEpoch == myEpoch) {
-                    projection = nextProjection;
-                    projectionCallback = cb;
-                    projAttached = true;
-                  }
+                  nextProjection.markLiveCountedLocked();
                 }
-                if (!projAttached) {
-                  try { nextProjection.unregisterCallback(cb); } catch (Throwable ignored) {}
-                  try { nextProjection.stop(); } catch (Throwable ignored) {}
-                  return START_NOT_STICKY;
+                boolean projHandoff = false;
+                try {
+                  MediaProjection.Callback cb = new MediaProjection.Callback() {
+                    @Override
+                    public void onStop() {
+                      final boolean shouldDetach;
+                      synchronized (FRAME_LOCK) {
+                        // Record system stop at most once and ignore duplicate/post-release callbacks;
+                        // does NOT treat projection as released or decrement liveProjectionCount.
+                        if (!nextProjection.markStoppedBySystemOnceLocked()) return;
+                        shouldDetach = (projection == nextProjection && captureEpoch == myEpoch);
+                        FRAME_LOCK.notifyAll();
+                      }
+                      if (!shouldDetach) return;
+                      long afterStopEpoch = stopCaptureReturnEpoch(false);
+                      synchronized (FRAME_LOCK) {
+                        if (captureEpoch != afterStopEpoch) return;
+                      }
+                      safeStopService(id);
+                    }
+                  };
+                  nextProjection.registerCallback(cb, new Handler(Looper.getMainLooper()));
+                  if (!isCaptureAuthorized(myEpoch, reqToken) || nextProjection.isStoppedBySystem()) {
+                    abortedEarly = true;
+                    return;
+                  }
+                  synchronized (FRAME_LOCK) {
+                    if (captureEpoch == myEpoch && !nextProjection.isStoppedBySystemLocked() && activeInstance == this) {
+                      projection = nextProjection;
+                      projHandoff = true;
+                    }
+                  }
+                  if (!projHandoff) {
+                    abortedEarly = true;
+                    return;
+                  }
+                } finally {
+                  if (!projHandoff) {
+                    nextProjection.stopAndReleaseOnce();
+                  }
                 }
                 startCapture(nextProjection, myEpoch, reqToken, id);
                 if (reqToken > 0L && !No12AudioPlugin.isMediaProjectionTokenCurrent(reqToken) && !No12AudioPlugin.hasActiveMediaProjection()) {
                   stopCapture(false);
-                  try { stopForeground(true); } catch (Throwable ignored) {}
-                  stopSelfResult(id);
+                  safeStopService(id);
                 }
               } catch (Throwable t) {
                 Log.e("No12Capture", "internal capture start failed", t);
                 boolean isCurrent;
                 synchronized (FRAME_LOCK) {
                   isCurrent = (captureEpoch == myEpoch);
-                  if (isCurrent) {
+                  if (isCurrent && !hasReleaseFailureLocked()) {
                     captureStatus = "error";
                     captureError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+                    captureErrorIsReleaseFailure = false;
                   }
                 }
                 if (isCurrent) {
                   stopCapture(true);
-                  try { stopForeground(true); } catch (Throwable ignored) {}
-                  stopSelfResult(id);
+                  safeStopService(id);
                 }
               } finally {
-                MediaProjection leftoverProj = null;
-                MediaProjection.Callback leftoverCb = null;
+                ManagedProjection leftoverProj = null;
                 long leftoverToken = 0L;
+                boolean needStopAfterAbort = false;
                 synchronized (FRAME_LOCK) {
                   if (captureEpoch == myEpoch && !active && recorder == null) {
                     leftoverProj = projection;
-                    leftoverCb = projectionCallback;
                     projection = null;
-                    projectionCallback = null;
                     leftoverToken = activeCaptureToken;
                     activeCaptureToken = 0L;
-                    if (!"error".equals(captureStatus)) captureStatus = "stopped";
+                    if (!"error".equals(captureStatus) && !hasReleaseFailureLocked()) captureStatus = "stopped";
+                    needStopAfterAbort = abortedEarly;
                   }
                 }
                 if (leftoverToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(leftoverToken);
                 if (leftoverProj != null) {
-                  if (leftoverCb != null) { try { leftoverProj.unregisterCallback(leftoverCb); } catch (Throwable ignored) {} }
-                  try { leftoverProj.stop(); } catch (Throwable ignored) {}
+                  leftoverProj.stopAndReleaseOnce();
+                }
+                if (needStopAfterAbort && !No12AudioPlugin.hasActiveMediaProjection()) {
+                  safeStopService(id);
                 }
                 synchronized (FRAME_LOCK) {
-                  if (startingCount > 0) startingCount--;
+                  if (startingCounted) {
+                    if (startingCount <= 0) {
+                      recordCounterIntegrityErrorLocked("startingCount underflow detected (count=" + startingCount + ")");
+                    } else {
+                      startingCount--;
+                    }
+                  }
                   FRAME_LOCK.notifyAll();
                 }
               }
-              return START_NOT_STICKY;
             }
 
-            private void startCapture(MediaProjection currentProjection, final long myEpoch, final long reqToken, final int startId) throws Exception {
-              if (!isCaptureAuthorized(myEpoch, reqToken)) return;
+            private void startCapture(ManagedProjection currentProjection, final long myEpoch, final long reqToken, final int startId) throws Exception {
+              if (!isCaptureAuthorized(myEpoch, reqToken) || currentProjection.isStoppedBySystem()) return;
               final int rate = 44100;
-              AudioPlaybackCaptureConfiguration config = new AudioPlaybackCaptureConfiguration.Builder(currentProjection)
+              AudioPlaybackCaptureConfiguration config = new AudioPlaybackCaptureConfiguration.Builder(currentProjection.projection)
                   .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                   .addMatchingUsage(AudioAttributes.USAGE_GAME)
                   .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
@@ -2779,7 +3450,7 @@ jobs:
                   .build();
               int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
               if (min <= 0) throw new Exception("Playback audio format unsupported");
-              if (!isCaptureAuthorized(myEpoch, reqToken)) return;
+              if (!isCaptureAuthorized(myEpoch, reqToken) || currentProjection.isStoppedBySystem()) return;
               final AudioRecord localRecorder = new AudioRecord.Builder()
                   .setAudioFormat(fmt)
                   .setAudioPlaybackCaptureConfig(config)
@@ -2787,68 +3458,63 @@ jobs:
                   .build();
               final ManagedRecorder managed = new ManagedRecorder(localRecorder);
               synchronized (FRAME_LOCK) {
-                liveRecorderCount++;
+                managed.markLiveCountedLocked();
               }
-              if (localRecorder.getState() != AudioRecord.STATE_INITIALIZED) {
-                managed.stopAndReleaseOnce();
-                throw new Exception("Internal audio recorder unavailable");
-              }
-              if (!isCaptureAuthorized(myEpoch, reqToken)) {
-                managed.stopAndReleaseOnce();
-                return;
-              }
+              // Single ownership handoff guard: guarantees AudioRecord release & liveRecorderCount decrement (only on release success)
+              // on every early return, Exception, or Error (including new Thread()/reader.start() failure) without swallowing errors.
+              boolean handoffToReader = false;
               try {
-                localRecorder.startRecording();
-              } catch (Throwable t) {
-                managed.stopAndReleaseOnce();
-                throw t;
-              }
-              if (!isCaptureAuthorized(myEpoch, reqToken)) {
-                managed.stopAndReleaseOnce();
-                return;
-              }
-              Thread reader = new Thread(() -> read(managed, rate, myEpoch, startId), "No12InternalAudio");
-              reader.setDaemon(true);
-              boolean attached = false;
-              synchronized (FRAME_LOCK) {
-                if (projection == currentProjection && captureEpoch == myEpoch) {
-                  recorder = managed;
-                  readerOwned = true;
-                  running = true;
-                  active = true;
-                  captureStatus = "capturing";
-                  lastDemandMs = SystemClock.elapsedRealtime();
-                  attached = true;
+                if (localRecorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                  throw new Exception("Internal audio recorder unavailable");
                 }
-              }
-              if (!attached) {
-                managed.stopAndReleaseOnce();
-                return;
-              }
-              try {
-                reader.start();
-              } catch (Throwable t) {
+                if (!isCaptureAuthorized(myEpoch, reqToken) || currentProjection.isStoppedBySystem()) return;
+                localRecorder.startRecording();
+                if (!isCaptureAuthorized(myEpoch, reqToken) || currentProjection.isStoppedBySystem()) return;
+                Thread reader = new Thread(() -> read(managed, rate, myEpoch, startId), "No12InternalAudio");
+                reader.setDaemon(true);
+                boolean attached = false;
                 synchronized (FRAME_LOCK) {
-                  if (recorder == managed) {
-                    recorder = null;
-                    readerOwned = false;
-                    running = false;
-                    active = false;
+                  if (projection == currentProjection && captureEpoch == myEpoch
+                      && !currentProjection.isStoppedBySystemLocked() && activeInstance == this) {
+                    recorder = managed;
+                    readerOwned = true;
+                    running = true;
+                    active = true;
+                    captureStatus = "capturing";
+                    lastDemandMs = SystemClock.elapsedRealtime();
+                    attached = true;
                   }
                 }
-                managed.stopAndReleaseOnce();
-                throw t;
+                if (!attached) return;
+                reader.start();
+                handoffToReader = true;
+              } finally {
+                if (!handoffToReader) {
+                  synchronized (FRAME_LOCK) {
+                    if (recorder == managed) {
+                      recorder = null;
+                      readerOwned = false;
+                      running = false;
+                      active = false;
+                    }
+                  }
+                  managed.stopAndReleaseOnce();
+                }
               }
             }
 
             // Analysis lives in No12Analyzer. This thread owns release() of its AudioRecord via ManagedRecorder.
             private void read(ManagedRecorder managed, int rate, long myEpoch, int startId) {
               AudioRecord r = managed.record;
-              No12Analyzer analyzer = new No12Analyzer(rate);
-              short[] readChunk = new short[512];
               boolean paused = false;
               boolean errored = false;
               try {
+                synchronized (FRAME_LOCK) {
+                  managed.markReaderEnteredLocked();
+                }
+                // Allocate analyzer & readChunk inside try so OOM can never bypass finally release of AudioRecord/MediaProjection.
+                No12Analyzer analyzer = new No12Analyzer(rate);
+                short[] readChunk = new short[512];
                 while (running && recorder == managed) {
                   int n = r.read(readChunk, 0, readChunk.length);
                   if (!running || recorder != managed) break;
@@ -2858,6 +3524,7 @@ jobs:
                       if (running && recorder == managed && captureEpoch == myEpoch) {
                         captureError = "AudioRecord.read returned " + n;
                         captureStatus = "error";
+                        captureErrorIsReleaseFailure = false;
                         errored = true;
                       }
                     }
@@ -2886,15 +3553,16 @@ jobs:
                   if (running && recorder == managed && captureEpoch == myEpoch) {
                     captureError = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
                     captureStatus = "error";
+                    captureErrorIsReleaseFailure = false;
                     errored = true;
                   }
                 }
               } finally {
-                MediaProjection staleProj = null;
-                MediaProjection.Callback staleCb = null;
+                ManagedProjection staleProj = null;
                 boolean shouldStopService = false;
                 long endedToken = 0L;
                 synchronized (FRAME_LOCK) {
+                  managed.markReaderExitedLocked();
                   if (recorder == managed && captureEpoch == myEpoch) {
                     active = false;
                     running = false;
@@ -2903,30 +3571,26 @@ jobs:
                     endedToken = activeCaptureToken;
                     activeCaptureToken = 0L;
                     frame = No12Analyzer.Frame.EMPTY;
-                    if (!errored && !"error".equals(captureStatus)) captureStatus = "stopped";
+                    if (!errored && !"error".equals(captureStatus) && !hasReleaseFailureLocked()) captureStatus = "stopped";
                     staleProj = projection;
-                    staleCb = projectionCallback;
                     projection = null;
-                    projectionCallback = null;
                     shouldStopService = true;
                   }
                 }
                 if (endedToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(endedToken);
                 if (staleProj != null) {
-                  if (staleCb != null) { try { staleProj.unregisterCallback(staleCb); } catch (Throwable ignored) {} }
-                  try { staleProj.stop(); } catch (Throwable ignored) {}
+                  staleProj.stopAndReleaseOnce();
                 }
-                // Release AudioRecord & decrement liveRecorderCount + notifyAll strictly AFTER release() completes.
+                // Release AudioRecord & decrement liveRecorderCount + notifyAll strictly AFTER release() succeeds.
                 managed.stopAndReleaseOnce();
                 if (shouldStopService) {
                   // Guard against a new onStartCommand() starting between lock release and stopSelfResult().
                   boolean stillCurrent;
                   synchronized (FRAME_LOCK) {
-                    stillCurrent = (captureEpoch == myEpoch && !active);
+                    stillCurrent = (activeInstance == this && captureEpoch == myEpoch && !active);
                   }
                   if (stillCurrent) {
-                    try { stopForeground(true); } catch (Throwable ignored) {}
-                    try { stopSelfResult(startId); } catch (Throwable ignored) {}
+                    safeStopService(startId);
                   }
                 }
               }
@@ -2946,19 +3610,39 @@ jobs:
               return stopCaptureInternal(this, preserveError, true);
             }
 
+            private static StopSnapshot stopCaptureWithSnapshot(No12PlaybackCaptureService target, boolean preserveError) {
+              return stopCaptureCore(target, preserveError);
+            }
+
             private static long stopCaptureInternal(No12PlaybackCaptureService target, boolean preserveError, boolean returnEpoch) {
+              StopSnapshot snap = stopCaptureCore(target, preserveError);
+              return returnEpoch ? snap.stopEpoch : snap.startSeq;
+            }
+
+            /**
+             * Phase 1 (Pure-Memory State Transition & Resource Ownership Claim):
+             * Executes synchronously without any native AudioRecord/MediaProjection JNI calls.
+             * Honors preserveError strictly; increments pendingTeardownCount via DetachedCapture ownership.
+             */
+            private static DetachedCapture detachCaptureForTeardown(No12PlaybackCaptureService target, boolean preserveError) {
               ManagedRecorder r = null;
               boolean owned = false;
-              MediaProjection p = null;
-              MediaProjection.Callback cb = null;
+              ManagedProjection p = null;
               long endedToken = 0L;
               final long stopEpoch;
               final long seenStartSeq;
+              final DetachedCapture detached;
               synchronized (FRAME_LOCK) {
                 stopEpoch = ++captureEpoch;
                 seenStartSeq = startSequence;
                 active = false;
-                if (!preserveError && !"error".equals(captureStatus)) captureStatus = "stopped";
+                if (!hasReleaseFailureLocked()) {
+                  if (!preserveError || !"error".equals(captureStatus)) {
+                    captureStatus = "stopped";
+                    captureError = "";
+                    captureErrorIsReleaseFailure = false;
+                  }
+                }
                 frame = No12Analyzer.Frame.EMPTY;
                 No12PlaybackCaptureService inst = (target != null) ? target : activeInstance;
                 if (inst != null) {
@@ -2970,31 +3654,173 @@ jobs:
                   inst.recorder = null;
                   inst.readerOwned = false;
                   p = inst.projection;
-                  cb = inst.projectionCallback;
                   inst.projection = null;
-                  inst.projectionCallback = null;
+                }
+                detached = new DetachedCapture(new StopSnapshot(stopEpoch, seenStartSeq), endedToken, r, owned, p);
+                if (detached.hasNativeResources()) {
+                  detached.markPendingCountedLocked();
                 }
                 FRAME_LOCK.notifyAll();
               }
               if (endedToken > 0L) No12AudioPlugin.notifyMediaProjectionEnded(endedToken);
-              // stop() unblocks read(); when owned by the reader thread, release() happens in read()'s finally block.
-              if (r != null) {
-                if (owned) {
-                  r.stopOnly();
+              return detached;
+            }
+
+            /**
+             * Phase 2 (Background Native Teardown):
+             * Executes AudioRecord.stop()/release() and MediaProjection.unregisterCallback()/stop()
+             * strictly off the Android Main Thread.
+             * Prevents concurrent/duplicate teardown on the same DetachedCapture, removes from FAILED_TEARDOWNS
+             * ONLY after confirmed completion, and decrements pendingTeardownCount ONLY on completion.
+             */
+            private static void performNativeTeardown(DetachedCapture detached, boolean isRecovery) {
+              performNativeTeardown(detached, isRecovery, false, false);
+            }
+
+            private static void performNativeTeardown(DetachedCapture detached, boolean isRecovery,
+                                                      boolean recAlreadyRetried, boolean projAlreadyRetried) {
+              if (detached == null || !detached.hasNativeResources()) return;
+              final boolean wasInFailedTeardowns;
+              synchronized (FRAME_LOCK) {
+                if (detached.teardownState == TEARDOWN_STATE_COMPLETED || detached.teardownState == TEARDOWN_STATE_RUNNING) {
+                  return;
+                }
+                if (detached.teardownState == TEARDOWN_STATE_PERMANENTLY_FAILED) {
+                  return;
+                }
+                if (detached.teardownState == TEARDOWN_STATE_FAILED) {
+                  if (!isRecovery || detached.teardownAttempts >= MAX_RELEASE_ATTEMPTS) return;
+                  wasInFailedTeardowns = true;
                 } else {
-                  r.stopAndReleaseOnce();
+                  wasInFailedTeardowns = false;
+                }
+                detached.teardownState = TEARDOWN_STATE_RUNNING;
+                detached.teardownAttempts++;
+              }
+              boolean teardownCompleted = false;
+              try {
+                boolean recorderOk = true;
+                boolean projectionOk = true;
+                // When readerOwned == true, stopOnly() unblocks r.read() so No12InternalAudio owns record.release()
+                // (never releasing AudioRecord from two threads simultaneously).
+                if (detached.recorder != null) {
+                  if (detached.readerOwned) {
+                    recorderOk = detached.recorder.stopOnly();
+                  } else if (recAlreadyRetried) {
+                    recorderOk = detached.recorder.isReleased();
+                  } else {
+                    recorderOk = isRecovery
+                        ? detached.recorder.retryRelease()
+                        : detached.recorder.stopAndReleaseOnce();
+                  }
+                }
+                if (detached.projection != null) {
+                  if (projAlreadyRetried) {
+                    projectionOk = detached.projection.isReleased();
+                  } else {
+                    projectionOk = isRecovery
+                        ? detached.projection.retryRelease()
+                        : detached.projection.stopAndReleaseOnce();
+                  }
+                }
+                teardownCompleted = recorderOk && projectionOk;
+              } finally {
+                synchronized (FRAME_LOCK) {
+                  if (teardownCompleted) {
+                    detached.teardownState = TEARDOWN_STATE_COMPLETED;
+                    if (FAILED_TEARDOWNS.remove(detached)) {
+                      failedTeardownCount = FAILED_TEARDOWNS.size();
+                    }
+                    detached.decrementPendingCountIfOwnedLocked();
+                    if (wasInFailedTeardowns && isFullyStoppedLocked() && captureErrorIsReleaseFailure && "error".equals(captureStatus)) {
+                      captureStatus = "stopped";
+                      captureError = "";
+                      captureErrorIsReleaseFailure = false;
+                    }
+                  } else {
+                    if (detached.teardownAttempts >= MAX_RELEASE_ATTEMPTS) {
+                      detached.teardownState = TEARDOWN_STATE_PERMANENTLY_FAILED;
+                      if (!detached.permanentCounted) {
+                        detached.permanentCounted = true;
+                        permanentFailureCount++;
+                      }
+                    } else {
+                      detached.teardownState = TEARDOWN_STATE_FAILED;
+                    }
+                    if (!FAILED_TEARDOWNS.contains(detached)) {
+                      FAILED_TEARDOWNS.add(detached);
+                      failedTeardownCount = FAILED_TEARDOWNS.size();
+                    }
+                    if (!active) {
+                      if (!"error".equals(captureStatus) || captureError == null || captureError.isEmpty()) {
+                        captureStatus = "error";
+                        captureError = "Native playback capture teardown failed (attempt "
+                            + detached.teardownAttempts + "/" + MAX_RELEASE_ATTEMPTS + ")";
+                        captureErrorIsReleaseFailure = true;
+                      }
+                      frame = No12Analyzer.Frame.EMPTY;
+                    }
+                  }
+                  FRAME_LOCK.notifyAll();
                 }
               }
-              if (p != null) {
-                if (cb != null) { try { p.unregisterCallback(cb); } catch (Throwable ignored) {} }
-                try { p.stop(); } catch (Throwable ignored) {}
+            }
+
+            private static void dispatchNativeTeardown(final DetachedCapture detached) {
+              if (detached == null || !detached.hasNativeResources()) return;
+              try {
+                TEARDOWN_EXECUTOR.execute(() -> performNativeTeardown(detached, false));
+                return;
+              } catch (RuntimeException | Error e) {
+                Log.e("No12Capture", "TEARDOWN_EXECUTOR rejected native teardown; trying daemon fallback", e);
               }
-              return returnEpoch ? stopEpoch : seenStartSeq;
+              try {
+                Thread fallback = new Thread(() -> performNativeTeardown(detached, false), "No12CaptureTeardownFallback");
+                fallback.setDaemon(true);
+                fallback.start();
+                return;
+              } catch (RuntimeException | Error e) {
+                Log.e("No12Capture", "Fallback teardown thread failed to start", e);
+              }
+              // Never run blocking native AudioRecord/MediaProjection teardown on the Android Main Thread.
+              if (Looper.myLooper() != Looper.getMainLooper()) {
+                performNativeTeardown(detached, false);
+                return;
+              }
+              // Fail-closed on Main Thread with recoverable background queue:
+              // keep pendingTeardownCount > 0 and retain detached in FAILED_TEARDOWNS until background recovery confirms completion.
+              synchronized (FRAME_LOCK) {
+                if (detached.teardownState == TEARDOWN_STATE_PENDING) {
+                  detached.teardownState = TEARDOWN_STATE_FAILED;
+                }
+                if (!FAILED_TEARDOWNS.contains(detached)) {
+                  FAILED_TEARDOWNS.add(detached);
+                  failedTeardownCount = FAILED_TEARDOWNS.size();
+                }
+                if (!active) {
+                  if (!"error".equals(captureStatus) || captureError == null || captureError.isEmpty()) {
+                    captureStatus = "error";
+                    captureError = "Unable to schedule background native capture teardown";
+                    captureErrorIsReleaseFailure = true;
+                  }
+                  frame = No12Analyzer.Frame.EMPTY;
+                }
+                FRAME_LOCK.notifyAll();
+              }
+            }
+
+            private static StopSnapshot stopCaptureCore(No12PlaybackCaptureService target, boolean preserveError) {
+              DetachedCapture detached = detachCaptureForTeardown(target, preserveError);
+              if (detached.hasNativeResources()) {
+                dispatchNativeTeardown(detached);
+              }
+              return detached.snapshot;
             }
 
             @Override
             public void onDestroy() {
-              stopCapture(false);
+              // Preserve any capture error that triggered stopSelfResult() so UI polls still receive it.
+              stopCapture(true);
               synchronized (FRAME_LOCK) {
                 if (activeInstance == this) activeInstance = null;
                 FRAME_LOCK.notifyAll();
@@ -3253,7 +4079,7 @@ jobs:
                       }
                       releaseVisualizer();
                   }
-                  stopPlaybackCaptureServiceQuietly();
+                  stopPlaybackCaptureServiceNonBlocking();
                   try {
                       Context ctx = getContext();
                       if (ctx != null && bluetoothBatteryReceiver != null) {
@@ -3478,6 +4304,20 @@ jobs:
               }
 
               private static final long PLAYBACK_STOP_TIMEOUT_MS = 1500L;
+
+              private void stopPlaybackCaptureServiceNonBlocking() {
+                  No12PlaybackCaptureService.requestStopNonBlocking();
+                  try {
+                      Context ctx = getContext();
+                      if (ctx != null) {
+                          Intent stop = new Intent(ctx, No12PlaybackCaptureService.class);
+                          ctx.stopService(stop);
+                      }
+                  } catch (Throwable t) {
+                      Log.w(TAG, "Could not stop playback capture service", t);
+                  }
+                  No12PlaybackCaptureService.resetStaticIfInactive();
+              }
 
               private boolean stopPlaybackCaptureServiceQuietly() {
                   // Deterministically stop active/in-flight Playback Capture and wait for AudioRecord.release()
@@ -4320,6 +5160,20 @@ jobs:
           )
           if count != 1:
               raise SystemExit("Could not locate generated MainActivity manifest entry")
+          if "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" not in manifest:
+              panel_filter = (
+                  '\n            <intent-filter>'
+                  '\n                <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />'
+                  '\n                <category android:name="android.intent.category.DEFAULT" />'
+                  '\n            </intent-filter>\n        '
+              )
+              manifest, panel_count = re.subn(
+                  r'(<activity\b(?=[^>]*android:name="[^"]*MainActivity").*?)(</activity>)',
+                  lambda m: m.group(1) + panel_filter + m.group(2),
+                  manifest, count=1, flags=re.S
+              )
+              if panel_count != 1:
+                  raise SystemExit("Could not inject DISPLAY_AUDIO_EFFECT_CONTROL_PANEL intent-filter into MainActivity")
           with open(p, "w", encoding="utf-8") as f:
               f.write(manifest)
           PY_EOF
